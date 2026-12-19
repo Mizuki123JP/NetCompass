@@ -1,0 +1,66 @@
+<Window x:Class="NetCompass.WatchNotifyLogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ウォッチの通知履歴" Width="900" Height="580" MinWidth="560" MinHeight="380"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 上：件数と注意 -->
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <TextBlock x:Name="CountText" Margin="10,6" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- 通知の一覧（新しいものが上） -->
+        <Grid Grid.Row="1">
+            <ListView x:Name="LogList" BorderThickness="0" SelectionMode="Single"
+                      SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_DoubleClick">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="通知日時" Width="110" DisplayMemberBinding="{Binding Time}"/>
+                        <GridViewColumn Header="種類" Width="100" DisplayMemberBinding="{Binding Kind}"/>
+                        <GridViewColumn Header="ウォッチ" Width="200" DisplayMemberBinding="{Binding Label}"/>
+                        <GridViewColumn Header="通知先と結果" Width="440">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Destinations}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Margin="0,24,0,0" Foreground="{DynamicResource C_4B5A75}"
+                       Text="通知の履歴は、まだありません。"/>
+        </Grid>
+
+        <!-- 選んだ通知の詳細 -->
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,6">
+                <TextBlock x:Name="DetailHead" DockPanel.Dock="Top" Margin="0,0,0,4" Foreground="{DynamicResource C_4B5A75}"
+                           TextTrimming="CharacterEllipsis"/>
+                <Border Height="130" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="DetailBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="4"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Margin="8,4" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource DialogButton}" Content="通知先の設定(_T)..." Click="Settings_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="ページを開く(_O)" Click="Open_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="履歴をすべて消去(_D)" Click="Clear_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

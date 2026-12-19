@@ -1,0 +1,77 @@
+<Window x:Class="NetCompass.WatchHistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ウォッチの変更履歴" Width="820" Height="560" MinWidth="520" MinHeight="380"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 上：ウォッチの名前・ページ・履歴の件数 -->
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <Grid Margin="10,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="名前:" Margin="0,2,8,2"/>
+                <TextBlock x:Name="NameText" Grid.Row="0" Grid.Column="1" Margin="0,2" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="1" Text="ページ:" Margin="0,2,8,2"/>
+                <TextBlock x:Name="PageText" Grid.Row="1" Grid.Column="1" Margin="0,2" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Row="2" Text="履歴:" Margin="0,2,8,2"/>
+                <TextBlock x:Name="CountText" Grid.Row="2" Grid.Column="1" Margin="0,2"/>
+            </Grid>
+        </Border>
+
+        <!-- 履歴の一覧（新しいものが上） -->
+        <Grid Grid.Row="1">
+            <ListView x:Name="HistoryList" BorderThickness="0" SelectionMode="Single"
+                      SelectionChanged="List_SelectionChanged">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="変更日時" Width="110" DisplayMemberBinding="{Binding Time}"/>
+                        <GridViewColumn Header="取得した値" Width="640">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Margin="0,24,0,0" Foreground="{DynamicResource C_4B5A75}"
+                       Text="このウォッチには、まだ変更履歴がありません。"/>
+        </Grid>
+
+        <!-- 選んだ履歴の全文 -->
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,6">
+                <TextBlock x:Name="DetailHead" DockPanel.Dock="Top" Margin="0,0,0,4" Foreground="{DynamicResource C_4B5A75}"
+                           TextTrimming="CharacterEllipsis"/>
+                <Border Height="110" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="DetailBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="4"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Margin="8,4" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,61 @@
+<Window x:Class="NetCompass.UserScriptEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ユーザースクリプトの編集" Width="760" Height="650" MinWidth="560" MinHeight="470"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="名前:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Border Grid.Column="1" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    ToolTip="空欄にすると、スクリプトの @name を使います">
+                <TextBox x:Name="NameBox" BorderThickness="0" Margin="3,2"/>
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+            <TextBlock Text="適用するサイト" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}" Margin="0,0,0,4"/>
+            <RadioButton x:Name="AllRadio" Content="すべてのサイト" Margin="0,2" Checked="Scope_Changed"/>
+            <RadioButton x:Name="SitesRadio" Content="特定のサイト" Margin="0,2" Checked="Scope_Changed"/>
+            <Border Margin="20,2,0,0" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                <TextBox x:Name="SitesBox" BorderThickness="0" Margin="3,2" Height="58" AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" TextChanged="Sites_Changed"/>
+            </Border>
+            <TextBlock Margin="20,3,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
+                       Text="すべてのサイト … どのページでも動かします。&#10;特定のサイト … 上の欄に書いたサイトのページだけで動かします（1行に1つ）。"/>
+            <TextBlock Margin="20,3,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
+                       Text="書き方の例:&#10;example.com … example.com と、そのサブドメイン（www.example.com など）すべて&#10;https://example.com/news/* … そのアドレスに当てはまるページだけ（* は任意の文字）"/>
+            <TextBlock Margin="20,3,0,8" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
+                       Text="※ スクリプトの @exclude に当てはまるページでは、どちらを選んでも動きません。"/>
+            <Grid>
+                <TextBlock Text="スクリプト（冒頭の ==UserScript== ブロックを読み取ります）" FontWeight="Bold"
+                           Foreground="{DynamicResource C_2A5090}" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource DialogButton}" Content="テンプレート(_T)" Margin="0" HorizontalAlignment="Right"
+                        Click="Template_Click"/>
+            </Grid>
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+            <TextBox x:Name="CodeBox" BorderThickness="0" Padding="4" FontFamily="Consolas, MS Gothic" FontSize="12"
+                     AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Style="{StaticResource DialogButton}" Content="OK(_O)" Click="Ok_Click"/>
+            <Button Style="{StaticResource DialogButton}" Content="キャンセル(_C)" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

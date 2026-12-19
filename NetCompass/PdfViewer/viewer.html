@@ -1,0 +1,439 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title></title>
+<style>
+body{margin:0;background:#8a94a8;font:13px "Meiryo UI",sans-serif}
+#bar{position:fixed;inset:0 0 auto;height:36px;display:flex;gap:8px;align-items:center;justify-content:center;background:#dfe6f3;border-bottom:1px solid #4b5a75;z-index:2;color:#1c2740}
+button,input{box-sizing:border-box;height:26px;margin:0;font:inherit;line-height:1;border:1px solid #4b5a75;border-radius:0;background:#fff;color:#1c2740;text-align:center}
+button{cursor:pointer;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}button:disabled{opacity:.4;cursor:wait}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}button:hover{background:#cfdcf5}
+input{width:44px;padding:0}
+#zoom{min-width:44px;text-align:center}
+.sep{width:1px;height:20px;margin:0 6px;background:#8a94a8}
+#moreWrap{position:relative;display:inline-flex;margin-left:-8px}#saveMore{width:18px}
+#imgMenu{display:none;position:absolute;top:calc(100% + 5px);left:0;flex-direction:column;min-width:190px;background:#dfe6f3;border:1px solid #4b5a75;z-index:5}
+#imgMenu.open{display:flex}#imgMenu button{width:auto;height:28px;padding:0 10px;justify-content:flex-start;border:0;border-bottom:1px solid #8a94a8;white-space:nowrap}#imgMenu button:last-child{border-bottom:0}
+#pdfsearch{position:fixed;top:44px;right:24px;display:none;gap:6px;align-items:center;padding:6px 8px;background:#dfe6f3;border:1px solid #4b5a75;z-index:3;color:#1c2740}
+#pdfsearch.open{display:flex}#findText{width:180px;padding:0 4px;text-align:left}#findCount{min-width:56px;text-align:center}
+.tl .pdf-hit{background:#ffe06680}.tl .pdf-hit.current{background:#ff8c00a0}
+.annotationLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.annotationLayer>*{position:absolute;box-sizing:border-box;margin:0;pointer-events:auto}
+:root{--u:1}
+#pages{padding:calc(46px * var(--u, 1)) 10px 10px}
+.pg{position:relative;margin:0 auto 10px;background:#fff;width:max-content}
+.pg canvas{display:block}
+.tl{position:absolute;inset:0;overflow:hidden;line-height:1}
+.tl span,.tl br{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text}
+.tl ::selection{background:#0060df55}
+#side{position:fixed;top:37px;bottom:0;left:0;width:180px;overflow-x:hidden;overflow-y:auto;box-sizing:border-box;padding:8px 8px 0 0;background:#eef2f9;border-right:1px solid #4b5a75;z-index:1}
+.th{display:flex;gap:6px;justify-content:flex-end;padding:6px;cursor:pointer;color:#4b5a75}
+.th div{flex:none;width:120px;background:#fff;border:1px solid #8a94a8}.th canvas{display:block;width:100%}
+.th.on{background:#b4cbef}
+/* #side は zoom:1/z で逆拡大済み。スクロールバーまで --u を掛けると二重に拡大されるので、ここは素の大きさにする */
+#side::-webkit-scrollbar{width:17px;height:17px}
+#side::-webkit-scrollbar-button:single-button{width:17px;height:17px}
+#side::-webkit-scrollbar-thumb:vertical,#side::-webkit-scrollbar-thumb:horizontal{background-size:9px}
+body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{display:none}
+#print{display:none}
+@media print{@page{margin:0}body{background:#fff}#bar,#side,#pages,#pdfsearch{display:none!important}#print{display:block}#print img{display:block;max-width:100%;max-height:100vh;margin:auto;break-after:page}}
+/* スクロールバー：フラット・角は直角。__名前__ の色はテーマに合わせて PdfViewerHost が入れる */
+::-webkit-scrollbar{width:calc(17px * var(--u, 1));height:calc(17px * var(--u, 1))}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:#__TRACK__}
+::-webkit-scrollbar-thumb,::-webkit-scrollbar-button:single-button{background:#__FACE__ center/100% no-repeat;border:1px solid #__BORDER__;border-radius:0}
+::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-button:single-button:hover{background-color:#__HOVER__}
+::-webkit-scrollbar-thumb:active,::-webkit-scrollbar-button:single-button:active{background-color:#__PRESS__}
+::-webkit-scrollbar-button:single-button{display:block;width:calc(17px * var(--u, 1));height:calc(17px * var(--u, 1))}
+::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M5 10l3.5-3.5L12 10' fill='none' stroke='%23__ARROW__' stroke-width='2.6'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M5 7l3.5 3.5L12 7' fill='none' stroke='%23__ARROW__' stroke-width='2.6'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:horizontal:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M10 5L6.5 8.5L10 12' fill='none' stroke='%23__ARROW__' stroke-width='2.6'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-button:single-button:horizontal:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M7 5l3.5 3.5L7 12' fill='none' stroke='%23__ARROW__' stroke-width='2.6'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-thumb:vertical{min-height:24px;background-size:calc(9px * var(--u, 1));background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M3 5h11M3 8.5h11M3 12h11' fill='none' stroke='%23__ARROW__' stroke-width='1.4'/%3E%3C/svg%3E")}
+::-webkit-scrollbar-thumb:horizontal{min-width:24px;background-size:calc(9px * var(--u, 1));background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M5 3v11M8.5 3v11M12 3v11' fill='none' stroke='%23__ARROW__' stroke-width='1.4'/%3E%3C/svg%3E")}
+</style></head><body>
+<div id="bar">
+<button id="pane" title="スライド一覧" aria-label="スライド一覧"><svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM6 3v10"/></svg></button>
+<button id="prev" title="前のページ" aria-label="前のページ"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button><button id="next" title="次のページ" aria-label="次のページ"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
+<span class="sep"></span><input id="num" value="1"> / <span id="count">-</span>
+<span class="sep"></span><button id="out" title="縮小" aria-label="縮小"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button><span id="zoom">100%</span><button id="in" title="拡大" aria-label="拡大"><svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10"/></svg></button>
+<button id="fit" title="幅に合わせる" aria-label="幅に合わせる"><svg viewBox="0 0 16 16"><path d="M2 3v10M14 3v10M4 8h8M6 6L4 8l2 2M10 6l2 2-2 2"/></svg></button><button id="rot" title="右に回転" aria-label="右に回転"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M12 1.5v3H9"/></svg></button><span class="sep"></span><button id="save" title="保存" aria-label="保存"><svg viewBox="0 0 16 16"><path d="M8 2v8M5 7l3 3 3-3M3 13h10"/></svg></button><span id="moreWrap"><button id="saveMore" title="画像に変換して保存" aria-label="画像に変換して保存"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button><div id="imgMenu">
+<button data-r="cur" data-t="png">表示中のページをPNGで保存</button><button data-r="cur" data-t="jpg">表示中のページをJPGで保存</button>
+<button data-r="all" data-t="png">全ページをPNGで保存（ZIP）</button><button data-r="all" data-t="jpg">全ページをJPGで保存（ZIP）</button></div></span><button id="print_" title="印刷" aria-label="印刷"><svg viewBox="0 0 16 16"><path d="M5 5V2h6v3M5 11H2V5h12v6h-3M5 9h6v5H5z"/></svg></button><span id="printProgress" aria-live="polite"></span>
+</div>
+<div id="pdfsearch" role="search"><input id="findText" placeholder="PDF内を検索" aria-label="PDF内を検索"><span id="findCount">0 / 0</span>
+<button id="findPrev" title="前の結果" aria-label="前の結果"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button><button id="findNext" title="次の結果" aria-label="次の結果"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button><button id="findClose" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+<div id="side"></div>
+<div id="pages">読み込み中...</div><div id="print"></div>
+<script charset="utf-8" src="https://ncpdf.invalid/lib/pdf.min.js"></script>
+<script>
+(async () => {
+  const H = 'https://ncpdf.invalid/', $ = id => document.getElementById(id), box = $('pages');
+  let pdf, data, scale = 1, rot = 0, cur = 1, divs = [], io, ui = 1;
+  let searchQuery = '', searchIndex = -1, searchRun = 0, findTimer, searchRe = null, searchError = false, searchBusy = false;
+  let searchOpts = { cs: false, word: false, rx: false };
+  const searchResults = [], pageText = [];
+  const name = decodeURIComponent(location.pathname.split('/').pop() || 'document');
+  document.title = name;
+  {
+    const c = document.createElement('canvas'), g = c.getContext('2d'), l = document.createElement('link');
+    c.width = c.height = 32;
+    g.fillStyle = '#fff'; g.strokeStyle = '#333'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(6, 1); g.lineTo(20, 1); g.lineTo(27, 8); g.lineTo(27, 31); g.lineTo(6, 31); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#d93025'; g.fillRect(0, 14, 32, 13);
+    g.fillStyle = '#fff'; g.font = 'bold 12px Arial'; g.textAlign = 'center'; g.fillText('PDF', 16, 25);
+    l.rel = 'icon'; l.href = c.toDataURL(); document.head.append(l);
+  }
+  const view = (p, s) => p.getViewport({ scale: s * 96 / 72, rotation: (p.rotate + rot) % 360 });
+  function draw(d) {
+    const key = scale + ':' + rot + ':' + devicePixelRatio;
+    if (d.key === key && d.job) return d.job;
+    return d.job = render(d, key);
+  }
+  async function render(d, key) {
+    d.renderTask?.cancel();
+    const drawId = d.drawId = (d.drawId || 0) + 1;
+    d.key = key;
+    const p = await pdf.getPage(d.n), v = view(p, scale), r = devicePixelRatio;
+    if (d.key !== key) return;
+    const c = document.createElement('canvas'), t = document.createElement('div'), a = document.createElement('div');
+    c.width = Math.ceil(v.width * r); c.height = Math.ceil(v.height * r);
+    c.style.width = v.width + 'px'; c.style.height = v.height + 'px';
+    const task = p.render({ canvasContext: c.getContext('2d'), viewport: v, transform: [r, 0, 0, r, 0, 0] });
+    d.renderTask = task;
+    try { await task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
+    if (d.key !== key || d.drawId !== drawId) return;
+    t.className = 'tl'; t.style.setProperty('--scale-factor', v.scale);
+    a.className = 'annotationLayer';
+    d.style.width = v.width + 'px'; d.style.height = v.height + 'px';
+    d.replaceChildren(c, t, a);
+    const textContent = await p.getTextContent();
+    if (d.key !== key || d.drawId !== drawId) return;
+    await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: t, viewport: v }).promise;
+    const annotations = await p.getAnnotations({ intent: 'display' });
+    if (d.key !== key || d.drawId !== drawId) return;
+    for (const item of annotations) {
+      if (!item.rect) continue;
+      const rct = v.convertToViewportRectangle(item.rect);
+      const left = Math.min(rct[0], rct[2]), top = Math.min(rct[1], rct[3]);
+      const width = Math.abs(rct[0] - rct[2]), height = Math.abs(rct[1] - rct[3]);
+      if (item.subtype === 'Link') {
+        const link = document.createElement('a');
+        link.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+        if (item.url) { link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+        else if (item.dest) { link.href = '#'; link.onclick = e => { e.preventDefault(); goDestination(item.dest); }; }
+        a.append(link);
+      } else if (item.subtype === 'Widget') {
+        let field = null;
+        if (item.fieldType === 'Tx') { field = document.createElement('input'); field.type = 'text'; field.value = item.fieldValue || ''; }
+        else if (item.fieldType === 'Btn') {
+          field = document.createElement('input');
+          field.type = item.radioButton ? 'radio' : 'checkbox';
+          field.checked = !!item.fieldValue;
+          field.name = item.fieldName || '';
+        } else if (item.fieldType === 'Ch') {
+          field = document.createElement('select');
+          for (const option of (item.options || [])) {
+            const opt = document.createElement('option');
+            opt.value = option.exportValue ?? option.displayValue ?? '';
+            opt.textContent = option.displayValue ?? option.exportValue ?? '';
+            opt.selected = opt.value === item.fieldValue;
+            field.append(opt);
+          }
+        }
+        if (field) {
+          field.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+          field.title = item.fieldName || ''; a.append(field);
+        }
+      }
+    }
+    if (searchQuery) paintSearch(d);
+  }
+  async function goDestination(dest) {
+    try {
+      const target = typeof dest === 'string' ? await pdf.getDestination(dest) : dest;
+      if (!target) return;
+      go((await pdf.getPageIndex(target[0])) + 1);
+    } catch (e) { console.warn(e); }
+  }
+  async function layout() {
+    const keep = cur;
+    io?.disconnect();
+    $('zoom').textContent = Math.round(scale * ui * 100) + '%';
+    const v = view(await pdf.getPage(1), scale);
+    for (const d of divs) { d.renderTask?.cancel(); d.renderTask = null; d.drawId = (d.drawId || 0) + 1; d.key = null; d.replaceChildren(); d.style.width = v.width + 'px'; d.style.height = v.height + 'px'; }
+    go(keep);
+    // 見えているページ（と前後）だけを描き、離れたページは解放する
+    io = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) draw(e.target).catch(console.error);
+      else { e.target.renderTask?.cancel(); e.target.renderTask = null; e.target.drawId = (e.target.drawId || 0) + 1; e.target.key = null; e.target.replaceChildren(); }
+    }), { rootMargin: '800px' });
+    divs.forEach(d => io.observe(d));
+  }
+
+  function updateFindCount() {
+    $('findCount').textContent = searchResults.length ? `${searchIndex + 1} / ${searchResults.length}` : '0 / 0';
+  }
+  // 改行位置は、英数字の後ろだけ空白を入れる（日本語は行をまたいでも見つかるように詰める）
+  const lineEnd = text => /[!-~]$/.test(text) ? text + ' ' : text;
+  // 通常ページの検索（FindScript）と同じ意味で、大文字小文字・単語単位・正規表現に対応する
+  function makeRe() {
+    searchError = false;
+    let src = searchOpts.rx ? searchQuery : searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags = 'g' + (searchOpts.cs ? '' : 'i');
+    if (searchOpts.word) { src = '(?<![\\p{L}\\p{N}_])(?:' + src + ')(?![\\p{L}\\p{N}_])'; flags += 'u'; }
+    try { return new RegExp(src, flags); } catch (e) { searchError = true; return null; }
+  }
+  function matchesOf(text, re) {
+    const out = []; re.lastIndex = 0;
+    for (let m; (m = re.exec(text)) && out.length < 5000;) {
+      if (!m[0].length) { re.lastIndex++; continue; }
+      out.push([m.index, m.index + m[0].length]);
+    }
+    return out;
+  }
+  function paintSearch(d) {
+    let text = '';
+    const spans = [];
+    for (const el of d.querySelectorAll('.tl span, .tl br')) {
+      if (el.tagName === 'BR') { text = lineEnd(text); continue; }
+      el.classList.remove('pdf-hit', 'current');
+      spans.push({ el, start: text.length, end: text.length + el.textContent.length });
+      text += el.textContent;
+    }
+    if (!searchQuery || !searchRe) return null;
+    const hit = searchResults[searchIndex];
+    let current = null, index = 0;
+    for (const [from, to] of matchesOf(text, searchRe)) {
+      const isCurrent = hit && hit.page === d.n && hit.index === index++;
+      for (const s of spans) {
+        if (s.end <= from || s.start >= to) continue;
+        s.el.classList.add('pdf-hit');
+        if (isCurrent) { s.el.classList.add('current'); current ||= s.el; }
+      }
+    }
+    return current;
+  }
+  async function getText(i) {
+    if (pageText[i - 1] === undefined) {
+      const content = await (await pdf.getPage(i)).getTextContent();
+      let text = '';
+      for (const item of content.items) { text += item.str || ''; if (item.hasEOL) text = lineEnd(text); }
+      pageText[i - 1] = text;
+    }
+    return pageText[i - 1];
+  }
+  async function buildSearch(q, opts) {
+    const run = ++searchRun;
+    searchQuery = q; if (opts) searchOpts = opts;
+    searchResults.length = 0; searchIndex = -1; searchError = false;
+    searchRe = searchQuery ? makeRe() : null;
+    searchBusy = !!searchRe;
+    divs.forEach(paintSearch); updateFindCount();
+    if (!searchRe) return;
+    const found = [];
+    for (let i = 1; i <= pdf.numPages && found.length < 5000; i++) {
+      $('findCount').textContent = '検索中';
+      const text = await getText(i);
+      if (run !== searchRun) return;   // 入力が変わったので、古い検索はやめる
+      let index = 0;
+      for (const m of matchesOf(text, searchRe)) { if (found.length >= 5000) break; found.push({ page: i, index: index++ }); }
+    }
+    searchResults.push(...found);
+    // 今のページ以降の最初の結果から表示する
+    searchIndex = found.length ? Math.max(0, found.findIndex(h => h.page >= cur)) : -1;
+    searchBusy = false;
+    updateFindCount();
+    if (searchIndex >= 0) await showSearchHit(); else divs.forEach(paintSearch);
+  }
+  async function showSearchHit() {
+    const hit = searchResults[searchIndex]; if (!hit) return;
+    updateFindCount();
+    go(hit.page);
+    const d = divs[hit.page - 1];
+    await draw(d);
+    if (searchResults[searchIndex] !== hit) return;
+    divs.forEach(x => { if (x !== d) paintSearch(x); });
+    paintSearch(d)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  function moveSearch(delta) {
+    if (!searchResults.length) return;
+    searchIndex = (searchIndex + delta + searchResults.length) % searchResults.length;
+    showSearchHit().catch(console.error);
+  }
+  // アプリ本体の検索バー（通常ページと同じもの）から使う。結果は ncPdfFindState で取りに来てもらう
+  window.ncPdfFind = (q, cs, word, rx, dir) => {
+    const same = q === searchQuery && cs === searchOpts.cs && word === searchOpts.word && rx === searchOpts.rx;
+    if (same && searchBusy) return;
+    if (dir && same && searchResults.length) moveSearch(dir);
+    else buildSearch(q, { cs, word, rx }).catch(console.error);
+  };
+  window.ncPdfFindState = () => JSON.stringify({ count: searchResults.length, index: searchIndex, error: searchError, busy: searchBusy });
+  window.ncPdfFindClear = () => { if (searchQuery || searchResults.length) buildSearch('', searchOpts).catch(console.error); };
+  const openInnerFind = () => { $('pdfsearch').classList.add('open'); $('findText').focus(); $('findText').select(); };
+  // Ctrl+F：アプリ本体の検索バーを開く。本体に検索バーが無い窓（ポップアップなど）だけ、中の簡易検索欄を使う
+  window.ncFind = async () => {
+    let ok = false;
+    try { ok = (await (await fetch(H + 'cmd/find')).text()) === '1'; } catch (e) { }
+    if (!ok) openInnerFind();
+  };
+  // 読み込み中でも WebView2 標準の印刷画面・検索が開かないように、最初に取り付ける
+  addEventListener('keydown', e => {
+    const key = e.key.toLowerCase(), ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (ctrl && !e.shiftKey && key === 'p') { e.preventDefault(); window.ncPrint?.(); }
+    else if (ctrl && !e.shiftKey && (key === 'f' || key === 'g')) { e.preventDefault(); window.ncFind(); }
+    else if (e.key === 'Escape' && $('pdfsearch').classList.contains('open')) $('findClose').click();
+    else if (e.key === 'Enter' && !e.isComposing && document.activeElement === $('findText')) { e.preventDefault(); moveSearch(e.shiftKey ? -1 : 1); }
+  }, true);
+  const side = $('side');
+  let marked;
+  function mark() {
+    const t = side.children[cur - 1];
+    if (!t || t === marked) return;
+    marked?.classList.remove('on'); marked = t; t.classList.add('on');
+    if (t.offsetTop < side.scrollTop || t.offsetTop + t.offsetHeight > side.scrollTop + side.clientHeight) side.scrollTop = t.offsetTop - 8;
+  }
+  async function thumbs() {
+    const seen = new IntersectionObserver(es => es.forEach(async e => {
+      if (!e.isIntersecting) return;
+      seen.unobserve(e.target);
+      const p = await pdf.getPage(e.target.n), v = p.getViewport({ scale: 260 / p.getViewport({ scale: 1 }).width, rotation: (p.rotate + rot) % 360 });
+      const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
+      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+      e.target.lastChild.replaceChildren(c);
+    }), { root: side, rootMargin: '300px' });
+    const first = view(await pdf.getPage(1), 1), h = 120 * first.height / first.width;
+    side.replaceChildren(); marked = null;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const t = document.createElement('div'), box = document.createElement('div');
+      t.className = 'th'; t.n = i; t.title = i + 'ページ'; box.style.minHeight = h + 'px';
+      t.append(String(i), box); t.onclick = () => go(i); side.append(t); seen.observe(t);
+    }
+    mark();
+  }
+  function go(n) {
+    cur = Math.min(Math.max(n | 0, 1), divs.length); $('num').value = cur; mark();
+    scrollTo(scrollX, divs[cur - 1].offsetTop - 46 / ui);
+  }
+  const zoom = s => { scale = Math.min(Math.max(s, .25), 5); layout(); };
+  let printing = false;
+  window.ncPrint = async () => {
+    if (printing || !pdf) return;
+    printing = true; $('print_').disabled = true;
+    try {
+      const out = $('print'); out.replaceChildren();
+      for (let i = 1; i <= pdf.numPages; i++) {
+        $('printProgress').textContent = `印刷準備 ${i} / ${pdf.numPages}`;
+        const p = await pdf.getPage(i), v = view(p, 1.5), c = document.createElement('canvas'), img = new Image();
+        c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+        await p.render({ canvasContext: c.getContext('2d'), viewport: v, intent: 'print' }).promise;
+        const imageUrl = c.toDataURL('image/jpeg', .92);
+        c.width = c.height = 0; // ページ画像へ変換したら Canvas の画素メモリを解放する
+        img.src = imageUrl; out.append(img); await img.decode();
+        $('printProgress').textContent = `印刷準備 ${i} / ${pdf.numPages}`;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      await fetch(H + 'cmd/print');
+    } finally { $('printProgress').textContent = ''; printing = false; $('print_').disabled = false; }
+  };
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await (await fetch(H + 'lib/pdf.worker.min.js')).text()], { type: 'text/javascript;charset=utf-8' }));
+    data = await (await fetch(H + 'data/__TOKEN__')).arrayBuffer();
+    const task = pdfjsLib.getDocument({ data: data.slice(0), isEvalSupported: false, cMapUrl: H + 'lib/cmaps/', cMapPacked: true, useWorkerFetch: false, standardFontDataUrl: H + 'lib/standard_fonts/' });
+    task.onPassword = (update, reason) => {
+      box.innerHTML = (reason === 2 ? 'パスワードが違います。' : 'パスワードを入力して Enter：') + '<input type="password" style="width:160px">';
+      box.firstElementChild.onkeydown = e => { if (e.key === 'Enter') { const pw = e.target.value; box.textContent = '読み込み中...'; update(pw); } };
+    };
+    pdf = await task.promise;
+    box.replaceChildren(); $('count').textContent = pdf.numPages;
+
+    for (let i = 1; i <= pdf.numPages; i++) { const d = document.createElement('div'); d.className = 'pg'; d.n = i; divs.push(d); box.append(d); }
+    document.body.classList.toggle('side', innerWidth > 600);
+    await layout();
+    await thumbs();
+    // ブラウザー側の拡大率は PDF だけに効かせ、ツールバーとスライドペインは逆向きに縮めて大きさを保つ
+    const askZoom = async () => +(await (await fetch(H + 'cmd/zoom')).text()) || 1;
+    function applyUi(z) {
+      if (Math.abs(z - ui) < .001) return;
+      ui = z;
+      document.documentElement.style.setProperty('--u', 1 / z);
+      $('bar').style.zoom = $('side').style.zoom = 1 / z;
+      $('zoom').textContent = Math.round(scale * z * 100) + '%';
+    }
+    applyUi(await askZoom());
+    let base = devicePixelRatio / ui, timer;
+    addEventListener('resize', () => {
+      applyUi(devicePixelRatio / base);   // 描画の前にその場で直す（通信を待つと一瞬ガタつく）
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        applyUi(await askZoom()); base = devicePixelRatio / ui;   // 画面の移動などでずれたら合わせ直す
+        // 表示中のページは消さずに、描き上がってから差し替えてくっきりさせる
+        divs.filter(d => d.firstChild).forEach(d => draw(d).catch(console.error));
+      }, 200);
+    });
+  } catch (e) { box.textContent = 'PDFを表示できませんでした：' + e.message; return; }
+  $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+  $('num').onchange = e => go(+e.target.value);
+  $('in').onclick = () => zoom(scale * 1.2); $('out').onclick = () => zoom(scale / 1.2);
+  $('fit').onclick = async () => zoom((innerWidth - (document.body.classList.contains('side') ? 220 : 40) / ui) / view(await pdf.getPage(cur), 1).width);
+  $('rot').onclick = () => { rot = (rot + 90) % 360; layout(); thumbs(); };
+  $('pane').onclick = () => { document.body.classList.toggle('side'); mark(); };
+  $('save').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+    a.download = /\.pdf$/i.test(name) ? name : name + '.pdf'; a.click();
+  };
+  // ── 画像に変換して保存（PNG / JPG。全ページのときは、1つの ZIP にまとめる） ──
+  const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = ~0; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const zipStore = files => {   // files: [{ n: 名前, d: Uint8Array }]。圧縮なし（PNG・JPG はもともと圧縮済み）
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = enc.encode(f.n), crc = crc32(f.d), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, f.d.length, true); h.setUint32(22, f.d.length, true); h.setUint16(26, nm.length, true);
+      parts.push(h, nm, f.d);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, f.d.length, true); c.setUint32(24, f.d.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      cen.push(c, nm); off += 30 + nm.length + f.d.length;
+    }
+    const cs = cen.reduce((a, x) => a + (x.byteLength ?? x.length), 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, e], { type: 'application/zip' });
+  };
+  const pageImage = async (i, type) => {
+    const p = await pdf.getPage(i), v = view(p, 2), c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);   // 透明のままだと、JPG では背景が黒くなる
+    await p.render({ canvasContext: x, viewport: v }).promise;
+    const blob = await new Promise(res => c.toBlob(res, type === 'png' ? 'image/png' : 'image/jpeg', .92));
+    c.width = c.height = 0;
+    return blob;
+  };
+  const download = (blob, fileName) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  let converting = false;
+  const saveImages = async (range, type) => {
+    if (converting || !pdf) return;
+    converting = true; $('saveMore').disabled = true;
+    const base = name.replace(/\.pdf$/i, ''), w = String(pdf.numPages).length, pad = n => String(n).padStart(w, '0');
+    try {
+      if (range === 'cur') { download(await pageImage(cur, type), `${base}_p${pad(cur)}.${type}`); return; }
+      const files = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        $('printProgress').textContent = `画像に変換中 ${i} / ${pdf.numPages}`;
+        files.push({ n: `${base}_p${pad(i)}.${type}`, d: new Uint8Array(await (await pageImage(i, type)).arrayBuffer()) });
+        await new Promise(r => setTimeout(r));
+      }
+      download(zipStore(files), `${base}_${type}.zip`);
+    } catch (e) { console.error(e); $('printProgress').textContent = '画像に変換できませんでした'; await new Promise(r => setTimeout(r, 2500)); }
+    finally { $('printProgress').textContent = ''; converting = false; $('saveMore').disabled = false; }
+  };
+  $('saveMore').onclick = e => { e.stopPropagation(); $('imgMenu').classList.toggle('open'); };
+  $('imgMenu').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('imgMenu').classList.remove('open'); saveImages(b.dataset.r, b.dataset.t); };
+  document.addEventListener('click', () => $('imgMenu').classList.remove('open'));
+  $('print_').onclick = () => ncPrint();
+  $('findText').oninput = e => { clearTimeout(findTimer); findTimer = setTimeout(() => buildSearch(e.target.value.trim(), { cs: false, word: false, rx: false }).catch(console.error), 180); };
+  $('findPrev').onclick = () => moveSearch(-1); $('findNext').onclick = () => moveSearch(1);
+  $('findClose').onclick = () => { $('pdfsearch').classList.remove('open'); $('findText').value = ''; clearTimeout(findTimer); buildSearch('', searchOpts); };
+  addEventListener('scroll', () => {
+    const d = divs.find(d => d.offsetTop + d.offsetHeight > scrollY + innerHeight / 3);
+    if (d) { cur = d.n; if (document.activeElement !== $('num')) $('num').value = cur; mark(); }
+  });
+})();
+</script></body></html>

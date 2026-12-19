@@ -1,0 +1,125 @@
+﻿<Window x:Class="NetCompass.SiteSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="サイトごとの権限・設定" Width="860" Height="580" MinWidth="680" MinHeight="440"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 検索 -->
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <Grid Margin="10,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="サイトを検索:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Border Grid.Column="1" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="SearchBox" BorderThickness="0" Margin="3,2" TextChanged="Search_Changed"/>
+                </Border>
+                <CheckBox x:Name="ZoomOnlyCheck" Grid.Column="2" Content="拡大率を変えたサイトだけ" VerticalAlignment="Center" Margin="12,0,0,0"
+                          Click="ZoomOnly_Click"/>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左: 設定のあるサイトの一覧 -->
+            <Grid Grid.Column="0">
+                <ListBox x:Name="SiteList" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                         ItemContainerStyle="{StaticResource RetroListItem}"
+                         SelectionChanged="SiteList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="3,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Image Source="{Binding Icon, TargetNullValue={StaticResource IconGlobe}}"
+                                       Width="16" Height="16" Margin="0,1,7,0" VerticalAlignment="Top"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Summary}" ToolTip="{Binding Summary}" Foreground="{DynamicResource C_6B7A94}"
+                                               FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="EmptyText" Margin="16,18" TextWrapping="Wrap" Foreground="{DynamicResource C_6B7A94}"
+                           IsHitTestVisible="False" Visibility="Collapsed"
+                           Text="サイトごとの設定はまだありません。&#x0A;&#x0A;カメラなどの許可を答えたり、ページの拡大率を変えたりすると、ここに並びます。アドレスバーの鍵のアイコンからも、表示中のサイトの設定を開けます。"/>
+            </Grid>
+
+            <Rectangle Grid.Column="1" Fill="{DynamicResource LineBrush}"/>
+
+            <!-- 右: 選んだサイトの設定 -->
+            <Grid Grid.Column="2">
+                <TextBlock x:Name="HintText" Margin="22,18" Foreground="{DynamicResource C_6B7A94}"
+                           Text="左の一覧から、サイトを選んでください。"/>
+
+                <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel Margin="22,16,22,16">
+                        <StackPanel Orientation="Horizontal">
+                            <Image x:Name="SiteIconImg" Width="16" Height="16" Margin="0,0,7,0"/>
+                            <TextBlock x:Name="SiteTitle" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SiteSub" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,2,0,16"
+                                   TextTrimming="CharacterEllipsis"/>
+
+                        <TextBlock Text="権限" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+                        <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+                        <StackPanel x:Name="PermPanel"/>
+                        <TextBlock Text="「確認する」は、サイトが使いたがったときに毎回たずねます。変更は、開いているページを再読み込みすると反映されます。"
+                                   Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,18"/>
+
+                        <TextBlock Text="ページの動作" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+                        <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+                        <StackPanel x:Name="PagePanel"/>
+                        <TextBlock Text="「環境設定に従う」を選ぶと、環境設定（Ctrl+,）の値が使われます。"
+                                   Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,18"/>
+
+                        <TextBlock Text="サイトのデータ" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+                        <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource DialogButton}" Content="このサイトの Cookie を削除..." Margin="0"
+                                    Click="DeleteCookies_Click"/>
+                            <TextBlock x:Name="CookieText" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <Grid Margin="8,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="DeleteBtn" Style="{StaticResource DialogButton}" Content="このサイトの設定を削除(_D)" Click="DeleteSite_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="拡大率をすべて既定に戻す(_Z)..." Click="ResetAllZoom_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="すべて削除(_A)" Click="DeleteAll_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

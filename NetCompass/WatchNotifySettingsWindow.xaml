@@ -1,0 +1,119 @@
+<Window x:Class="NetCompass.WatchNotifySettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ウォッチの通知先の設定" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,4">
+                <Button Style="{StaticResource DialogButton}" Content="OK" IsDefault="True" Click="Ok_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="キャンセル" IsCancel="True"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,12,18,14">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}" Margin="0,0,0,8"
+                       Text="ウォッチの変化を知らせる先を選びます。ウォッチの一覧の「変化を通知する」がオフの間は、どこにも通知しません。送った結果は「ウォッチの通知履歴」で確かめられます。"/>
+
+            <!-- ===== 画面の通知 ===== -->
+            <TextBlock Text="画面の通知" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,8"/>
+            <CheckBox x:Name="ToastCheck" Content="画面の右下に通知を出す（NetCompass の通知）" Margin="0,0,0,14"/>
+
+            <!-- ===== メール ===== -->
+            <TextBlock Text="メール" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,8"/>
+            <CheckBox x:Name="EmailCheck" Content="メールで通知する（SMTP サーバーを使います）" Margin="0,0,0,8"/>
+            <Grid Margin="18,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="SMTP サーバー" VerticalAlignment="Center" Margin="0,3"/>
+                <DockPanel Grid.Row="0" Grid.Column="1" Margin="0,3">
+                    <TextBlock DockPanel.Dock="Right" Text="ポート" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                    <Border DockPanel.Dock="Right" Width="60" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="PortBox" BorderThickness="0" Margin="3,3"/>
+                    </Border>
+                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="HostBox" BorderThickness="0" Margin="3,3"/>
+                    </Border>
+                </DockPanel>
+                <CheckBox Grid.Row="1" Grid.Column="1" x:Name="SslCheck" Margin="0,3"
+                          Content="暗号化する（STARTTLS。587 番向け。465 番の暗黙の TLS には対応していません）"/>
+                <TextBlock Grid.Row="2" Text="ユーザー名" VerticalAlignment="Center" Margin="0,3"/>
+                <Border Grid.Row="2" Grid.Column="1" Margin="0,3" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="UserBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+                <TextBlock Grid.Row="3" Text="パスワード" VerticalAlignment="Center" Margin="0,3"/>
+                <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,3">
+                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <PasswordBox x:Name="PassBox" BorderThickness="0" Margin="3,3"/>
+                    </Border>
+                    <DockPanel Margin="0,3,0,0">
+                        <CheckBox x:Name="PassDeleteCheck" DockPanel.Dock="Right" Content="保存済みのパスワードを削除"/>
+                        <TextBlock x:Name="PassState" Foreground="{DynamicResource C_4B5A75}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock Grid.Row="4" Text="差出人" VerticalAlignment="Center" Margin="0,3"/>
+                <Border Grid.Row="4" Grid.Column="1" Margin="0,3" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="FromBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+                <TextBlock Grid.Row="5" Text="宛先" VerticalAlignment="Center" Margin="0,3"/>
+                <Border Grid.Row="5" Grid.Column="1" Margin="0,3" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="ToBox" BorderThickness="0" Margin="3,3" ToolTip="複数あるときは、, か ; で区切ります"/>
+                </Border>
+            </Grid>
+            <Button x:Name="TestEmailBtn" Style="{StaticResource DialogButton}" Content="テストメールを送る(_M)" HorizontalAlignment="Left"
+                    Margin="18,6,0,14" Click="TestEmail_Click"/>
+
+            <!-- ===== Webhook ===== -->
+            <TextBlock Text="Webhook（Discord・Slack）" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,8"/>
+            <CheckBox x:Name="HookCheck" Content="Webhook で通知する" Margin="0,0,0,8"/>
+            <Grid Margin="18,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="送り先" VerticalAlignment="Center" Margin="0,3"/>
+                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="HookKindBox" Width="160" HorizontalAlignment="Left" Margin="0,3"/>
+                <TextBlock Grid.Row="1" Text="Webhook の URL" VerticalAlignment="Center" Margin="0,3"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,3">
+                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <PasswordBox x:Name="HookUrlBox" BorderThickness="0" Margin="3,3"/>
+                    </Border>
+                    <DockPanel Margin="0,3,0,0">
+                        <CheckBox x:Name="HookDeleteCheck" DockPanel.Dock="Right" Content="保存済みの URL を削除"/>
+                        <TextBlock x:Name="HookState" Foreground="{DynamicResource C_4B5A75}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </StackPanel>
+            </Grid>
+            <TextBlock Margin="18,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
+                       Text="URL は、知っていれば誰でもそのチャンネルに投稿できるので、パスワードと同じように、暗号化して保存します（画面には表示しません）。Discord は https://discord.com/api/webhooks/...、Slack は https://hooks.slack.com/services/... の形のものだけ使えます。"/>
+            <Button x:Name="TestHookBtn" Style="{StaticResource DialogButton}" Content="テスト送信(_W)" HorizontalAlignment="Left"
+                    Margin="18,6,0,14" Click="TestHook_Click"/>
+
+            <!-- ===== メール・Webhook 共通 ===== -->
+            <CheckBox x:Name="IncludeTextCheck" Margin="0,0,0,4"
+                      Content="メール・Webhook に、ページの文字（変わったところの抜粋）を含める"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
+                       Text="オンの間は、監視しているページの文字の一部が、メールのサーバーや Discord・Slack に送られます。ログインが必要なページなど、外に出したくない内容を監視しているときは、オフにしてください（ウォッチの名前とページのアドレスは、オフでも送られます）。"/>
+            <CheckBox x:Name="ScreenshotCheck" Margin="0,10,0,4"
+                      Content="メール・Webhook に、変わった場所のスクリーンショットを添付する"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
+                       Text="値が変わったときに、監視している場所を画像にして添付します（メールと Discord。Slack は画像を受け取れないため、文字だけ送ります）。画像が撮れなかったときや、添付して送れなかったときも、文字の通知はそのまま送ります。オンの間は、確認のときに画像とフォントも読み込むので、少し重くなります。画像にはページの内容がそのまま写るので、外に出したくないページではオフにしてください。"/>
+        </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

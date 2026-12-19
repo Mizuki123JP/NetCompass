@@ -1,0 +1,65 @@
+﻿<Window x:Class="NetCompass.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="履歴" Width="1000" Height="520" MinWidth="520" MinHeight="300"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <Grid Margin="10,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="SearchLabel" Text="履歴を検索:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Border Grid.Column="1" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="SearchBox" BorderThickness="0" Margin="3,2" TextChanged="Search_Changed"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <ListView x:Name="HistList" Grid.Row="1" BorderThickness="0" SelectionMode="Extended"
+                  MouseDoubleClick="List_DoubleClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="タイトル" Width="240">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="{Binding Icon, TargetNullValue={StaticResource IconGlobe}}" Width="16" Height="16" Margin="0,0,5,0"/>
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="URL" Width="250" DisplayMemberBinding="{Binding Display}"/>
+                    <GridViewColumn Header="本文の一致" Width="320" DisplayMemberBinding="{Binding Snippet}"/>
+                    <GridViewColumn Header="日時" Width="120" DisplayMemberBinding="{Binding Time, StringFormat='yyyy/MM/dd HH:mm'}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <Grid Margin="8,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource DialogButton}" Content="開く(_O)" Click="Open_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="選択を削除(_D)" Click="DeleteSel_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="すべて削除(_A)" Click="DeleteAll_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

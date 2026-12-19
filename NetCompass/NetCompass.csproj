@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <StartupObject>NetCompass.Program</StartupObject>
+    <AssemblyName>NetCompass</AssemblyName>
+    <RootNamespace>NetCompass</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.10.2</Version>
+    <AssemblyVersion>1.10.2.0</AssemblyVersion>
+    <FileVersion>1.10.2.0</FileVersion>
+    <Product>NetCompass</Product>
+    <AssemblyTitle>NetCompass</AssemblyTitle>
+    <Description>NetCompass:個性的な独自機能が沢山搭載されたWindows向けブラウザ</Description>
+    <Company>Mizuki123_JP</Company>
+    <Authors>Mizuki123_JP</Authors>
+    <Copyright>© 2026 Mizuki123_JP</Copyright>
+    <NeutralLanguage>ja-JP</NeutralLanguage>
+    <!-- 起動を速くする（v1.10.1）：事前コンパイル（ReadyToRun）と段階的 JIT の最適化。ReadyToRun は発行（publish）のときに効く -->
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilation>true</TieredCompilation>
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <Resource Include="notify.wav" />
+    <EmbeddedResource Include="PdfViewer\viewer.html" LogicalName="viewer.html" />
+    <EmbeddedResource Include="PdfViewer\pdfjs.zip" LogicalName="pdfjs.zip" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 通知領域のアイコン（NotifyIcon）にだけ WinForms を使う。WPF と同じ名前（Application・Button など）がぶつからないよう、自動で付く using は外す -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+    <!-- URLをQRコードにするため（このパソコンの中で作るだけで、通信はしない） -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <!-- async void は AsyncHandler.cs だけで使う（イベントの処理は AsyncHandler.Run を通す）。例外の守りが抜けた書き方を、ビルドの時点で止める -->
+  <UsingTask TaskName="NcFindAsyncVoid" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Hits ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var re = new System.Text.RegularExpressions.Regex(@"^[^/\r\n]*(\basync\s+void\b|\+=\s*async\b|new\s+Action\(\s*async\b)", System.Text.RegularExpressions.RegexOptions.Multiline);
+        var list = new System.Collections.Generic.List<string>();
+        foreach (var f in Files)
+        {
+            var path = f.GetMetadata("FullPath");
+            if (System.IO.Path.GetFileName(path) == "AsyncHandler.cs" || !System.IO.File.Exists(path)) continue;
+            var m = re.Match(System.IO.File.ReadAllText(path));
+            if (m.Success) list.Add(System.IO.Path.GetFileName(path) + "（" + m.Value.Trim() + "）");
+        }
+        Hits = string.Join(" / ", list);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="NcCheckAsyncVoid" BeforeTargets="CoreCompile">
+    <NcFindAsyncVoid Files="@(Compile)">
+      <Output TaskParameter="Hits" PropertyName="_NcAsyncVoidHits" />
+    </NcFindAsyncVoid>
+    <Error Condition="'$(_NcAsyncVoidHits)' != ''" Text="async void（または async のイベント登録）が見つかりました。AsyncHandler.Run を使ってください: $(_NcAsyncVoidHits)" />
+  </Target>
+
+</Project>

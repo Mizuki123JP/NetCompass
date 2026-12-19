@@ -1,0 +1,552 @@
+﻿<Window x:Class="NetCompass.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="環境設定" Width="780" Height="620" SizeToContent="Manual" ResizeMode="CanResize"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        PreviewKeyDown="SettingsWindow_PreviewKeyDown">
+    <Window.Resources>
+        <!-- 左のカテゴリ一覧の項目：直角・フラット。選択中は淡い青の面と枠 -->
+        <Style x:Key="CategoryItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="12,5">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_E6F0FC}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_D3E4FA}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_8FB2E3}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,4" LastChildFill="False">
+                <Button x:Name="ResetCategoryButton" DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Margin="0"
+                        Content="このカテゴリを初期値に戻す..." Click="ResetCategory_Click"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource DialogButton}" Content="OK" IsDefault="True" Click="Ok_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="キャンセル" IsCancel="True"/>
+                    <Button Style="{StaticResource DialogButton}" Content="適用" Click="Apply_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 設定を検索（Ctrl+F）。一致した項目まで画面を進めて、枠で示す -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Band}" BorderThickness="0,0,0,1">
+            <Grid Margin="8,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="220"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <Grid>
+                        <TextBox x:Name="SettingsSearchBox" BorderThickness="0" Margin="3,2"
+                                 ToolTip="設定の名前で検索（空白区切りでAND）。Enter で次、Shift+Enter で前、Esc で消去"
+                                 TextChanged="SettingsSearch_TextChanged" PreviewKeyDown="SettingsSearch_PreviewKeyDown"/>
+                        <TextBlock x:Name="SettingsSearchHint" Text="設定を検索（Ctrl+F）" IsHitTestVisible="False" Opacity="0.5"
+                                   Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <Button Grid.Column="1" Content="▲" Width="24" Margin="6,0,0,0" Click="SettingsSearchPrev_Click" ToolTip="前の項目（Shift+Enter）"/>
+                <Button Grid.Column="2" Content="▼" Width="24" Margin="2,0,0,0" Click="SettingsSearchNext_Click" ToolTip="次の項目（Enter）"/>
+                <TextBlock x:Name="SettingsSearchStatus" Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource C_4B5A75}"/>
+            </Grid>
+        </Border>
+
+        <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="22*" MinWidth="170" MaxWidth="240"/>
+            <ColumnDefinition Width="78*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左：カテゴリ一覧（項目は、右側の各区画の Tag から作る） -->
+        <Border Grid.Column="0" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <ListBox x:Name="CategoryList" BorderThickness="0" Background="Transparent" Padding="0,6"
+                     ItemContainerStyle="{StaticResource CategoryItem}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     SelectionChanged="CategoryList_SelectionChanged"/>
+        </Border>
+
+        <!-- 右：選択したカテゴリの設定内容 -->
+        <ScrollViewer Grid.Column="1" x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="SettingsRoot" Margin="18,12,18,14">
+            <!-- 幅を狭めても見切れないように、チェックとラジオの文言は折り返す（Content は文字列のままなので、設定の検索の対象になる） -->
+            <StackPanel.Resources>
+                <DataTemplate x:Key="WrapText">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                </DataTemplate>
+                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                    <Setter Property="ContentTemplate" Value="{StaticResource WrapText}"/>
+                </Style>
+                <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+                    <Setter Property="ContentTemplate" Value="{StaticResource WrapText}"/>
+                </Style>
+            </StackPanel.Resources>
+
+            <!-- ===== 全般 ===== -->
+            <StackPanel x:Name="Section0" Tag="全般">
+            <TextBlock Text="全般" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="ホームページ"/>
+            <DockPanel Margin="0,3,0,12">
+                <Button Content="NetCompass ポータル" DockPanel.Dock="Right" Margin="6,0,0,0" Padding="10,2" Click="UsePortalHome_Click"
+                        ToolTip="自作ポータル（netcompass://newtab）をホームページにします"/>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="HomeBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+            </DockPanel>
+
+            <CheckBox x:Name="RestoreCheck" Content="起動時に前回開いていたタブを復元する" Margin="0,0,0,6"/>
+            <CheckBox x:Name="LazyRestoreCheck" Content="復元したタブは、選ぶまで読み込まない（起動が速く、メモリも節約できます）"
+                      Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=RestoreCheck}"/>
+
+            <CheckBox x:Name="WatchTrayTipCheck" Content="ウォッチの確認のため通知領域に残るとき、案内の通知（吹き出し）を表示する"
+                      Margin="0,0,0,12"/>
+
+            <TextBlock TextWrapping="Wrap" Text="起動時に開くタブセット（指定すると、前回のタブの復元の代わりに、毎回このタブセットで始めます）"/>
+            <ComboBox x:Name="StartupSetBox" Margin="0,3,0,18"/>
+
+            <TextBlock Text="新しいタブを開いたときに最初に表示するページ"/>
+            <StackPanel Margin="0,4,0,18">
+                <RadioButton x:Name="NewTabHome" Content="ホームページと同じ" GroupName="NewTab" Margin="0,0,0,4"/>
+                <RadioButton x:Name="NewTabBlank" Content="空白のページ" GroupName="NewTab" Margin="0,0,0,4"/>
+                <RadioButton x:Name="NewTabPortal" Content="NetCompass ポータル（netcompass://newtab）" GroupName="NewTab" Margin="0,0,0,4"/>
+                <RadioButton x:Name="NewTabCustom" Content="次のページを指定する" GroupName="NewTab" Margin="0,0,0,4"/>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="18,0,0,0"
+                        IsEnabled="{Binding IsChecked, ElementName=NewTabCustom}">
+                    <TextBox x:Name="NewTabBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+            </StackPanel>
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Button Style="{StaticResource DialogButton}" Content="既定のブラウザーに設定..." Margin="0" Click="DefaultBrowser_Click"/>
+                <TextBlock Grid.Column="1" Text="他のアプリのリンクや .html ファイルを NetCompass で開けるようにします" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+            <Grid Margin="0,0,0,18">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Button Style="{StaticResource DialogButton}" Content="スタートメニューに登録" Margin="0" Click="StartMenu_Click"/>
+                <TextBlock Grid.Column="1" Text="Windows の検索（「netcompass」など）にアプリとして表示されるようになります" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+            </StackPanel>
+
+            <!-- ===== タブ ===== -->
+            <StackPanel x:Name="Section1" Tag="タブ" Visibility="Collapsed">
+            <TextBlock Text="タブ" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="新しいタブを開く位置"/>
+            <ComboBox x:Name="NewTabPosBox" Margin="0,3,0,12"/>
+
+            <CheckBox x:Name="MiddleWheelCheck" Content="中ボタンを押しながらホイールを回して、タブを移動する" Margin="0,0,0,8"/>
+            <CheckBox x:Name="SleepCheck" Content="使っていないタブを休止して、メモリを節約する" Margin="0,0,0,8"/>
+            <StackPanel Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=SleepCheck}">
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="休止するまでの時間" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="SleepMinutesBox" Grid.Column="1"/>
+                    <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="分" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </Grid>
+                <TextBlock Text="休止したタブは、ブラウザー側のメモリを手放し、選ぶと読み込み直します。表示中・読み込み中・音を出している・保護されたタブは、自動では休止しません。タブの右クリックから、すぐに休止することもできます。"
+                           Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+            <CheckBox x:Name="RestoreSleepStateCheck" Content="休止から再開するとき、タブの状態（スクロール位置など）を復元する" Margin="0,0,0,6"/>
+            <CheckBox x:Name="RestoreSleepFormsCheck" Content="入力途中のフォーム内容も保存して復元する（パスワード・カード番号などは除外）"
+                      Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=RestoreSleepStateCheck}"/>
+
+            <CheckBox x:Name="MultiRowCheck" Content="多段タブを使う（タブが多いとき、複数の段に並べる）" Margin="0,0,0,8"/>
+            <StackPanel Margin="20,0,0,18" IsEnabled="{Binding IsChecked, ElementName=MultiRowCheck}">
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="最大段数" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="MaxRowsBox" Grid.Column="1"/>
+                </Grid>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="タブの幅" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="TabWidthBox" Grid.Column="1"/>
+                    <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="ピクセル" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="タブの最小幅" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="TabMinWidthBox" Grid.Column="1"/>
+                    <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="ピクセル" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </Grid>
+                <CheckBox x:Name="StretchCheck" Content="段がいっぱいのとき、タブを幅いっぱいに広げる" Margin="0,0,0,6"/>
+                <CheckBox x:Name="RowToBottomCheck" Content="選択したタブのある段を、一番下（ページ側）に移動する" Margin="0,0,0,6"/>
+                <TextBlock Text="段数が最大段数を超えるときは、タブを最小幅まで細くして収めます。それでも収まらないときは、タブバーの上でマウスホイールを回すと段を切り替えられます。「タブの幅」を超える最小幅は指定できません。"
+                           Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+            </StackPanel>
+
+            <!-- ===== 検索 ===== -->
+            <StackPanel x:Name="Section2" Tag="検索" Visibility="Collapsed">
+            <TextBlock Text="検索" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="検索エンジン（検索ボックスと、アドレスバーでの検索）"/>
+            <ComboBox x:Name="EngineBox" Margin="0,3,0,8"/>
+            <TextBlock Text="「カスタム」を選んだときの検索URL（検索語の位置に {q} と書きます）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,4">
+                <TextBox x:Name="CustomSearchBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <TextBlock Text="例: https://www.ecosia.org/search?q={q}" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10"/>
+
+            <TextBlock TextWrapping="Wrap" Text="検索キーワード（1行に1つ。「キーワード URL」の形で、URL の検索語の位置に {q} と書きます）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,4">
+                <TextBox x:Name="SearchKeywordBox" BorderThickness="0" Margin="3,3" Height="64" AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+            </Border>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,18"
+                       Text="例: y https://www.youtube.com/results?search_query={q} と登録すると、アドレスバーに「y 猫」と入れて Enter で、YouTube で「猫」を検索します（キーワードと検索語の間は空白。全角の空白も使えます）。キーワードは20文字まで、:  /  ?  # は使えません。URL は http / https で、形式の正しくない行は保存されません。"/>
+            </StackPanel>
+
+            <!-- ===== ブラウズ ===== -->
+            <StackPanel x:Name="Section3" Tag="ブラウズ" Visibility="Collapsed">
+            <TextBlock Text="ブラウズ" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="ユーザーエージェント（サイトに伝えるブラウザー名）"/>
+            <ComboBox x:Name="AgentBox" Margin="0,3,0,8"/>
+            <TextBlock Text="「カスタム」を選んだときのユーザーエージェント文字列"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,10">
+                <TextBox x:Name="CustomUaBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="新しいタブの標準の拡大率" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ZoomBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="ページの配色" VerticalAlignment="Center"/>
+                <ComboBox x:Name="SchemeBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="追跡防止のレベル" VerticalAlignment="Center"/>
+                <ComboBox x:Name="TrackBox" Grid.Column="1"/>
+            </Grid>
+            <CheckBox x:Name="ExternalCheck" Content="外部アプリ（mailto: など）を開く要求を、常にブロックする" Margin="0,0,0,8"/>
+            <CheckBox x:Name="DevToolsCheck" Content="開発者ツール（F12）を使えるようにする" Margin="0,0,0,10"/>
+            <CheckBox x:Name="PopupCheck" Content="ポップアップ（勝手に開く新しいウィンドウ）をブロックする" Margin="0,0,0,10"/>
+            <CheckBox x:Name="AdBlockCheck" Content="広告をブロックする（簡易版: 広告配信サーバーへの通信を止めます）" Margin="0,0,0,10"/>
+            <CheckBox x:Name="AutoUpdateCheck" Content="起動後に、新しいバージョンがないか確認して知らせる" Margin="0,0,0,10"/>
+            </StackPanel>
+
+            <!-- ===== リーダーモード ===== -->
+            <StackPanel x:Name="Section4" Tag="リーダーモード" Visibility="Collapsed">
+            <TextBlock Text="リーダーモード" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+            <TextBlock Text="記事の本文だけを取り出して、広告やメニューを省いた読みやすい形で表示します（F9 / アドレスバーのボタン / 右クリック）。表示中も、上のバーの「Aa」から見た目を変えられます。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+            <Border x:Name="ReaderPreview" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    MinHeight="110" MaxHeight="280" ClipToBounds="True" Margin="0,0,0,4" Padding="16,10">
+                <StackPanel x:Name="ReaderPreviewInner" HorizontalAlignment="Center">
+                    <TextBlock x:Name="ReaderPreviewMeta" Text="netcompass.example — 約3分で読めます" FontSize="11" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="ReaderPreviewTitle" Text="吾輩は猫である" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="ReaderPreviewBody" TextWrapping="Wrap" LineStackingStrategy="BlockLineHeight"
+                               Text="吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。吾輩はここで始めて人間というものを見た。"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="ReaderPreviewNote" Text="プレビュー（縦書きは、実際の画面でだけ縦に表示されます）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10"/>
+
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="配色" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderThemeBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="20,0,0,6" IsEnabled="False" x:Name="ReaderCustomColors">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="60"/><ColumnDefinition Width="90"/><ColumnDefinition Width="22"/>
+                    <ColumnDefinition Width="60"/><ColumnDefinition Width="90"/><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="背景色" VerticalAlignment="Center"/>
+                <Border Grid.Column="1" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="ReaderBgBox" BorderThickness="0" Margin="3,2" MaxLength="7"/>
+                </Border>
+                <Border x:Name="ReaderBgSwatch" Grid.Column="2" Width="16" Height="16" BorderBrush="{DynamicResource C_8090A8}" BorderThickness="1" Margin="4,0,0,0"/>
+                <TextBlock Grid.Column="3" Text="文字色" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <Border Grid.Column="4" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="ReaderFgBox" BorderThickness="0" Margin="3,2" MaxLength="7"/>
+                </Border>
+                <Border x:Name="ReaderFgSwatch" Grid.Column="5" Width="16" Height="16" BorderBrush="{DynamicResource C_8090A8}" BorderThickness="1" Margin="4,0,0,0"/>
+            </Grid>
+            <TextBlock TextWrapping="Wrap" Text="「カスタム」のときに使う色を #RRGGBB で指定します（例: #FAF7F0）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,8"/>
+
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="書体" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderFontBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="20,0,0,8" x:Name="ReaderCustomFontRow" IsEnabled="False">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="指定するフォント" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderCustomFontBox" Grid.Column="1" IsEditable="True" IsTextSearchEnabled="True"/>
+            </Grid>
+
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="文字の大きさ" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderSizeBox" Grid.Column="1"/>
+                <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="ピクセル" Foreground="{DynamicResource C_6B7A94}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="行間" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderLhBox" Grid.Column="1"/>
+                <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="%（文字の大きさに対して）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="1行の文字数（本文の幅）" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderWidthBox" Grid.Column="1"/>
+                <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="文字（縦書きでは1列の文字数）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="段落の間隔" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderParaBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="文字揃え" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderAlignBox" Grid.Column="1"/>
+            </Grid>
+
+            <CheckBox x:Name="ReaderIndentCheck" Content="段落の先頭を1文字下げる（字下げ）" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ReaderVerticalCheck" Content="縦書きで表示する（マウスホイールで横に進みます）" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ReaderImagesCheck" Content="画像を表示する" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ReaderLinksCheck" Content="リンクを残す（オフにすると、ふつうの文字として表示）" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ReaderMetaCheck" Content="サイト名・著者・日付・読み終わるまでの時間を表示する" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ReaderButtonCheck" Content="アドレスバーにリーダーモードのボタンを表示する" Margin="0,0,0,10"/>
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="読み上げの速さ" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ReaderRateBox" Grid.Column="1"/>
+                <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="%（100 が標準。Windows の音声を使います）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </Grid>
+
+            <TextBlock TextWrapping="Wrap" Text="常にリーダーモードで開くサイト（1行に1つ、ホスト名で。例: www.aozora.gr.jp）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,4">
+                <TextBox x:Name="ReaderAutoBox" BorderThickness="0" Margin="3,3" Height="64" AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
+            </Border>
+            <TextBlock Text="リーダーモードの「Aa」→「このサイトは常にリーダーモードで開く」でも追加できます。本文が見つからないページでは、自動では切り替わりません。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button Style="{StaticResource DialogButton}" Content="リーダーモードの設定を初期値に戻す" Margin="0,0,0,18"
+                    HorizontalAlignment="Left" Click="ReaderReset_Click"/>
+            </StackPanel>
+
+            <!-- ===== ユーザースクリプト ===== -->
+            <StackPanel x:Name="Section5" Tag="ユーザースクリプト" Visibility="Collapsed">
+            <TextBlock Text="ユーザースクリプト" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+            <Button Style="{StaticResource DialogButton}" Content="ユーザースクリプトを管理..." Margin="0,0,0,6"
+                    HorizontalAlignment="Left" Click="UserScripts_Click"/>
+            <TextBlock Text="Greasy Fork などで配布されている .user.js を追加して、ページに自動で実行できます。スクリプトごとに、名前・ON/OFF・適用するサイト（すべて／特定のサイト）を決められます。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,18"/>
+            </StackPanel>
+
+            <!-- ===== 翻訳 ===== -->
+            <StackPanel x:Name="Section6" Tag="翻訳" Visibility="Collapsed">
+            <TextBlock Text="翻訳" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="翻訳先の言語（翻訳元は自動で判定します）"/>
+            <ComboBox x:Name="TranslateTargetBox" Margin="0,3,0,10" Width="230" HorizontalAlignment="Left"/>
+            <TextBlock TextWrapping="Wrap" Text="Microsoft Translator のAPIキー（ご自身で取得したものを入力します）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
+                <PasswordBox x:Name="TranslatorKeyBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <TextBlock x:Name="TranslatorKeyState" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,4" TextWrapping="Wrap"/>
+            <CheckBox x:Name="TranslatorKeyDelete" Content="保存済みのAPIキーを削除する" Margin="0,0,0,10"/>
+            <TextBlock Text="リソースのリージョン（例: japaneast。グローバルのリソースなら空欄）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
+                <TextBox x:Name="TranslatorRegionBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <TextBlock Text="APIキーはこのPCのWindowsユーザーだけが読める形（DPAPI）で暗号化して保存します。選択した文章だけがMicrosoftの翻訳サービスに送られ、Stealth ウィンドウ、ログイン・決済などのページ、入力欄の内容は翻訳しません。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,18"/>
+            </StackPanel>
+
+            <!-- ===== プライバシー ===== -->
+            <StackPanel x:Name="Section7" Tag="プライバシー" Visibility="Collapsed">
+            <TextBlock Text="プライバシー" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <CheckBox x:Name="AutofillCheck" Content="パスワードとフォームの入力内容を保存する" Margin="0,0,0,6"/>
+            <Button Style="{StaticResource DialogButton}" Content="保存したパスワードを管理..." HorizontalAlignment="Left" Margin="0,0,0,8" Click="Passwords_Click"/>
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260"/>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="パスワードマネージャーを自動で閉じる" VerticalAlignment="Center"/>
+                <ComboBox x:Name="PwIdleBox" Grid.Column="1"/>
+                <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="操作がないとき" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                           VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Style="{StaticResource DialogButton}" Content="サイトごとの権限・設定..." Margin="0" Click="SiteSettings_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="許可をリセット" Margin="6,0,0,0" Click="ResetPermissions_Click"/>
+            </StackPanel>
+            <TextBlock Text="カメラ・マイク・位置情報などの許可、ポップアップ・広告ブロック・拡大率を、サイトごとに確認・変更できます。「許可をリセット」は、許可・ブロックの記憶だけを忘れさせます。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10" TextWrapping="Wrap"/>
+            <CheckBox x:Name="HistoryCheck" Content="閲覧履歴を保存する" Margin="0,0,0,4"/>
+            <CheckBox x:Name="IndexPageTextCheck" Content="開いたページの本文も端末内に保存して、履歴の検索で本文も探せるようにする" Margin="20,0,0,4"
+                      IsEnabled="{Binding IsChecked, ElementName=HistoryCheck}"/>
+            <TextBlock Text="本文の先頭の一部（約4,000文字まで・新しい1,500ページまで）を、この端末の中だけに保存します。Stealth のタブ、パスワード入力欄のあるページ、サイトごとの設定で除外したサイトは保存しません。「閲覧データの削除」で履歴と一緒に消えます。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="40,0,0,6" TextWrapping="Wrap"/>
+            <TextBlock Text="保存済みの履歴などは、メニューの「履歴」→「閲覧データの削除」で消せます。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,10" TextWrapping="Wrap"/>
+            <TextBlock TextWrapping="Wrap" Text="終了時に削除する（閲覧履歴は終了時に消します。Cookie とキャッシュは、次に起動したときに実行されます）"/>
+            <StackPanel Margin="20,4,0,18">
+                <CheckBox x:Name="ClearHistoryCheck" Content="閲覧履歴" Margin="0,0,0,4"/>
+                <CheckBox x:Name="ClearCookiesCheck" Content="Cookie（サイトのログイン状態も消えます）" Margin="0,0,0,4"/>
+                <CheckBox x:Name="ClearCacheCheck" Content="キャッシュ" Margin="0,0,0,4"/>
+            </StackPanel>
+            </StackPanel>
+
+            <!-- ===== ダウンロード ===== -->
+            <StackPanel x:Name="Section8" Tag="ダウンロード" Visibility="Collapsed">
+            <TextBlock Text="ダウンロード" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="保存先のフォルダー（空欄なら標準のダウンロードフォルダー）"/>
+            <Grid Margin="0,3,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="DownloadFolderBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+                <Button Grid.Column="1" Style="{StaticResource DialogButton}" Content="参照..." Margin="6,0,0,0" Click="BrowseFolder_Click"/>
+            </Grid>
+            <CheckBox x:Name="AskDownloadCheck" Content="ダウンロードのたびに保存先を尋ねる" Margin="0,0,0,8"/>
+            <CheckBox x:Name="FastDownloadCheck" Content="高速ダウンロード（大きなファイルを複数の接続に分けて同時に受け取る）" Margin="0,0,0,6"/>
+            <Grid Margin="18,0,0,18">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="同時に使う接続の数" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FastConnBox" Grid.Column="1"/>
+            </Grid>
+            </StackPanel>
+
+            <!-- ===== フォント ===== -->
+            <StackPanel x:Name="Section9" Tag="フォント" Visibility="Collapsed">
+            <TextBlock Text="フォント" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="サイトのフォントを無視して、指定したフォントで表示する"/>
+            <CheckBox x:Name="ForceFontCheck" Content="サイト側で指定されたフォント（font-family）を無効にして、次のフォントを強制的に使う" Margin="0,4,0,6"/>
+            <Grid Margin="20,0,0,4" IsEnabled="{Binding IsChecked, ElementName=ForceFontCheck}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="強制するフォント" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ForceFontBox" Grid.Column="1" IsEditable="True"/>
+            </Grid>
+            <CheckBox x:Name="ForceFontKeepCodeCheck" Content="コード・固定幅の表示（code・pre など）は、サイト側の指定のままにする" Margin="20,0,0,4"
+                      IsEnabled="{Binding IsChecked, ElementName=ForceFontCheck}"/>
+            <TextBlock Text="アイコン用のフォントと、SVG・数式は除きます。設定はすぐに反映されます（開いているページで直らないときは、読み込み直してください）。強制するフォントが空欄のときは、強制しません。"
+                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,2,0,14" TextWrapping="Wrap"/>
+
+            <TextBlock TextWrapping="Wrap" Text="ページの規定フォント（変更後は NetCompass の再起動が必要です。空欄なら標準のまま。一覧から選ぶか、フォント名を直接入力します）"/>
+            <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="標準フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FontStandardBox" Grid.Row="0" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
+                <TextBlock Grid.Row="1" Text="Serif フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FontSerifBox" Grid.Row="1" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
+                <TextBlock Grid.Row="2" Text="Sans Serif フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FontSansBox" Grid.Row="2" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
+                <TextBlock Grid.Row="3" Text="固定幅フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FontFixedBox" Grid.Row="3" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
+                <TextBlock Grid.Row="4" Text="数式（数字）フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FontMathBox" Grid.Row="4" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
+            </Grid>
+            <TextBlock Text="日本語のページにも反映されます。サイト側でフォントが指定されているページは、そちらが優先されます（サイトの指定を無効にしたいときは、上の「強制する」を使います）。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,2,0,18" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- ===== 詳細設定 ===== -->
+            <StackPanel x:Name="Section10" Tag="詳細設定" Visibility="Collapsed">
+            <TextBlock Text="詳細設定（変更後は NetCompass の再起動が必要です）" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
+            <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+
+            <TextBlock Text="プロキシサーバー（空欄ならWindowsの設定に従う）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
+                <TextBox x:Name="ProxyBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <TextBlock TextWrapping="Wrap" Text="例: http://127.0.0.1:8080 または socks5://127.0.0.1:1080" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10"/>
+            <TextBlock TextWrapping="Wrap" Text="表示言語・Accept-Language（空欄なら標準。例: ja / en-US）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,10">
+                <TextBox x:Name="LanguageBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="動画・音声の自動再生" VerticalAlignment="Center"/>
+                <ComboBox x:Name="AutoplayBox" Grid.Column="1"/>
+            </Grid>
+            <CheckBox x:Name="DisableGpuCheck" Content="ハードウェアアクセラレーションを使わない（表示が崩れるとき用）" Margin="0,0,0,6"/>
+            <TextBlock Text="通信" FontWeight="Bold" Margin="0,6,0,6"/>
+            <CheckBox x:Name="WebRtcCheck" Content="WebRTC でのIPアドレス漏れを防ぐ（一部の通話サイトが使えなくなることがあります）" Margin="0,0,0,6"/>
+            <CheckBox x:Name="QuicCheck" Content="QUIC（HTTP/3）を使わない（一部のサイトにつながりにくいとき用）" Margin="0,0,0,6"/>
+            <TextBlock Text="動作" FontWeight="Bold" Margin="0,6,0,6"/>
+            <CheckBox x:Name="SmoothCheck" Content="なめらかスクロールを使わない" Margin="0,0,0,6"/>
+            <CheckBox x:Name="ThrottleCheck" Content="裏のタブの処理を遅くしない（電池・CPUの使用が増えます）" Margin="0,0,0,6"/>
+            <CheckBox x:Name="MediaKeyCheck" Content="キーボードのメディアキーでページの再生を操作しない" Margin="0,0,0,6"/>
+            <TextBlock Text="ページの操作（次にページを移動したときから反映）" FontWeight="Bold" Margin="0,6,0,6"/>
+            <CheckBox x:Name="ZoomCtlCheck" Content="Ctrl+ホイールでの拡大・縮小を使う" Margin="0,0,0,6"/>
+            <CheckBox x:Name="PinchCheck" Content="タッチパッド・画面のピンチで拡大・縮小する" Margin="0,0,0,6"/>
+            <CheckBox x:Name="SwipeCheck" Content="横スワイプで「戻る」「進む」を使う（タッチ操作）" Margin="0,0,0,6"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Style="{StaticResource DialogButton}" Content="すべての設定を初期値に戻す..." Margin="0" Click="ResetAll_Click"/>
+                <TextBlock Text="お気に入り・履歴は消えません" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
+                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+            </StackPanel>
+
+        </StackPanel>
+        </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,16 @@
+<Window x:Class="NetCompass.SourceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ページのソース" Width="920" Height="640"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Band}">
+            <TextBlock x:Name="InfoText" Margin="10,6" Foreground="{DynamicResource C_4B5A75}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <TextBox x:Name="Box" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                 FontFamily="Consolas, MS Gothic" FontSize="12" BorderThickness="0" Padding="6"/>
+    </DockPanel>
+</Window>

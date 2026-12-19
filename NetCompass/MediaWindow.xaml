@@ -1,0 +1,60 @@
+﻿<Window x:Class="NetCompass.MediaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}" Title="ページのメディア" Width="900" Height="600" MinWidth="700" MinHeight="380"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="8">
+        <WrapPanel DockPanel.Dock="Top">
+            <TextBlock Text="種類 " VerticalAlignment="Center"/>
+            <ComboBox x:Name="KindBox" Width="80" Margin="0,0,8,4"/>
+            <TextBlock Text="拡張子 " VerticalAlignment="Center"/>
+            <ComboBox x:Name="ExtBox" Width="80" Margin="0,0,8,4"/>
+            <TextBlock Text="縦横比 " VerticalAlignment="Center"/>
+            <ComboBox x:Name="ShapeBox" Width="80" Margin="0,0,8,4"/>
+            <TextBlock Text="最小の幅 " VerticalAlignment="Center"/>
+            <TextBox x:Name="MinW" Width="55" Margin="0,0,8,4"/>
+            <TextBlock Text="高さ " VerticalAlignment="Center"/>
+            <TextBox x:Name="MinH" Width="55" Margin="0,0,8,4"/>
+            <TextBlock Text="名前・URL " VerticalAlignment="Center"/>
+            <TextBox x:Name="Query" Width="150" Margin="0,0,0,4"/>
+        </WrapPanel>
+        <TextBlock x:Name="Info" DockPanel.Dock="Top" Margin="0,2,0,4" TextWrapping="Wrap"/>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+            <Button x:Name="AllButton" Content="表示中をすべて選択" Padding="8,2" Margin="0,0,4,0"/>
+            <Button x:Name="NoneButton" Content="選択を解除" Padding="8,2" Margin="0,0,16,0"/>
+            <RadioButton x:Name="KeepName" Content="元のファイル名" IsChecked="True" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <RadioButton x:Name="Numbered" Content="連番：" VerticalAlignment="Center"/>
+            <TextBox x:Name="Prefix" Text="media_" Width="90" Margin="0,0,16,0"/>
+            <Button x:Name="SaveButton" Padding="12,2"/>
+        </WrapPanel>
+        <ListView x:Name="MediaList">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Width="28">
+                        <GridViewColumn.CellTemplate><DataTemplate>
+                            <CheckBox IsChecked="{Binding Checked, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DataTemplate></GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="プレビュー" Width="90">
+                        <GridViewColumn.CellTemplate><DataTemplate>
+                            <Grid Width="72" Height="54">
+                                <TextBlock Text="{Binding Kind}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Image Source="{Binding Thumb}" Stretch="Uniform"/>
+                            </Grid>
+                        </DataTemplate></GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="ファイル名" Width="190" DisplayMemberBinding="{Binding Name}"/>
+                    <GridViewColumn Header="拡張子" Width="55" DisplayMemberBinding="{Binding Ext}"/>
+                    <GridViewColumn Header="画像サイズ" Width="90" DisplayMemberBinding="{Binding Dimensions}"/>
+                    <GridViewColumn Header="URL" Width="400" DisplayMemberBinding="{Binding ShortUrl}"/>
+                </GridView>
+            </ListView.View>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                    <Setter Property="ToolTip" Value="{Binding ShortUrl}"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
+    </DockPanel>
+</Window>

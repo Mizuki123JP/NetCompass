@@ -1,0 +1,25 @@
+<Window x:Class="NetCompass.ClearDataWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="閲覧データの削除" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,4">
+                <Button Style="{StaticResource DialogButton}" Content="削除(_D)" IsDefault="True" Click="Delete_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="キャンセル" IsCancel="True"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Margin="20,16,20,14">
+            <TextBlock Text="削除する項目を選んでください。" Margin="0,0,0,10"/>
+            <CheckBox x:Name="HistChk" Content="閲覧履歴" IsChecked="True" Margin="0,3"/>
+            <CheckBox x:Name="CacheChk" Content="キャッシュされた画像とファイル" IsChecked="True" Margin="0,3"/>
+            <CheckBox x:Name="CookieChk" Content="Cookie（ログイン状態などが消えます）" Margin="0,3"/>
+            <CheckBox x:Name="EdgeFormChk" Content="WebView2（Edge標準）側に保存されたフォーム入力のデータ（名前・住所など）" Margin="0,3"/>
+            <CheckBox x:Name="EdgePassChk" Content="WebView2（Edge標準）側に保存されたパスワード（NetCompassの保存分は消えません）" Margin="0,3"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

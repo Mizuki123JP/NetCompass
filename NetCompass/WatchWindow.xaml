@@ -1,0 +1,92 @@
+<Window x:Class="NetCompass.WatchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ウォッチの一覧" Width="980" Height="520" MinWidth="640" MinHeight="300"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 上：全体の設定と、選んだ項目の確認間隔 -->
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <StackPanel Margin="10,5">
+                <WrapPanel>
+                <CheckBox x:Name="EnabledCheck" Content="バックグラウンドで確認する" VerticalAlignment="Center" Margin="0,2,16,2"
+                          Click="Enabled_Click"/>
+                <CheckBox x:Name="SoundCheck" Content="通知の音を鳴らす" VerticalAlignment="Center" Margin="0,2,16,2"
+                          Click="Sound_Click"/>
+                <CheckBox x:Name="NotifyCheck" Content="変化を通知する" VerticalAlignment="Center" Margin="0,2,16,2"
+                          Click="Notify_Click"/>
+                <CheckBox x:Name="KeepCheck" Content="ウィンドウをすべて閉じても、通知領域で確認を続ける" VerticalAlignment="Center" Margin="0,2,16,2"
+                          ToolTip="オフにすると、ウィンドウをすべて閉じたときに NetCompass が終了し、ウォッチの確認と通知も止まります"
+                          Click="Keep_Click"/>
+                <CheckBox x:Name="AutoCheck" Content="Windowsにログインしたら、ウィンドウを開かずに確認を始める（「終了」しても確認を続ける）" VerticalAlignment="Center" Margin="0,2,16,2"
+                          ToolTip="オンにすると、パソコンを起動・ログインしただけで通知領域に常駐して確認と通知を始めます。完全に止めるときは、通知領域のアイコンの「終了」を選ぶか、このチェックを外してください"
+                          Click="Auto_Click"/>
+                <TextBlock Text="選んだ項目の確認間隔:" VerticalAlignment="Center" Margin="0,2,6,2"/>
+                <ComboBox x:Name="IntervalBox" Width="120" Margin="0,2,0,2" SelectionChanged="Interval_Changed"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,3,0,0" VerticalAlignment="Center">
+                    <CheckBox x:Name="QuietCheck" Content="おやすみ時間中は通知しない" VerticalAlignment="Center" Margin="0,2,10,2"
+                              Click="Quiet_Click"/>
+                    <TextBlock Text="開始" VerticalAlignment="Center" Margin="0,2,4,2"/>
+                    <Border Width="52" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,1,8,1">
+                        <TextBox x:Name="QuietStartBox" BorderThickness="0" Margin="3,2" MaxLength="5"
+                                 LostKeyboardFocus="QuietTime_LostKeyboardFocus" KeyDown="QuietTime_KeyDown"/>
+                    </Border>
+                    <TextBlock Text="終了" VerticalAlignment="Center" Margin="0,2,4,2"/>
+                    <Border Width="52" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,1,8,1">
+                        <TextBox x:Name="QuietEndBox" BorderThickness="0" Margin="3,2" MaxLength="5"
+                                 LostKeyboardFocus="QuietTime_LostKeyboardFocus" KeyDown="QuietTime_KeyDown"/>
+                    </Border>
+                    <TextBlock Text="（24時間表記。日付をまたぐ設定もできます）" VerticalAlignment="Center" Opacity="0.75" Margin="0,2"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <ListView x:Name="WatchList" Grid.Row="1" BorderThickness="0" SelectionMode="Extended"
+                  SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_DoubleClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="" Width="24" DisplayMemberBinding="{Binding Mark}"/>
+                    <GridViewColumn Header="名前" Width="170" DisplayMemberBinding="{Binding Label}"/>
+                    <GridViewColumn Header="いまの値" Width="250" DisplayMemberBinding="{Binding Value}"/>
+                    <GridViewColumn Header="通知する条件" Width="130" DisplayMemberBinding="{Binding Condition}"/>
+                    <GridViewColumn Header="状態" Width="90" DisplayMemberBinding="{Binding State}"/>
+                    <GridViewColumn Header="間隔" Width="80" DisplayMemberBinding="{Binding Interval}"/>
+                    <GridViewColumn Header="最終確認" Width="110" DisplayMemberBinding="{Binding Checked}"/>
+                    <GridViewColumn Header="最終変更" Width="110" DisplayMemberBinding="{Binding Changed}"/>
+                    <GridViewColumn Header="ページ" Width="260" DisplayMemberBinding="{Binding Page}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <Grid Margin="8,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0"/>
+                <WrapPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource DialogButton}" Content="今すぐ確認(_C)" Click="CheckNow_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="MiniViewで見る(_I)" Click="Mini_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="ページを開く(_O)" Click="Open_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="変更履歴(_H)..." Click="History_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="通知履歴(_N)..." Click="NotifyLog_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="通知先(_T)..." Click="NotifySettings_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="名前・間隔・条件(_E)..." Click="Edit_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="通知をスヌーズ(_S)..." Click="Snooze_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="一時停止/再開(_P)" Click="Toggle_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="削除(_D)" Click="Delete_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="閉じる" IsCancel="True" Click="Close_Click"/>
+                </WrapPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

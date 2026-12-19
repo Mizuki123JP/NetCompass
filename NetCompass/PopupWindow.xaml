@@ -1,0 +1,19 @@
+<Window x:Class="NetCompass.PopupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="NetCompass" Width="520" Height="680" MinWidth="320" MinHeight="240"
+        Background="White" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        ShowInTaskbar="False">
+    <DockPanel>
+        <!-- 接続先の確認用に、常にアドレスを見せる（ログイン画面の偽装対策） -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Band}">
+            <StackPanel Orientation="Horizontal" Margin="8,5">
+                <Image x:Name="LockImg" Width="14" Height="14" Margin="0,0,6,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="HostText" Foreground="{DynamicResource C_4B5A75}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+        <Grid x:Name="Host"/>
+    </DockPanel>
+</Window>

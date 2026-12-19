@@ -1,0 +1,117 @@
+<Window x:Class="NetCompass.PrintWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="印刷プレビュー" Width="1020" Height="700" MinWidth="800" MinHeight="520"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左：印刷の設定 -->
+        <ScrollViewer Grid.Row="0" Grid.Column="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,12,14,6">
+            <TextBlock Text="プリンター" Margin="0,0,0,3"/>
+            <ComboBox x:Name="PrinterBox" Height="24"/>
+
+            <GroupBox Header="印刷範囲" Margin="0,10,0,0" Padding="6,4">
+                <StackPanel>
+                    <RadioButton x:Name="AllPages" Content="すべてのページ" IsChecked="True" Margin="0,2"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,2">
+                        <RadioButton x:Name="SomePages" Content="ページ指定:" VerticalAlignment="Center"/>
+                        <TextBox x:Name="RangeBox" Width="140" Margin="8,0,6,0" Padding="2"
+                                 IsEnabled="{Binding IsChecked, ElementName=SomePages}"/>
+                        <TextBlock Text="例: 1-3,5" Foreground="{DynamicResource C_6B7A94}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="用紙の設定" Margin="0,8,0,0" Padding="6,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="向き:" VerticalAlignment="Center" Margin="0,3,12,3"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                        <RadioButton x:Name="Portrait" Content="縦" IsChecked="True" Margin="0,0,16,0" Checked="Opt_Changed"/>
+                        <RadioButton x:Name="Landscape" Content="横" Checked="Opt_Changed"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="色:" VerticalAlignment="Center" Margin="0,3,12,3"/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                        <RadioButton x:Name="ColorMode" Content="カラー" IsChecked="True" Margin="0,0,16,0" Checked="Opt_Changed"/>
+                        <RadioButton x:Name="GrayMode" Content="白黒" Checked="Opt_Changed"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="倍率(%):" VerticalAlignment="Center" Margin="0,3,12,3"/>
+                    <TextBox x:Name="ScaleBox" Grid.Row="2" Grid.Column="1" Text="100" Width="60" Padding="2" TextChanged="Scale_Changed"
+                             HorizontalAlignment="Left" Margin="0,3"/>
+                    <TextBlock Grid.Row="3" Text="部数:" VerticalAlignment="Center" Margin="0,3,12,3"/>
+                    <TextBox x:Name="CopiesBox" Grid.Row="3" Grid.Column="1" Text="1" Width="60" Padding="2"
+                             HorizontalAlignment="Left" Margin="0,3"/>
+                </Grid>
+            </GroupBox>
+
+            <GroupBox Header="オプション" Margin="0,8,0,0" Padding="6,4">
+                <StackPanel>
+                    <CheckBox x:Name="BackgroundCheck" Content="背景の色と画像を印刷する" Margin="0,2" Checked="Opt_Changed" Unchecked="Opt_Changed"/>
+                    <CheckBox x:Name="HeaderCheck" Content="ヘッダーとフッターを印刷する" IsChecked="True" Margin="0,2" Checked="Opt_Changed" Unchecked="Opt_Changed"/>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+        </ScrollViewer>
+
+        <!-- 右：プレビュー -->
+        <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Style="{StaticResource Band}" BorderThickness="1,0,0,1">
+                <StackPanel Orientation="Horizontal" Margin="8,4">
+                    <TextBlock Text="表示:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button Style="{StaticResource DialogButton}" Content="縮小" MinWidth="56" Click="ZoomOut_Click"/>
+                    <TextBlock x:Name="ZoomText" Text="100%" Width="48" TextAlignment="Center" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource DialogButton}" Content="拡大" MinWidth="56" Click="ZoomIn_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="幅に合わせる" Click="ZoomFit_Click"/>
+                    <TextBlock x:Name="PageCountText" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Row="1" Background="{DynamicResource C_C3CAD6}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+                <ScrollViewer x:Name="PreviewScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                              SizeChanged="Preview_SizeChanged">
+                    <StackPanel x:Name="PagePanel" Margin="20" HorizontalAlignment="Center"/>
+                </ScrollViewer>
+            </Border>
+            <TextBlock x:Name="PreviewMessage" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Text="プレビューを作成中..." Foreground="{DynamicResource C_4B5A75}" IsHitTestVisible="False"/>
+        </Grid>
+
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <Grid Margin="8,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusLabel" Margin="6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource DialogButton}" Content="印刷" IsDefault="True" Click="Print_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="PDFとして保存..." Click="Pdf_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="キャンセル" IsCancel="True" Click="Cancel_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

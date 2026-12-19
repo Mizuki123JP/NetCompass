@@ -1,0 +1,64 @@
+<Window x:Class="NetCompass.UserScriptsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ユーザースクリプト" Width="660" Height="470" MinWidth="540" MinHeight="320"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <StackPanel Orientation="Horizontal" Margin="6,4">
+                <Button Style="{StaticResource DialogButton}" Content="新規作成(_N)..." Click="New_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="ファイルから追加(_F)..." Click="Import_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="編集(_E)..." Click="Edit_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="削除(_D)" Click="Delete_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="フォルダーを開く(_O)" Click="OpenFolder_Click"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <ListBox x:Name="ScriptList" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                     ItemContainerStyle="{StaticResource RetroListItem}" MouseDoubleClick="List_DoubleClick">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="3,3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox IsChecked="{Binding IsOn}" Click="Enabled_Click" VerticalAlignment="Center"
+                                      Margin="2,0,10,0" ToolTip="ON / OFF の切り替え"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Summary}" ToolTip="{Binding Summary}" Foreground="{DynamicResource C_6B7A94}"
+                                           FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="EmptyText" Margin="16,18" TextWrapping="Wrap" Foreground="{DynamicResource C_6B7A94}"
+                       IsHitTestVisible="False" Visibility="Collapsed"
+                       Text="ユーザースクリプトはまだありません。「新規作成」でコードを貼り付けるか、「ファイルから追加」で .user.js を選んでください。"/>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <Grid Margin="8,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Margin="4,0,12,0" TextWrapping="Wrap" FontSize="11"
+                           Foreground="{DynamicResource C_6B7A94}"
+                           Text="左のチェックでスクリプトの ON / OFF を切り替えます。変更は次にページを読み込んだときから反映されます。"/>
+                <Button Grid.Column="1" Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

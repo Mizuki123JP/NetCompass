@@ -1,0 +1,56 @@
+<Window x:Class="NetCompass.WatchAddWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="ウォッチの設定" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,4">
+                <Button Style="{StaticResource DialogButton}" Content="OK" IsDefault="True" Click="Ok_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="キャンセル" IsCancel="True"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Margin="18,16,18,14">
+            <TextBlock x:Name="PageText" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
+            <TextBlock Text="名前（一覧や通知に出ます）"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,10">
+                <TextBox x:Name="NameBox" BorderThickness="0" Margin="3,3"/>
+            </Border>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock Text="確認する間隔:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="IntervalBox" Width="150" SelectionChanged="Interval_Changed"/>
+                <StackPanel x:Name="CustomPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="10,0,0,0">
+                    <Border Width="60" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="MinutesBox" BorderThickness="0" Margin="3,2" MaxLength="5" HorizontalContentAlignment="Right"/>
+                    </Border>
+                    <TextBlock Text="分ごと（1〜10080）" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="通知する条件:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="ConditionBox" Width="170" SelectionChanged="Condition_Changed"/>
+                </StackPanel>
+                <StackPanel x:Name="ConditionPanel" Orientation="Horizontal" Margin="86,5,0,0" Visibility="Collapsed" VerticalAlignment="Center">
+                    <Border Width="78" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="ConditionValueBox" BorderThickness="0" Margin="3,2" MaxLength="100" ToolTip="条件の数値、または言葉"/>
+                    </Border>
+                    <TextBlock x:Name="ConditionRangeSeparator" Text="〜" VerticalAlignment="Center" Margin="5,0" Visibility="Collapsed"/>
+                    <Border x:Name="ConditionSecondPanel" Width="78" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0" Visibility="Collapsed">
+                        <TextBox x:Name="ConditionValue2Box" BorderThickness="0" Margin="3,2" MaxLength="100" ToolTip="範囲の上限値"/>
+                    </Border>
+                    <TextBlock x:Name="ConditionSuffix" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="ValueLabel" Text="いまの値"/>
+            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,8">
+                <TextBox x:Name="ValueBox" BorderThickness="0" Margin="3,3" IsReadOnly="True" TextWrapping="Wrap"
+                         MaxHeight="64" VerticalScrollBarVisibility="Auto"/>
+            </Border>
+            <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                       Text="値が変わり、条件を満たしていない状態から満たした状態になったときに通知します（登録時点で満たしている場合は、一度外れるまで通知しません）。確認はタブとは別に、見えない小さなブラウザーで行うので、そのページのタブを閉じたり休止したりしていても続きます。"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

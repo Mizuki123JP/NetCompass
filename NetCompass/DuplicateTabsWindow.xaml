@@ -1,0 +1,38 @@
+<Window x:Class="NetCompass.DuplicateTabsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="重複タブの整理" Width="760" Height="520" MinWidth="520" MinHeight="320"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 上：説明 -->
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <TextBlock x:Name="HeadText" Margin="10,6" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- 同じアドレスのタブを、アドレスごとにまとめて並べる（コードで作る） -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="{DynamicResource C_FFFFFF}">
+            <StackPanel x:Name="GroupPanel" Margin="10,6"/>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <TextBlock x:Name="HintText" Margin="10,5" TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
+                       Text="チェックを入れたタブが閉じる対象です。ここで「閉じる」を押すまでは、何も閉じません。"/>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Margin="8,4" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CloseSelectedBtn" Style="{StaticResource DialogButton}" Content="選んだタブを閉じる(_C)" Click="CloseSelected_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="キャンセル(_X)" IsCancel="True" Click="Cancel_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,270 @@
+﻿<Application x:Class="NetCompass.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="ThemeColors.xaml"/>
+            <ResourceDictionary Source="Icons.xaml"/>
+            <ResourceDictionary Source="CaptionStyle.xaml"/>
+            <ResourceDictionary Source="MenuStyle.xaml"/>
+            <ResourceDictionary Source="ControlStyle.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+
+        <!-- ===== フォント ===== -->
+        <FontFamily x:Key="MainFont">Meiryo</FontFamily>
+        <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
+
+        <Style TargetType="Menu" BasedOn="{StaticResource {x:Type Menu}}">
+            <Setter Property="FontFamily" Value="{DynamicResource MainFont}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}"/>
+        </Style>
+        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="FontFamily" Value="{DynamicResource MainFont}"/>
+            <Setter Property="Foreground" Value="{DynamicResource C_26364F}"/>
+            <Setter Property="Template" Value="{StaticResource NcMenuItemTemplate}"/>
+            <!-- メニューの行間を詰める（ドロップダウン内の項目だけ） -->
+            <Style.Triggers>
+                <Trigger Property="Role" Value="TopLevelHeader">
+                    <Setter Property="Template" Value="{StaticResource NcMenuBarItemTemplate}"/>
+                </Trigger>
+                <Trigger Property="Role" Value="TopLevelItem">
+                    <Setter Property="Template" Value="{StaticResource NcMenuBarItemTemplate}"/>
+                </Trigger>
+                <Trigger Property="Role" Value="SubmenuItem">
+                    <Setter Property="Template" Value="{StaticResource NcMenuItemTemplate}"/>
+                    <Setter Property="Height" Value="20"/>
+                </Trigger>
+                <Trigger Property="Role" Value="SubmenuHeader">
+                    <Setter Property="Template" Value="{StaticResource NcMenuItemTemplate}"/>
+                    <Setter Property="Height" Value="20"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="28,2,2,2"/>
+            <Setter Property="Background" Value="{DynamicResource C_D5D5D5}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Background="{TemplateBinding Background}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="StatusBar" BasedOn="{StaticResource {x:Type StatusBar}}">
+            <Setter Property="FontFamily" Value="{DynamicResource MainFont}"/>
+        </Style>
+        <Style TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
+            <Setter Property="FontFamily" Value="{DynamicResource MainFont}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1"
+                                Padding="6,3" SnapsToDevicePixels="True">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 色（全体の基調：青みのあるライトグレー） ===== -->
+
+        <!-- 帯の背景（単色） -->
+        <SolidColorBrush x:Key="BandBrush" Color="#EEF2F8"/>
+
+        <!-- 帯の上端＝白いハイライト線 / 下端＝グレーの影線 -->
+        <SolidColorBrush x:Key="BandEdgeBrush" Color="#BDC8D9"/>
+
+        <!-- タブバーの背景：帯より少し濃くして、タブを目立たせる -->
+        <SolidColorBrush x:Key="TabBarBrush" Color="#CBD5E5"/>
+
+        <!-- 非選択タブ -->
+        <SolidColorBrush x:Key="TabNormalBrush" Color="#DDE4F0"/>
+
+        <!-- 選択タブ：Webページ側に自然につながる明るい色 -->
+        <SolidColorBrush x:Key="TabSelectedBrush" Color="#FFFFFF"/>
+
+        <SolidColorBrush x:Key="LineBrush" Color="#7F8FA9"/>
+
+        <!-- ===== 帯（メニュー・ツールバー等）用のスタイル ===== -->
+        <Style x:Key="Band" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource BandBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BandEdgeBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+
+        <!-- ===== フラットなボタン（直角） ===== -->
+        <Style x:Key="FlatButton" TargetType="Button">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="0"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_8EA3C4}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_B3FFFFFF}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_66A9BEDB}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_5F7AA3}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- アイコンボタン（Windows標準のアイコンフォントを使用） -->
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource C_2F4F7F}"/>
+        </Style>
+
+        <!-- 丸い戻る/進むボタン（白〜薄グレーの円 + 縁取りの矢印。ホバーで青く、無効時は薄いグレー） -->
+        <Style x:Key="RoundNavButton" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Body" Stroke="{DynamicResource C_7C8799}" StrokeThickness="1.2" Fill="{DynamicResource C_EDEFF3}">
+                            </Ellipse>
+                            <!-- 太めの縁取り矢印。進むボタンは左右反転 -->
+                            <Path x:Name="Arrow" Data="M1,6.5 L6.5,1 L6.5,4.2 L13,4.2 L13,8.8 L6.5,8.8 L6.5,12 Z"
+                                  Fill="White" Stroke="{DynamicResource C_4F5B6E}" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                  Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  RenderTransformOrigin="0.5,0.5"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="Forward">
+                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                    <Setter.Value><ScaleTransform ScaleX="-1"/></Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Body" Property="Stroke" Value="{DynamicResource C_3C6FB4}"/>
+                                <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_DDEBFA}"/>
+                                <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource C_2A5090}"/>
+                                <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource C_F2F8FF}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_A9C8EE}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Body" Property="Stroke" Value="{DynamicResource C_C3CAD6}"/>
+                                <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_F8F9FB}"/>
+                                <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource C_C3CAD6}"/>
+                                <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource C_FAFBFC}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 小さな切り替えボタン（ページ内検索のオプションなど） ===== -->
+        <Style x:Key="ChipToggle" TargetType="ToggleButton">
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" BorderBrush="{DynamicResource C_9FB1CE}" BorderThickness="1" Background="{DynamicResource C_F7F9FC}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_EAF2FD}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_3B6AB0}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_C9DCF3}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_2A5090}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== ダイアログ用ボタン ===== -->
+        <Style x:Key="DialogButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="84"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" Padding="{TemplateBinding Padding}" Background="{DynamicResource C_EEF2F8}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsDefault" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_2A5090}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_3B6AB0}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_EAF2FD}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_C9DCF3}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== リスト項目（履歴ポップアップ・お気に入り整理で共通） ===== -->
+        <Style x:Key="RetroListItem" TargetType="ListBoxItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="2,1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_E6F0FC}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_D3E4FA}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_8FB2E3}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+          </ResourceDictionary>
+    </Application.Resources>
+</Application>

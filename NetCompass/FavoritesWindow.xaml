@@ -1,0 +1,54 @@
+﻿<Window x:Class="NetCompass.FavoritesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource NcWindow}"
+        Title="お気に入りの整理" Width="720" Height="460" MinWidth="560" MinHeight="360"
+        Background="{DynamicResource C_EEF2F8}" FontFamily="{DynamicResource MainFont}" FontSize="12"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,4">
+                <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Background="{DynamicResource C_FFFFFF}">
+                <TreeView x:Name="Tree" BorderThickness="0" SelectedItemChanged="Tree_SelectedItemChanged"/>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                <TextBlock x:Name="KindText" FontWeight="Bold" Margin="0,0,0,8"/>
+                <TextBlock Text="名前"/>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,10">
+                    <TextBox x:Name="TitleBox" BorderThickness="0" Margin="3,3"/>
+                </Border>
+                <StackPanel x:Name="UrlPanel">
+                    <TextBlock Text="URL"/>
+                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,10">
+                        <TextBox x:Name="UrlBox" BorderThickness="0" Margin="3,3"/>
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="FolderLabel" Text="入れるフォルダー"/>
+                <ComboBox x:Name="FolderBox" DisplayMemberPath="Label" Margin="0,3,0,12"/>
+                <WrapPanel>
+                    <Button Style="{StaticResource DialogButton}" Content="変更を保存(_S)" Click="Save_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="削除(_D)" Click="Delete_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="削除を元に戻す(_Z)" Click="Undo_Click"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,6,0,0">
+                    <Button Style="{StaticResource DialogButton}" Content="▲ 上へ(_U)" Click="Up_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="▼ 下へ(_N)" Click="Down_Click"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,14,0,0">
+                    <Button Style="{StaticResource DialogButton}" Content="新しいフォルダー(_F)..." Click="NewFolder_Click"/>
+                </WrapPanel>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>
