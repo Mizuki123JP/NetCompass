@@ -9,7 +9,7 @@ using System.Windows;
 
 namespace NetCompass;
 
-/// <summary>公式サイトのZIPを検証し、実行ファイルだけを入れ替える</summary>
+/// <summary>公式サイトのZIP（または exe そのもの）を検証し、実行ファイルだけを入れ替える</summary>
 public static class Updater
 {
     private const long MaxZipBytes = 300L * 1024 * 1024;
@@ -17,12 +17,16 @@ public static class Updater
     private static readonly string RootDir = Path.Combine(JsonFile.Dir, "update");
     private static string StagingDir => Path.Combine(RootDir, "staging");
     private static string ZipPath => Path.Combine(RootDir, "download.zip");
+    private static string ExePath => Path.Combine(RootDir, "download.exe");
+    /// <summary>ダウンロードするのが exe そのものか（ファイル名が .exe）。そうでなければ ZIP として扱う</summary>
+    private static bool IsExeDownload(UpdateInfo info) => info.FileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    private static string DownloadPath(UpdateInfo info) => IsExeDownload(info) ? ExePath : ZipPath;
     private static string PendingPath => Path.Combine(RootDir, "pending-update.json");
     private static bool _busy;
 
     /// <summary>
-    /// 更新のZIPの署名を確かめるための公開鍵（ECDSA P-256 の SubjectPublicKeyInfo を Base64 にしたもの）。
-    /// 公式サイトが乗っ取られても偽の更新を入れられないよう、ZIPに添えた署名（ZIPと同じ場所の「ZIP名.sig」）を、この鍵で確かめる。
+    /// 更新のZIP（または exe）の署名を確かめるための公開鍵（ECDSA P-256 の SubjectPublicKeyInfo を Base64 にしたもの）。
+    /// 公式サイトが乗っ取られても偽の更新を入れられないよう、ダウンロードするファイルに添えた署名（同じ場所の「ファイル名.sig」）を、この鍵で確かめる。
     /// 空のあいだは、署名を確かめない。値が入っているので、署名の無い更新・署名が合わない更新はすべて拒否する。
     /// 鍵の作り方と署名のしかたは、tools/SignRelease.cs を参照
     /// </summary>
@@ -74,6 +78,8 @@ public static class Updater
             DeleteDir(StagingDir);
             Directory.CreateDirectory(StagingDir);
             try { if (File.Exists(ZipPath)) File.Delete(ZipPath); } catch { }
+            TryDelete(ExePath);
+            var downloadPath = DownloadPath(info);
 
             SetStatus("更新をダウンロード中…");
             using (var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15)))
@@ -83,9 +89,9 @@ public static class Updater
                 if (response.RequestMessage?.RequestUri is not { } finalUri || !UpdateNotifier.SameOfficialSite(finalUri))
                     throw new InvalidDataException("公式サイト以外へ転送されたため、更新ファイルを使用できません。");
                 var length = response.Content.Headers.ContentLength;
-                if (length > MaxZipBytes) throw new InvalidDataException("ZIPファイルが大きすぎます。");
+                if (length > MaxZipBytes) throw new InvalidDataException("更新ファイルが大きすぎます。");
                 using var source = await response.Content.ReadAsStreamAsync(cts.Token);
-                using var destination = new FileStream(ZipPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var destination = new FileStream(downloadPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 var buffer = new byte[81920];
                 long total = 0;
                 int previous = -2;
@@ -94,7 +100,7 @@ public static class Updater
                     var count = await source.ReadAsync(buffer.AsMemory(), cts.Token);
                     if (count == 0) break;
                     total += count;
-                    if (total > MaxZipBytes) throw new InvalidDataException("ZIPファイルが大きすぎます。");
+                    if (total > MaxZipBytes) throw new InvalidDataException("更新ファイルが大きすぎます。");
                     await destination.WriteAsync(buffer.AsMemory(0, count), cts.Token);
                     var percent = length is > 0 ? (int)(total * 100 / length.Value) : -1;
                     if (percent != previous) { previous = percent; SetStatus(percent >= 0 ? $"更新をダウンロード中… {percent}%" : "更新をダウンロード中…"); }
@@ -103,10 +109,12 @@ public static class Updater
             }
 
             SetStatus("更新ファイルを確認中…");
-            await VerifySignatureAsync(info);
+            await VerifySignatureAsync(info, downloadPath);
             string newExe;
-            using (var archive = ZipFile.OpenRead(ZipPath))
+            if (IsExeDownload(info)) newExe = downloadPath;   // exe そのものを取得したときは、展開せずにそのまま使う
+            else
             {
+                using var archive = ZipFile.OpenRead(ZipPath);
                 if (archive.Entries.Count == 0) throw new InvalidDataException("ZIPファイルに内容がありません。");
                 ZipFile.ExtractToDirectory(ZipPath, StagingDir, overwriteFiles: false);
                 newExe = FindExe(StagingDir, Path.GetFileName(exe!))
@@ -151,6 +159,7 @@ public static class Updater
             Program.LogIgnored("Updater.DownloadAndApply", ex);
             DeleteDir(StagingDir);
             TryDelete(ZipPath);
+            TryDelete(ExePath);
             SetStatus("更新に失敗しました");
             var message = ex is OperationCanceledException ? "ダウンロードに時間がかかりすぎました。" : ex.Message;
             if (RetroMessage.Show(FindOwner(), "更新できませんでした。\n" + message + "\n\n公式サイトを開きますか？", "更新", true)) UpdateNotifier.OpenPage();
@@ -158,8 +167,8 @@ public static class Updater
         finally { _busy = false; }
     }
 
-    /// <summary>ダウンロードしたZIPの署名（ZIP名.sig。Base64の ECDSA P-256 / SHA-256）を、UpdatePublicKey で確かめる。鍵が空なら何もしない</summary>
-    private static async Task VerifySignatureAsync(UpdateInfo info)
+    /// <summary>ダウンロードしたファイル（ZIP または exe）の署名（ファイル名.sig。Base64の ECDSA P-256 / SHA-256）を、UpdatePublicKey で確かめる。鍵が空なら何もしない</summary>
+    private static async Task VerifySignatureAsync(UpdateInfo info, string filePath)
     {
         if (UpdatePublicKey.Length == 0) return;
 
@@ -189,8 +198,8 @@ public static class Updater
         {
             using var ecdsa = ECDsa.Create();
             ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(UpdatePublicKey), out _);
-            using var zip = new FileStream(ZipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            valid = ecdsa.VerifyData(zip, signature, HashAlgorithmName.SHA256);
+            using var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            valid = ecdsa.VerifyData(file, signature, HashAlgorithmName.SHA256);
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
@@ -215,11 +224,11 @@ public static class Updater
     {
         var versionInfo = FileVersionInfo.GetVersionInfo(path);
         if (!string.Equals(versionInfo.ProductName?.Trim(), "NetCompass", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("展開したexeの製品名が NetCompass ではありません。");
+            throw new InvalidDataException("更新のexeの製品名が NetCompass ではありません。");
         if (!Version.TryParse(versionInfo.FileVersion, out var fileVersion))
-            throw new InvalidDataException("展開したexeのファイルバージョンを確認できませんでした。");
+            throw new InvalidDataException("更新のexeのファイルバージョンを確認できませんでした。");
         var actual = new Version(fileVersion.Major, fileVersion.Minor, Math.Max(fileVersion.Build, 0), Math.Max(fileVersion.Revision, 0));
-        if (actual != info.Version) throw new InvalidDataException($"ZIP名のバージョン {info.VersionText} とexeのファイルバージョン {actual} が一致しません。");
+        if (actual != info.Version) throw new InvalidDataException($"ファイル名のバージョン {info.VersionText} とexeのファイルバージョン {actual} が一致しません。");
     }
 
     private static string? FindExe(string directory, string name)
@@ -329,6 +338,7 @@ public static class Updater
             TryDelete(PendingPath);
             DeleteDir(StagingDir);
             TryDelete(ZipPath);
+            TryDelete(ExePath);
         }
         catch (Exception ex) { Program.LogIgnored("Updater.MarkStartupSucceeded", ex); }
     }

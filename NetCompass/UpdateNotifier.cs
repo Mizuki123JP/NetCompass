@@ -7,7 +7,7 @@ using System.Windows;
 
 namespace NetCompass;
 
-/// <summary>公式サイトのZIPリンクから更新情報を取得し、お知らせと更新処理で共有する</summary>
+/// <summary>公式サイトのZIP／exe のリンクから更新情報を取得し、お知らせと更新処理で共有する</summary>
 public static class UpdateNotifier
 {
     public const string PageUrl = "https://netcompass.prefwakasa.jp/";
@@ -31,7 +31,7 @@ public static class UpdateNotifier
 
     private static Version Current => TryParseVersion(AboutWindow.AppVersion, out var v) ? v : new Version(0, 0);
 
-    /// <summary>トップページの NetCompass_vX.Y.Z.zip リンクから版とURLを取得する</summary>
+    /// <summary>トップページの NetCompass_vX.Y.Z.zip（または .exe）リンクから版とURLを取得する。同じ版に両方あるときは exe を選ぶ</summary>
     internal static async Task<(UpdateInfo? Info, string? Error)> FetchLatestAsync()
     {
         try
@@ -72,12 +72,13 @@ public static class UpdateNotifier
                 var raw = WebUtility.HtmlDecode(href.Groups[2].Value.Trim());
                 if (!Uri.TryCreate(page, raw, out var uri) || !SameOfficialSite(uri)) continue;
                 var file = Uri.UnescapeDataString(Path.GetFileName(uri.AbsolutePath));
-                var match = Regex.Match(file, @"^NetCompass_v(\d+[._]\d+(?:[._]\d+){0,2})\.zip$", RegexOptions.IgnoreCase);
+                var match = Regex.Match(file, @"^NetCompass_v(\d+[._]\d+(?:[._]\d+){0,2})\.(?:zip|exe)$", RegexOptions.IgnoreCase);
                 if (!match.Success || !TryParseVersion(match.Groups[1].Value.Replace('_', '.'), out var ver)) continue;
-                if (best == null || ver > best.Version)
+                if (best == null || ver > best.Version
+                    || (ver == best.Version && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !best.FileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
                     best = new UpdateInfo(ver, "v" + match.Groups[1].Value.Replace('_', '.'), uri.AbsoluteUri, file);
             }
-            return best == null ? (null, "公式サイトから最新のZIPリンクを読み取れませんでした。") : (best, null);
+            return best == null ? (null, "公式サイトから最新のダウンロードリンクを読み取れませんでした。") : (best, null);
         }
         catch (OperationCanceledException) { return (null, "サーバーから応答がありませんでした。"); }
         catch (Exception ex) when (ex is HttpRequestException or UriFormatException)
