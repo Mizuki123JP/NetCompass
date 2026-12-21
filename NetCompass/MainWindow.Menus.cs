@@ -25,6 +25,7 @@ public partial class MainWindow
         // （この場合は NetCompass の名前も付けない、素の標準のまま）
         string? ua = AuthFlow.IsAuthUrl(navigatingTo) ? null : App.Settings.BuildUserAgent(tab.DefaultUserAgent);
         core.Settings.UserAgent = ua ?? tab.DefaultUserAgent;
+        SmoothScroll.Attach(core);
         ClientHints.Apply(core, core.Settings.UserAgent);   // Chrome / Edge 以外を名乗るときは、sec-ch-ua と navigator.userAgentData も隠す
         ForceFont.Apply(core);   // 「フォントを強制する」の設定を反映（変わっていなければ何もしない）
         // パスワード・フォーム入力の保存
@@ -148,7 +149,8 @@ public partial class MainWindow
         AnchorTicksMenu.IsChecked = App.Settings.Data.AnchorTicks;
         UpdateSearchTip();
         // 多段タブの設定は、開いているすべてのウィンドウに反映する
-        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) { w.ApplyTabSettings(); w.ApplyReaderSettings(); }
+        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) { w.ApplyTabSettings(); w.ApplyReaderSettings(); w.UpdateDomainHighlight(); }
+        ThemeManager.ApplyTitleBarStyle();
     }
 
     private void About_Click(object s, RoutedEventArgs e) => AboutWindow.Show(this);
@@ -231,7 +233,7 @@ public partial class MainWindow
         else if (ctrl && e.Key == Key.O) { OpenFile_Click(s, e); e.Handled = true; }
         else if (ctrl && e.Key == Key.OemComma) { Settings_Click(s, e); e.Handled = true; }
         else if (ctrl && e.Key == Key.J) { Downloads_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.E) { FsReveal(); SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        else if (ctrl && e.Key == Key.E) { FsReveal(); FocusSearch(); e.Handled = true; }
         else if (ctrl && e.Key == Key.R) { Refresh_Click(s, e); e.Handled = true; }
         else if (e.Key == Key.F6) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
         else if (e.Key == Key.System && e.SystemKey == Key.Home) { Home_Click(s, e); e.Handled = true; }

@@ -60,6 +60,8 @@ public static class ThemeManager
             ["7F8FA9"] = "808080", ["BDC8D9"] = "9C988F", ["26364F"] = "000000", ["3F5273"] = "404040",
             ["A9C6E8"] = "0A246A", ["E4EBF5"] = "808080", ["16233B"] = "FFFFFF", ["6B778C"] = "D4D0C8",
             ["E4ECF7"] = "D4D0C8", ["CBE0F8"] = "E6E2DA", ["9DBCE3"] = "B0ACA3",
+            // スクロールバーは従来の色のまま
+            ["F0F0F0"] = "D4D0C8", ["F0F0F1"] = "B8B4AB", ["F0F0F2"] = "808080", ["CDCDCD"] = "B8B4AB", ["CDCDCE"] = "808080", ["DADADA"] = "CFCBC2", ["A6A6A6"] = "CFCBC2", ["8A8A8A"] = "B0ACA3", ["8A8A8B"] = "1A1A1A", ["606060"] = "1A1A1A",
         },
         Sys = Win2kSys(),
     };
@@ -76,6 +78,8 @@ public static class ThemeManager
                 ["7F8FA9"] = "808080", ["BDC8D9"] = "9C988F", ["26364F"] = "1A1A1A",
                 ["A9C6E8"] = "0A246A", ["E4EBF5"] = "808080", ["16233B"] = "FFFFFF", ["6B778C"] = "D4D0C8",
                 ["E4ECF7"] = "D4D0C8", ["CBE0F8"] = "E6E2DA", ["9DBCE3"] = "B0ACA3",
+                // スクロールバーは従来の色のまま
+                ["F0F0F0"] = "D4D0C8", ["F0F0F1"] = "B8B4AB", ["F0F0F2"] = "808080", ["CDCDCD"] = "B8B4AB", ["CDCDCE"] = "808080", ["DADADA"] = "CFCBC2", ["A6A6A6"] = "CFCBC2", ["8A8A8A"] = "B0ACA3", ["8A8A8B"] = "1A1A1A", ["606060"] = "1A1A1A",
             },
             Sys = Win2kSys(),
         },
@@ -100,6 +104,7 @@ public static class ThemeManager
                 ["26364F"] = "E3E9F3", ["16233B"] = "F0F4FA", ["7F8FA9"] = "596580",
                 ["A9C6E8"] = "3A5A8C", ["E4EBF5"] = "262B35",
                 ["DCE8F8"] = "4C5A78", ["A9C3E8"] = "6B84B0", ["EAF2FD"] = "4A5873", ["C9DCF3"] = "5A6E96",
+                ["F0F0F0"] = "2C2C2C", ["F0F0F1"] = "2C2C2C", ["F0F0F2"] = "2C2C2C", ["CDCDCD"] = "5F5F5F", ["CDCDCE"] = "5F5F5F", ["DADADA"] = "444444", ["A6A6A6"] = "7A7A7A", ["8A8A8A"] = "969696", ["8A8A8B"] = "A8A8A8", ["606060"] = "C8C8C8",
                 ["E6F0FC"] = "4A5873", ["D3E4FA"] = "566A90", ["8FB2E3"] = "6B84B0", ["EDEFF3"] = "343B49", ["F7F9FC"] = "363E4D",
             },
             Sys =
@@ -141,7 +146,7 @@ public static class ThemeManager
     private static readonly string[] ChromeKeys =
     {
         "NcModernVis", "NcClassicVis", "NcTitleHeight", "NcCapW", "NcCapH", "NcCapCloseW", "NcCapMargin",
-        "NcCapPanelMargin", "NcCapPanelMaxMargin", "NcFrameThickness", "NcFramePad", "NcMaxPad",
+        "NcCapPanelMargin", "NcCapPanelMaxMargin", "NcCapMaxBtnMargin", "NcFrameThickness", "NcFramePad", "NcMaxPad",
         "NcMiniTitleHeight", "NcMiniCapW", "NcMiniCapH", "NcMiniCloseW", "NcMiniPanelMargin",
         "TitleBarActive", "TitleBarInactive", "W2kCloseFg",
     };
@@ -183,6 +188,7 @@ public static class ThemeManager
         try
         {
             if (w.Template?.FindName("Root", w) is not System.Windows.Controls.Border root) return;
+            if (GetSystemFrame(w)) { root.ClearValue(System.Windows.Controls.Border.PaddingProperty); return; }
             if (w.WindowState != WindowState.Maximized || w.WindowStyle == WindowStyle.None)
             {
                 root.ClearValue(System.Windows.Controls.Border.PaddingProperty);
@@ -226,6 +232,7 @@ public static class ThemeManager
         res["NcCapMargin"] = new Thickness(2, 0, 0, 0);      // 最小化・最大化は隣どうしくっつけ、閉じるだけ 2px 離す
         res["NcCapPanelMargin"] = new Thickness(0, 2, 2, 0);
         res["NcCapPanelMaxMargin"] = new Thickness(0, 2, 2, 0);
+        res["NcCapMaxBtnMargin"] = new Thickness(2, 2, 0, 0);
         res["NcFrameThickness"] = new Thickness(0);
         res["NcFramePad"] = new Thickness(4);
         // 最大化したとき、ウィンドウは画面の外へ「枠 + パディング枠」の分だけはみ出す。
@@ -251,6 +258,27 @@ public static class ThemeManager
     }
 
     /// <summary>独自タイトルバーのウィンドウに付ける WindowChrome（キャプションの高さ・リサイズ枠をテーマに合わせる）</summary>
+    /// <summary>Windows 標準のタイトルバーを使っている印（NcWindow のテンプレートが独自タイトルバーを隠す）</summary>
+    public static readonly DependencyProperty SystemFrameProperty =
+        DependencyProperty.RegisterAttached("SystemFrame", typeof(bool), typeof(ThemeManager), new PropertyMetadata(false));
+    public static bool GetSystemFrame(DependencyObject o) => (bool)o.GetValue(SystemFrameProperty);
+    public static void SetSystemFrame(DependencyObject o, bool v) => o.SetValue(SystemFrameProperty, v);
+
+    /// <summary>開いているウィンドウに、タイトルバーの設定を反映する</summary>
+    public static void ApplyTitleBarStyle()
+    {
+        foreach (Window w in Application.Current.Windows)
+        {
+            if (w is MiniViewWindow || w.WindowStyle == WindowStyle.None) continue;
+            if (GetSystemFrame(w) == App.Settings.Data.SystemTitleBar) continue;
+            bool max = w.IsVisible && w.WindowState == WindowState.Maximized;
+            if (max) w.WindowState = WindowState.Normal;
+            ApplyChrome(w);
+            if (max) w.WindowState = WindowState.Maximized;
+            FixMaximizedPadding(w);
+        }
+    }
+
     public static System.Windows.Shell.WindowChrome CreateChrome(bool fullScreen) => new()
     {
         CaptionHeight = fullScreen ? 0 : (IsW2k ? 4 + TitleH : TitleH),   // クラシックは上の枠 4px も含めてつかめる
@@ -290,6 +318,9 @@ public static class ThemeManager
             }
             if (w.WindowStyle == WindowStyle.None) return;
             if (!ReferenceEquals(w.Style, Application.Current.TryFindResource("NcWindow"))) return;
+            bool system = App.Settings.Data.SystemTitleBar;
+            SetSystemFrame(w, system);
+            if (system) { System.Windows.Shell.WindowChrome.SetWindowChrome(w, null); return; }
             var c = System.Windows.Shell.WindowChrome.GetWindowChrome(w);
             var n = CreateChrome(false);
             if (c == null || c.CaptionHeight != n.CaptionHeight || c.ResizeBorderThickness != n.ResizeBorderThickness)

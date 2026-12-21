@@ -142,6 +142,9 @@ public partial class SettingsWindow
         DisableGpuCheck.IsChecked = d.DisableGpu;
         WebRtcCheck.IsChecked = d.BlockWebRtcIp;
         QuicCheck.IsChecked = d.DisableQuic;
+        ClickSoundCheck.IsChecked = d.NavigationClickSound;
+        DomainCheck.IsChecked = d.HighlightDomain;
+        SystemTitleBarCheck.IsChecked = d.SystemTitleBar;
         SmoothCheck.IsChecked = d.DisableSmoothScroll;
         ThrottleCheck.IsChecked = d.NoBackgroundThrottle;
         MediaKeyCheck.IsChecked = d.DisableMediaKeys;

@@ -470,7 +470,7 @@ public partial class MainWindow
         }
         Add("開いているタブを検索", ToggleTabSearch, "", "Ctrl+Shift+A");
         Add("アドレスバーに移動", () => { FsReveal(); AddressBox.Focus(); }, "", "Ctrl+L / F6");
-        Add("検索ボックスに移動", () => { FsReveal(); SearchBox.Focus(); SearchBox.SelectAll(); }, "", "Ctrl+E");
+        Add("検索ボックスに移動", () => { FsReveal(); FocusSearch(); }, "", "Ctrl+E");
     }
 
     /// <summary>タブの右クリックメニューの処理を、指定したタブに対して呼ぶ。

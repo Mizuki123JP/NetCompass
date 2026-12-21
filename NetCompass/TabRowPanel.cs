@@ -13,6 +13,13 @@ public class TabRowPanel : Panel
 {
     // 単段のときのタブの最小・最大幅（タブの見た目側がこの値を参照する）
     private const double SingleMin = 110, SingleMax = 190;
+    /// <summary>これより細いタブはファビコンだけにする／これ以上は細くしない／細いときの選択中タブ</summary>
+    private const double CompactBelow = 60, Narrowest = 24, SelectedCompact = 56;
+
+    public static readonly DependencyProperty IsCompactProperty = DependencyProperty.RegisterAttached(
+        "IsCompact", typeof(bool), typeof(TabRowPanel), new PropertyMetadata(false));
+    public static bool GetIsCompact(DependencyObject d) => (bool)d.GetValue(IsCompactProperty);
+    public static void SetIsCompact(DependencyObject d, bool v) => d.SetValue(IsCompactProperty, v);
     /// <summary>ピン留めしたタブの幅（見た目側の MinWidth / MaxWidth と同じ値）</summary>
     public const double PinnedWidth = 34;
     /// <summary>多段のとき、1段おきに右へずらす量</summary>
@@ -29,7 +36,6 @@ public class TabRowPanel : Panel
     public static readonly DependencyProperty MultiRowProperty = Reg("MultiRow", false, true, (d, _) =>
     {
         var p = (TabRowPanel)d;
-        p.ItemMinWidth = p.MultiRow ? 0 : SingleMin;
         p.ItemMaxWidth = p.MultiRow ? double.PositiveInfinity : SingleMax;
     });
     /// <summary>最大段数</summary>
@@ -44,7 +50,7 @@ public class TabRowPanel : Panel
     public static readonly DependencyProperty SelectedRowToBottomProperty = Reg("SelectedRowToBottom", false);
 
     // タブの見た目（Border）が参照する幅の制限。多段のときは、このパネルが幅を決めるので制限を外す
-    public static readonly DependencyProperty ItemMinWidthProperty = Reg("ItemMinWidth", SingleMin, false);
+    public static readonly DependencyProperty ItemMinWidthProperty = Reg("ItemMinWidth", 0.0, false);
     public static readonly DependencyProperty ItemMaxWidthProperty = Reg("ItemMaxWidth", SingleMax, false);
 
     public bool MultiRow { get => (bool)GetValue(MultiRowProperty); set => SetValue(MultiRowProperty, value); }
@@ -92,28 +98,64 @@ public class TabRowPanel : Panel
 
     // ───────── 単段（従来どおり） ─────────
 
-    private Size MeasureSingle()
+    private double[] _singleWidths = Array.Empty<double>();
+
+    private Size MeasureSingle(Size constraint)
     {
-        double w = 0, h = 0;
-        foreach (UIElement c in InternalChildren)
+        var all = InternalChildren.Cast<UIElement>().ToList();
+        var widths = new double[all.Count];
+        var normal = new List<int>();
+        double fixedW = 0, h = 0;
+        var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        for (int i = 0; i < all.Count; i++)
         {
-            c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            w += c.DesiredSize.Width;
+            var c = all[i];
+            if (IsTab(c) && !IsPinnedTab(c) && !IsHiddenTab(c)
+                && c is not ContentPresenter { Content: BrowserTab { IsGroupHeaderCollapsed: true } })
+            { normal.Add(i); continue; }
+            SetIsCompact(c, false);
+            c.Measure(inf);
+            fixedW += widths[i] = c.DesiredSize.Width;
             h = Math.Max(h, c.DesiredSize.Height);
         }
+        if (normal.Count > 0)
+        {
+            // 収まらないときは、全部を同じだけ細くする（細くなりすぎたらファビコンだけ）
+            double room = double.IsInfinity(constraint.Width) ? SingleMax * normal.Count : constraint.Width - fixedW;
+            double share = Math.Clamp(Math.Floor(room / normal.Count), Narrowest, SingleMax);
+            double selected = share;
+            if (share < SelectedCompact && normal.Count > 1 && normal.Any(i => IsSelectedTab(all[i])))
+            {
+                selected = SelectedCompact;
+                share = Math.Max(Narrowest, Math.Floor((room - selected) / (normal.Count - 1)));
+            }
+            foreach (var i in normal)
+            {
+                var c = all[i];
+                double limit = IsSelectedTab(c) ? selected : share;
+                SetIsCompact(c, share < CompactBelow);
+                c.Measure(new Size(limit, double.PositiveInfinity));
+                widths[i] = share < CompactBelow ? limit : Math.Clamp(c.DesiredSize.Width, Math.Min(SingleMin, limit), limit);
+                h = Math.Max(h, c.DesiredSize.Height);
+            }
+        }
+        _singleWidths = widths;
         _rows = new();
         _totalRows = 1;
         _firstRow = 0;
-        return new Size(w, h);
+        double total = widths.Sum();
+        return new Size(double.IsInfinity(constraint.Width) ? total : Math.Min(total, constraint.Width), h);
     }
 
     private Size ArrangeSingle(Size final)
     {
         double x = 0;
-        foreach (UIElement c in InternalChildren)
+        for (int i = 0; i < InternalChildren.Count; i++)
         {
-            c.Arrange(new Rect(x, 0, c.DesiredSize.Width, Math.Max(final.Height, c.DesiredSize.Height)));
-            x += c.DesiredSize.Width;
+            var c = InternalChildren[i];
+            double w = i < _singleWidths.Length ? _singleWidths[i] : c.DesiredSize.Width;
+            c.Arrange(new Rect(x, 0, w, Math.Max(final.Height, c.DesiredSize.Height)));
+            x += w;
         }
         return final;
     }
@@ -184,6 +226,13 @@ public class TabRowPanel : Panel
             counts = PackRows(w);
         }
 
+        // 最小幅でも段数が収まらないときは、さらに細くする（段の切り替えをしなくて済むように）
+        while (counts.Count > maxRows && w > Narrowest)
+        {
+            w -= 1;
+            counts = PackRows(w);
+        }
+
         // その段で使える幅（ずらす段は、ずらす分だけ狭い）
         double RowAvail(int r) => packW - (r % 2 == 1 ? RowIndent : 0);
 
@@ -236,6 +285,7 @@ public class TabRowPanel : Panel
             {
                 var c = row.Items[i];
                 if (!IsTab(c)) continue;
+                SetIsCompact(c, !IsPinnedTab(c) && row.Widths[i] < CompactBelow);
                 c.Measure(new Size(row.Widths[i], double.PositiveInfinity));
                 rowH = Math.Max(rowH, c.DesiredSize.Height);
             }
@@ -269,7 +319,7 @@ public class TabRowPanel : Panel
     }
 
     protected override Size MeasureOverride(Size constraint)
-        => MultiRow ? MeasureMulti(constraint) : MeasureSingle();
+        => MultiRow ? MeasureMulti(constraint) : MeasureSingle(constraint);
 
     protected override Size ArrangeOverride(Size final)
         => MultiRow ? ArrangeMulti(final) : ArrangeSingle(final);

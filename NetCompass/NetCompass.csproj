@@ -12,9 +12,9 @@
     <RootNamespace>NetCompass</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.10.2</Version>
-    <AssemblyVersion>1.10.2.0</AssemblyVersion>
-    <FileVersion>1.10.2.0</FileVersion>
+    <Version>1.10.3</Version>
+    <AssemblyVersion>1.10.3.0</AssemblyVersion>
+    <FileVersion>1.10.3.0</FileVersion>
     <Product>NetCompass</Product>
     <AssemblyTitle>NetCompass</AssemblyTitle>
     <Description>NetCompass:個性的な独自機能が沢山搭載されたWindows向けブラウザ</Description>
@@ -31,6 +31,7 @@
   <ItemGroup>
     <Resource Include="app.ico" />
     <Resource Include="notify.wav" />
+    <Resource Include="click.wav" />
     <EmbeddedResource Include="PdfViewer\viewer.html" LogicalName="viewer.html" />
     <EmbeddedResource Include="PdfViewer\pdfjs.zip" LogicalName="pdfjs.zip" />
   </ItemGroup>

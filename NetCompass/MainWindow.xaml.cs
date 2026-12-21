@@ -70,7 +70,9 @@ public partial class MainWindow : Window
         AnnouncementStore.Changed += OnAnnouncementStoreChanged;
         Closed += (_, _) => AnnouncementStore.Changed -= OnAnnouncementStoreChanged;
         Loaded += (_, _) => UpdateAnnouncementsMenu();
+        Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(AskReportConsent), DispatcherPriority.ApplicationIdle);
         InitStatusReset();
+        InitDomainHighlight();
         Loaded += (_, _) => Updater.MarkStartupSucceeded();
         StatusBarBorder.IsVisibleChanged += (_, _) => { foreach (var t in _tabs) SyncWebStatusBar(t); };
         DownloadTaskbar.Attach(this);   // ダウンロードの進み具合を、タスクバーのアイコンに出す
@@ -1073,6 +1075,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 return;
             }
             ApplyUserAgent(tab, e.Uri);
+            if (tab == _current && !e.IsRedirected && e.Uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)) ClickSound.Play();
             tab.NavStartedAt = DateTime.UtcNow;
             tab.MainNavUri = e.Uri;
             if (PortalPage.IsPortal(e.Uri))   // エラー画面などのリンクから netcompass://newtab へ移るとき

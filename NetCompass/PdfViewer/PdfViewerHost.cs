@@ -212,7 +212,7 @@ internal static class PdfViewerHost
     }
 
     /// <summary>Web ページと PDF ビューワーに共通のスクロールバー（形は viewer.html の1か所）。
-    /// main はページ本体用（今のテーマの色）、そうでなければ中の欄・フレーム用（Edge に似せた灰色）</summary>
+    /// main はページ本体用（今のテーマの色）、そうでなければ中の欄・フレーム用（IE11 風の灰色）</summary>
     private static string ScrollBarCss(bool main)
     {
         string html = Encoding.UTF8.GetString(Resource("viewer.html"));
@@ -220,21 +220,28 @@ internal static class PdfViewerHost
         string css = html[a..html.IndexOf("</style>", a, StringComparison.Ordinal)];
         // クラシックグレーの2つは、灰色の面に立体の枠を付ける
         bool classic = ThemeManager.Current is "Classic" or "Win2000";
-        // 標準などは、ツールバー・タブの帯と同じ青灰色。ダークは帯の色だと沈むので、明るめの色にする
+        // クラシックグレー以外は IE11 の色（薄いグレーの溝・つまみ、枠なし）で、目立たないようにする
         bool dark = ThemeManager.Current == "Dark";
-        (string, string)[] colors = main
+        (string, string)[] colors = main && classic
             ? new[]
             {
-                ("TRACK", classic ? "F7F9FC" : "EEF2F8"), ("FACE", classic ? "EEF2F8" : dark ? "DCE8F8" : "CBD5E5"),
-                ("BORDER", classic || !dark ? "7F8FA9" : "A9C3E8"), ("HOVER", classic ? "EEF2F8" : dark ? "C9DCF3" : "DDE4F0"),
-                ("PRESS", classic ? "DDE4F0" : "A9C3E8"), ("ARROW", "26364F"),
+                ("TRACK", "F7F9FC"), ("FACE", "EEF2F8"), ("BORDER", "7F8FA9"), ("HOVER", "EEF2F8"),
+                ("PRESS", "DDE4F0"), ("ARROW", "26364F"), ("GRIP", "26364F"),
             }
             : dark
-            ? new[] { ("TRACK", "2C2C2C"), ("FACE", "5F5F5F"), ("BORDER", "6E6E6E"), ("HOVER", "7A7A7A"), ("PRESS", "969696"), ("ARROW", "E0E0E0") }
-            : new[] { ("TRACK", "F1F1F1"), ("FACE", "C1C1C1"), ("BORDER", "A8A8A8"), ("HOVER", "A8A8A8"), ("PRESS", "8B8B8B"), ("ARROW", "505050") };
+            ? new[] { ("TRACK", "2C2C2C"), ("FACE", "5F5F5F"), ("BORDER", "5F5F5F"), ("HOVER", "7A7A7A"), ("PRESS", "969696"), ("ARROW", "C8C8C8"), ("GRIP", "A8A8A8") }
+            : new[] { ("TRACK", "F0F0F0"), ("FACE", "CDCDCD"), ("BORDER", "CDCDCD"), ("HOVER", "A6A6A6"), ("PRESS", "8A8A8A"), ("ARROW", "606060"), ("GRIP", "8A8A8A") };
         foreach (var (name, color) in colors)
-            css = css.Replace("__" + name + "__", main ? ThemeManager.MapHex(color) : color);   // Edge 風の灰色はテーマで置き換えない
-        if (classic)
+            css = css.Replace("__" + name + "__", main && classic ? ThemeManager.MapHex(color) : color);   // IE11・ダークの色はそのまま使う
+        // 矢印のボタンは、IE11 と同じく溝の色にする
+        if (!(main && classic))
+        {
+            string b = "::-webkit-scrollbar-button:single-button";
+            css += b + "{background-color:#" + (dark ? "2C2C2C;border-color:#2C2C2C}" : "F0F0F0;border-color:#F0F0F0}")
+                 + b + ":hover{background-color:#" + (dark ? "444444}" : "DADADA}")
+                 + b + ":active{background-color:#" + (dark ? "7A7A7A}" : "A6A6A6}");
+        }
+        if (main && classic)
             css += "::-webkit-scrollbar-thumb,::-webkit-scrollbar-button:single-button{box-shadow:inset 1px 1px #fff,inset -1px -1px #808080}";
         // ページ本体だけに当てる。上の「全部」の指定があると Chromium は本体の見た目を body から取るので、html と body の両方に付ける
         return main ? css.Replace("::-webkit-scrollbar", "html::-webkit-scrollbar")

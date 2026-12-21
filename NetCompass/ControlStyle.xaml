@@ -9,15 +9,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border x:Name="Bd" Background="{DynamicResource TabBarBrush}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1">
+                    <Border x:Name="Bd" Background="{DynamicResource C_F0F0F1}" BorderBrush="{DynamicResource C_F0F0F2}" BorderThickness="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TabNormalBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DADADA}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_A9C3E8}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_A6A6A6}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -38,16 +38,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Bd" Background="{DynamicResource TabBarBrush}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" ClipToBounds="True">
-                        <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{DynamicResource C_26364F}"
+                    <Border x:Name="Bd" Background="{DynamicResource C_CDCDCD}" BorderBrush="{DynamicResource C_CDCDCE}" BorderThickness="1" ClipToBounds="True">
+                        <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{DynamicResource C_8A8A8B}"
                               StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TabNormalBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_A6A6A6}"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_A9C3E8}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_8A8A8A}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -55,14 +55,14 @@
         </Setter>
     </Style>
     <ControlTemplate x:Key="NcScrollBarVertical" TargetType="ScrollBar">
-        <Grid Background="{DynamicResource C_EEF2F8}">
+        <Grid Background="{DynamicResource C_F0F0F0}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <RepeatButton Height="17" Style="{StaticResource NcScrollArrow}" Command="ScrollBar.LineUpCommand">
-                <Path Data="M0,4 L4,0 L8,4" Stroke="{DynamicResource C_26364F}" StrokeThickness="2"/>
+                <Path Data="M0,4 L4,0 L8,4" Stroke="{DynamicResource C_606060}" StrokeThickness="2"/>
             </RepeatButton>
             <Track x:Name="PART_Track" Grid.Row="1" IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource NcScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
@@ -74,19 +74,19 @@
                 <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource NcScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
             </Track>
             <RepeatButton Grid.Row="2" Height="17" Style="{StaticResource NcScrollArrow}" Command="ScrollBar.LineDownCommand">
-                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource C_26364F}" StrokeThickness="2"/>
+                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource C_606060}" StrokeThickness="2"/>
             </RepeatButton>
         </Grid>
     </ControlTemplate>
     <ControlTemplate x:Key="NcScrollBarHorizontal" TargetType="ScrollBar">
-        <Grid Background="{DynamicResource C_EEF2F8}">
+        <Grid Background="{DynamicResource C_F0F0F0}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <RepeatButton Width="17" Style="{StaticResource NcScrollArrow}" Command="ScrollBar.LineLeftCommand">
-                <Path Data="M4,0 L0,4 L4,8" Stroke="{DynamicResource C_26364F}" StrokeThickness="2"/>
+                <Path Data="M4,0 L0,4 L4,8" Stroke="{DynamicResource C_606060}" StrokeThickness="2"/>
             </RepeatButton>
             <Track x:Name="PART_Track" Grid.Column="1" IsDirectionReversed="False">
                 <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource NcScrollPage}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
@@ -98,7 +98,7 @@
                 <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource NcScrollPage}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>
             </Track>
             <RepeatButton Grid.Column="2" Width="17" Style="{StaticResource NcScrollArrow}" Command="ScrollBar.LineRightCommand">
-                <Path Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource C_26364F}" StrokeThickness="2"/>
+                <Path Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource C_606060}" StrokeThickness="2"/>
             </RepeatButton>
         </Grid>
     </ControlTemplate>

@@ -57,6 +57,9 @@ public class SettingsData
     // 起動後に公式サイトのZIPリンクから新しい版を確認して知らせる
     public bool AutoCheckUpdate { get; set; } = true;       // 起動後に1回、新しいバージョンがないか確認して知らせる
     public string UpdateNoticeVersion { get; set; } = "";   // お知らせを出した（答えた）最新の版。同じ版は自動では聞かない
+    // ── 匿名レポート（許可制） ──
+    public bool ReportsEnabled { get; set; } = false;
+    public bool ReportsAsked { get; set; } = false;
     // ── NetCompass 公式お知らせ ──
     public bool AnnouncementsEnabled { get; set; } = true;       // 公式のお知らせを自動受信する
     public bool AnnouncementKeepRunning { get; set; } = false;  // ブラウザーのウィンドウを閉じても通知領域で受信を続ける
@@ -134,6 +137,9 @@ public class SettingsData
     // ページの規定フォント（空欄は WebView2 の標準のまま。変更は再起動後に反映される）
     public bool BlockWebRtcIp { get; set; } = false;   // WebRTC でのIPアドレス漏れを防ぐ（一部の通話サイトが使えなくなることがあります）
     public bool DisableQuic { get; set; } = false;   // QUIC（HTTP/3）を使わない（一部のサイトにつながりにくいとき用）
+    public bool NavigationClickSound { get; set; } = false;   // ページを移動するときにクリック音を鳴らす
+    public bool HighlightDomain { get; set; } = true;   // アドレスバーのドメインを濃く表示する
+    public bool SystemTitleBar { get; set; } = false;   // タイトルバーを Windows 標準のデザインにする
     public bool DisableSmoothScroll { get; set; } = false;   // なめらかスクロールを使わない
     public bool NoBackgroundThrottle { get; set; } = false;   // 裏のタブの処理を遅くしない（電池・CPUの使用が増えます）
     public bool DisableMediaKeys { get; set; } = false;   // キーボードのメディアキーでページの再生を操作しない

@@ -52,6 +52,7 @@ public partial class PopupWindow : Window
         WebViewUi.AttachBasicMenu(this, core);
         core.PermissionRequested += (_, ev) => _main.OnPermissionRequested(ev, this);
         core.Settings.UserAgent = userAgent;
+        SmoothScroll.Attach(core);
         ClientHints.Apply(core, userAgent);
         ForceFont.Apply(core);
         core.Settings.IsStatusBarEnabled = false;

@@ -193,6 +193,7 @@
                 </MenuItem>
                 <MenuItem Header="ヘルプ(H)">
                     <MenuItem x:Name="AnnouncementsMenuItem" Header="NetCompassからのお知らせ(_N)..." Click="Announcements_Click"/>
+                    <MenuItem Header="匿名レポートの送信を許可(_R)" Loaded="HelpReports_Loaded" Click="Reports_Click"/>
                     <Separator/>
                     <MenuItem Header="ショートカット キー一覧(_K)" Click="Shortcuts_Click"/>
                     <MenuItem Header="ショートカット キーのカスタマイズ(_C)..." Click="KeyBindings_Click"/>
@@ -204,7 +205,7 @@
         </Border>
 
         <!-- ② ツールバー（ナビゲーション + アドレス + 検索） -->
-        <Border x:Name="ToolBarBorder" Grid.Row="1" Style="{StaticResource Band}">
+        <Border x:Name="ToolBarBorder" SizeChanged="ToolBar_SizeChanged" Grid.Row="1" Style="{StaticResource Band}">
             <Grid Height="34">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -213,7 +214,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel x:Name="NavPanel" Grid.Column="0" Orientation="Horizontal" Margin="4,0">
+                <StackPanel x:Name="NavPanel" SizeChanged="ToolBar_SizeChanged" Grid.Column="0" Orientation="Horizontal" Margin="4,0">
                     <Button x:Name="BackBtn" Style="{StaticResource RoundNavButton}"
                             Click="Back_Click" ToolTip="戻る (Alt+←)"/>
                     <Button x:Name="ForwardBtn" Style="{StaticResource RoundNavButton}" Tag="Forward"
@@ -333,6 +334,8 @@
                                 </ContextMenu>
                             </TextBox.ContextMenu>
                         </TextBox>
+                        <TextBlock x:Name="DomainText" Grid.Column="1" FontSize="13" Margin="2,0,0,0" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                         <!-- 入力補完（お気に入り・履歴から候補を出す） -->
                         <Popup x:Name="AddressSuggestPopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
                                Placement="Bottom" PlacementTarget="{Binding ElementName=AddressBorder}">
@@ -463,7 +466,7 @@
                     </Grid>
                 </Border>
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="2,0,6,0">
+                <StackPanel x:Name="ToolRightPanel" SizeChanged="ToolBar_SizeChanged" Grid.Column="3" Orientation="Horizontal" Margin="2,0,6,0">
                     <Button x:Name="SyncScrollButton" Style="{StaticResource IconButton}" Width="Auto" Padding="6,0" FontSize="11"
                             FontFamily="{DynamicResource MainFont}" Visibility="Collapsed" Click="SyncScroll_Click" ToolTip="分割表示の同期スクロールを切り替え"/>
                     <Button Style="{StaticResource IconButton}" Click="Downloads_Click" ToolTip="ダウンロード (Ctrl+J)">
@@ -789,6 +792,31 @@
                                     <Setter TargetName="CloseBtn" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="LockIcon" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
+                                <!-- タブが多く幅が足りないときは、ファビコンだけにする -->
+                                <DataTrigger Binding="{Binding Path=(local:TabRowPanel.IsCompact), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True">
+                                    <Setter TargetName="TabGrid" Property="Margin" Value="4,0,0,0"/>
+                                    <Setter TargetName="IconImage" Property="Margin" Value="0"/>
+                                    <Setter TargetName="TitleText" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="CloseBtn" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="SpeakerIcon" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="LockIcon" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="NavLockIcon" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Path=(local:TabRowPanel.IsCompact), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True"/>
+                                        <Condition Binding="{Binding Favicon}" Value="{x:Null}"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="TitleText" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Path=(local:TabRowPanel.IsCompact), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True"/>
+                                        <Condition Binding="{Binding IsSelected}" Value="True"/>
+                                        <Condition Binding="{Binding IsProtected}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="CloseBtn" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
                                 <!-- 折りたたまれたグループは、スピーカー・保護アイコンなどより優先して見出しだけにする -->
                                 <DataTrigger Binding="{Binding IsGroupHeaderCollapsed}" Value="True">
                                     <Setter TargetName="TabBorder" Property="MinWidth" Value="0"/>

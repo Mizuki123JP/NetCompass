@@ -380,6 +380,9 @@ public partial class SettingsWindow : Window
         d.DisableGpu = DisableGpuCheck.IsChecked == true;
         d.BlockWebRtcIp = WebRtcCheck.IsChecked == true;
         d.DisableQuic = QuicCheck.IsChecked == true;
+        d.NavigationClickSound = ClickSoundCheck.IsChecked == true;
+        d.HighlightDomain = DomainCheck.IsChecked == true;
+        d.SystemTitleBar = SystemTitleBarCheck.IsChecked == true;
         d.DisableSmoothScroll = SmoothCheck.IsChecked == true;
         d.NoBackgroundThrottle = ThrottleCheck.IsChecked == true;
         d.DisableMediaKeys = MediaKeyCheck.IsChecked == true;

@@ -59,4 +59,17 @@
     <SolidColorBrush x:Key="C_F8F9FB" Color="#F8F9FB"/>
     <SolidColorBrush x:Key="C_FAFBFC" Color="#FAFBFC"/>
     <SolidColorBrush x:Key="C_FFFFFF" Color="#FFFFFF"/>
+    <!-- スクロールバー（IE11 の色）。1だけ違う色は、テーマごとに別の色にするための区別 -->
+    <SolidColorBrush x:Key="C_000000" Color="#000000"/>
+    <SolidColorBrush x:Key="C_7A7A7A" Color="#7A7A7A"/>
+    <SolidColorBrush x:Key="C_F0F0F0" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="C_F0F0F1" Color="#F0F0F1"/>
+    <SolidColorBrush x:Key="C_F0F0F2" Color="#F0F0F2"/>
+    <SolidColorBrush x:Key="C_CDCDCD" Color="#CDCDCD"/>
+    <SolidColorBrush x:Key="C_CDCDCE" Color="#CDCDCE"/>
+    <SolidColorBrush x:Key="C_DADADA" Color="#DADADA"/>
+    <SolidColorBrush x:Key="C_A6A6A6" Color="#A6A6A6"/>
+    <SolidColorBrush x:Key="C_8A8A8A" Color="#8A8A8A"/>
+    <SolidColorBrush x:Key="C_8A8A8B" Color="#8A8A8B"/>
+    <SolidColorBrush x:Key="C_606060" Color="#606060"/>
 </ResourceDictionary>

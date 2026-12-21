@@ -308,6 +308,7 @@ public partial class App : Application
         ClearHistoryIfConfigured();   // 前回、強制終了などで消せなかった履歴も、起動の最初に消す（常駐だけの起動でも実行される）
         WatchAutoStart.Sync();   // 自動起動の登録先（exe の場所）が変わっていたら直す
         AnnouncementService.Start();   // 公式お知らせをバックグラウンドで受信する
+        ReportService.Start();         // 匿名レポート（許可されているときだけ送る）
         if (background)
         {
             // 確認するウォッチが無いときは、何も出さずに終了する（あとで NetCompass を起動したときに、ふつうに使える）

@@ -301,6 +301,37 @@ public partial class MainWindow
     /// <summary>ページ全体（スクロールしないと見えない部分も）を、1枚のPNGにする</summary>
     private async Task<(byte[] Png, bool Truncated)> CaptureFullPageAsync(CoreWebView2 core)
     {
+        // ウィンドウが小さいと見切れるので、撮る間だけ表示領域を広げる（小さくはしない）
+        bool overridden = false;
+        try
+        {
+            using (var m = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")))
+            {
+                var v = m.RootElement.GetProperty("cssLayoutViewport");
+                var c = m.RootElement.GetProperty("cssContentSize");
+                double vw = v.GetProperty("clientWidth").GetDouble(), vh = v.GetProperty("clientHeight").GetDouble();
+                double cw = c.GetProperty("width").GetDouble();
+                int width = (int)Math.Ceiling(Math.Max(1280, Math.Max(vw, Math.Min(cw, 4096))));
+                int height = (int)Math.Ceiling(Math.Max(800, vh));
+                await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                    JsonSerializer.Serialize(new { width, height, deviceScaleFactor = 0, mobile = false }));
+                overridden = true;
+            }
+            await Task.Delay(400);   // 配置し直しを待つ
+            return await CaptureAtCurrentSizeAsync(core);
+        }
+        finally
+        {
+            if (overridden)
+            {
+                try { await core.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}"); }
+                catch (Exception ex) { Program.LogIgnored("MainWindow.File.CaptureFullPageAsync", ex); }
+            }
+        }
+    }
+
+    private async Task<(byte[] Png, bool Truncated)> CaptureAtCurrentSizeAsync(CoreWebView2 core)
+    {
         // 1) 下の方で遅れて読み込まれる画像のために、いちど下まで流してから元の位置に戻す
         await PrimeLazyContentAsync(core);
 

@@ -10,7 +10,7 @@ namespace NetCompass;
 /// <summary>ヘルプ → バージョン情報 の画面</summary>
 public static class AboutWindow
 {
-    public const string AppVersion = "v1.10.2";
+    public const string AppVersion = "v1.10.3";
     public const string Author = "Mizuki123_JP";
     public const string ContactMail = "ryingjing06@gmail.com";
 

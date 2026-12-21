@@ -63,6 +63,10 @@ public partial class MainWindow
             if (f.Icon != null) mi.Icon = new Image { Source = f.Icon, Width = 14, Height = 14 };
             var url = f.Url;
             mi.Click += (_, _) => NavigateTo(url);
+            // 右クリックは移動せず、編集用のメニューを出す（MenuItem は右ボタンでも Click するので、ここで止める）
+            var fav = f;
+            mi.PreviewMouseRightButtonDown += (_, e) => e.Handled = true;
+            mi.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; ShowFavItemMenu(mi, fav); };
             items.Add(mi);
         }
 
@@ -83,6 +87,34 @@ public partial class MainWindow
                 }
             }
         }
+    }
+
+    /// <summary>フォルダーの中のお気に入りを右クリックしたときのメニュー</summary>
+    private void ShowFavItemMenu(MenuItem target, Favorite f)
+    {
+        var cm = new ContextMenu { PlacementTarget = target, Placement = PlacementMode.MousePoint, Style = (Style)FindResource("NcContextMenu") };
+        void Add(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => { FavMorePopup.IsOpen = false; action(); };
+            cm.Items.Add(item);
+        }
+        Add("開く(_O)", () => NavigateTo(f.Url));
+        Add("新しいタブで開く(_T)", () => _ = AddTabAsync(f.Url));
+        cm.Items.Add(new Separator());
+        Add("編集(_E)...", () =>
+        {
+            if (App.Favorites.IndexOfRef(f) < 0) return;
+            var dlg = new FavoriteEditWindow(f) { Owner = this };
+            if (dlg.ShowDialog() == true) App.Favorites.Update(f, dlg.Result);
+        });
+        Add("削除(_D)", () =>
+        {
+            int i = App.Favorites.IndexOfRef(f);
+            if (i >= 0 && RetroMessage.Show(this, "「" + f.Title + "」をお気に入りから削除しますか？", "お気に入りの削除", confirm: true))
+                App.Favorites.RemoveAt(App.Favorites.IndexOfRef(f));
+        });
+        cm.IsOpen = true;
     }
 
     /// <summary>メニューの「フォルダーを指定して追加」：名前・フォルダーを選んで、いまのページをお気に入りに入れる</summary>

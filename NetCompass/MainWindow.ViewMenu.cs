@@ -161,6 +161,7 @@ public partial class MainWindow
         Topmost = false;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, MakeChrome(false));
         WindowStyle = WindowStyle.SingleBorderWindow;
+        ThemeManager.ApplyChrome(this);   // Windows 標準のタイトルバーの設定なら、独自の枠を外し直す
         Left = _fsPrevBounds.Left;
         Top = _fsPrevBounds.Top;
         Width = _fsPrevBounds.Width;
