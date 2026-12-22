@@ -534,6 +534,8 @@
             <CheckBox x:Name="ClickSoundCheck" Content="ページを移動するときにクリック音を鳴らす" Margin="0,0,0,6"/>
             <CheckBox x:Name="DomainCheck" Content="アドレスバーのドメインを強調して表示する" Margin="0,0,0,6"/>
             <CheckBox x:Name="SystemTitleBarCheck" Content="タイトルバーを Windows 標準のデザインにする" Margin="0,0,0,6"/>
+            <CheckBox x:Name="MetroFileCheck" Content="MetroUI テーマで「ファイル」メニューを色で塗る" Margin="0,0,0,6"/>
+            <CheckBox x:Name="MetroCaptionCheck" Content="MetroUI テーマの適用中に、最小化・元に戻す・閉じるボタンを Windows 10 型にする" Margin="0,0,0,6"/>
             <CheckBox x:Name="SmoothCheck" Content="なめらかスクロールを使わない" Margin="0,0,0,6"/>
             <CheckBox x:Name="ThrottleCheck" Content="裏のタブの処理を遅くしない（電池・CPUの使用が増えます）" Margin="0,0,0,6"/>
             <CheckBox x:Name="MediaKeyCheck" Content="キーボードのメディアキーでページの再生を操作しない" Margin="0,0,0,6"/>

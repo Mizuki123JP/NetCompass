@@ -76,7 +76,7 @@ public class WebViewDownloadItem : DownloadItem
     {
         get
         {
-            if (_finalPath.Length > 0 && _finalized) return _finalPath;
+            if (_finalPath.Length > 0 && _finalized && !_renameFailed) return _finalPath;
             try { var p = Op.ResultFilePath; if (!string.IsNullOrEmpty(p)) _filePath = p; }
             catch (Exception ignoredEx2) { Program.LogIgnored("DownloadItem.FilePath", ignoredEx2); }
             return _filePath;
@@ -133,10 +133,11 @@ public class WebViewDownloadItem : DownloadItem
            && StateNow == CoreWebView2DownloadState.Interrupted
            && DateTime.UtcNow - _resumeAtUtc < TimeSpan.FromSeconds(8);
     public override bool CanPause => InProgress && !IsPaused && !IsResuming && !_cancelRequested;
-    public override bool CanResume => IsPaused && !_cancelRequested;
+    public override bool CanResume => _renameFailed || (IsPaused && !_cancelRequested);
+    private bool _renameFailed;
     public override bool CanCancel => InProgress && !_cancelRequested;
     /// <summary>「開く」ボタンを押せるか</summary>
-    public override bool CanOpen => IsCompleted;
+    public override bool CanOpen => IsCompleted && !_renameFailed;
 
     private long Total
     {
@@ -159,6 +160,7 @@ public class WebViewDownloadItem : DownloadItem
         get
         {
             if (IsFinalizing) return "仕上げています...";
+            if (_renameFailed) return "名前を戻せませんでした（「再開」でやり直せます）";
             if (_assumedDone) return "完了 - " + FormatSize(_assumedSize);
             if (IsPaused) return "一時停止中 - " + FormatSize(BytesNow);
             if (IsResuming) return "再開しています...";
@@ -291,7 +293,8 @@ public class WebViewDownloadItem : DownloadItem
             catch (Exception ex) { Program.LogIgnored("DownloadItem.Finalize", ex); }
             void done()
             {
-                _finalPath = result;
+                _renameFailed = string.Equals(result, work, StringComparison.OrdinalIgnoreCase) && File.Exists(work);
+                if (!_renameFailed) _finalPath = result;
                 _finalized = true;
                 _finalizing = false;
                 Refresh();
@@ -328,6 +331,7 @@ public class WebViewDownloadItem : DownloadItem
     public override void Resume()
     {
         if (!CanResume) return;
+        if (_renameFailed) { _renameFailed = false; _finalized = false; BeginFinalize(); Refresh(); return; }
         _resuming = true; _resumeAtUtc = DateTime.UtcNow;
         ResetSpeed();
         try { Op.Resume(); }

@@ -140,6 +140,8 @@ public class SettingsData
     public bool NavigationClickSound { get; set; } = false;   // ページを移動するときにクリック音を鳴らす
     public bool HighlightDomain { get; set; } = true;   // アドレスバーのドメインを濃く表示する
     public bool SystemTitleBar { get; set; } = false;   // タイトルバーを Windows 標準のデザインにする
+    public bool MetroFilledFileMenu { get; set; } = true;   // MetroUI テーマで「ファイル」メニューを色で塗る
+    public bool MetroWin10Caption { get; set; } = false;    // MetroUI テーマの適用中は、最小化・最大化・閉じるを Windows 10 型にする
     public bool DisableSmoothScroll { get; set; } = false;   // なめらかスクロールを使わない
     public bool NoBackgroundThrottle { get; set; } = false;   // 裏のタブの処理を遅くしない（電池・CPUの使用が増えます）
     public bool DisableMediaKeys { get; set; } = false;   // キーボードのメディアキーでページの再生を操作しない
@@ -192,6 +194,14 @@ public class SettingsData
     }
 
     /// <summary>範囲外の値（手で書き換えた settings.json など）を、使える範囲に直す</summary>
+    /// <summary>プロキシの指定として使える文字だけか（空も可）。空白・引用符は、起動引数の区切りになるので許さない</summary>
+    public static bool IsSafeProxy(string value)
+        => System.Text.RegularExpressions.Regex.IsMatch(value, @"^[A-Za-z0-9.:/\[\]=;_\-]*\z");
+
+    /// <summary>言語の指定（ja、en-US、ja,en など）として使える文字だけか（空も可）</summary>
+    public static bool IsSafeLanguage(string value)
+        => System.Text.RegularExpressions.Regex.IsMatch(value, @"^[A-Za-z0-9,\-]{0,100}\z");
+
     public void Normalize()
     {
         WatchQuietStart = NormalizeClock(WatchQuietStart, "22:00");
@@ -256,7 +266,11 @@ public class SettingsData
         SearchKeywords = KeywordSearch.Clean(SearchKeywords);   // settings.json を手で書き換えて、形式の正しくない行や null が入っても取り除く
         // settings.json を手で書き換えて null や知らない名前になっても、標準に戻す（SettingsStore.Agents は辞書なので null で例外になる）
         if (string.IsNullOrWhiteSpace(UserAgent) || (UserAgent != CustomName && !SettingsStore.AgentNames.Contains(UserAgent))) UserAgent = "標準";
-        ProxyServer ??= ""; Language ??= "";
+        // どちらも WebView2 の起動引数になるので、空白や引用符を含む値（別の引数を足せる値）は捨てる
+        ProxyServer = (ProxyServer ?? "").Trim();
+        if (!IsSafeProxy(ProxyServer)) ProxyServer = "";
+        Language = (Language ?? "").Trim();
+        if (!IsSafeLanguage(Language)) Language = "";
         if (!TranslationLanguages.IsKnown(TranslateTarget)) TranslateTarget = "ja";
         TranslatorRegion = (TranslatorRegion ?? "").Trim();
         if (!System.Text.RegularExpressions.Regex.IsMatch(TranslatorRegion, @"^[A-Za-z0-9\-]{0,40}$")) TranslatorRegion = "";

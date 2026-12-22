@@ -56,9 +56,10 @@ public partial class PopupWindow : Window
         ClientHints.Apply(core, userAgent);
         ForceFont.Apply(core);
         core.Settings.IsStatusBarEnabled = false;
-        bool autofill = App.Settings.Data.SaveAutofill && !_main.IsStealth;
-        core.Settings.IsPasswordAutosaveEnabled = autofill;
-        core.Settings.IsGeneralAutofillEnabled = autofill;
+        core.Settings.IsPasswordAutosaveEnabled = false;   // 通常のタブと同じく、Edge 標準の保存は使わない
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.ServerCertificateErrorDetected += (_, ev) => ErrorPage.HandleCertError(ev, _main.IsStealth);
+        core.LaunchingExternalUriScheme += (_, ev) => { if (App.Settings.Data.BlockExternalApps) ev.Cancel = true; };
 
         // ポップアップの中で始まったダウンロードも、NetCompass のダウンロード画面で管理する
         // （受け持たないと、標準の Edge と同じダウンロード表示が出てしまう）
@@ -129,9 +130,10 @@ public partial class PopupWindow : Window
             LockImg.Visibility = Visibility.Collapsed;
             return;
         }
-        HostText.Text = UrlHelper.ToDisplay(source);
+        bool bypassed = ErrorPage.IsCertBypassed(source, _main.IsStealth);
+        CertMark.Show(HostText, source, bypassed);
         bool https = source.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-        if (https && TryFindResource("IconLock") is System.Windows.Media.ImageSource img)
+        if (https && TryFindResource(bypassed ? "IconUnlock" : "IconLock") is System.Windows.Media.ImageSource img)
         {
             LockImg.Source = img;
             LockImg.Visibility = Visibility.Visible;

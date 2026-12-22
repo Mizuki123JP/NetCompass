@@ -16,12 +16,15 @@ input{width:44px;padding:0}
 .tl .pdf-hit{background:#ffe06680}.tl .pdf-hit.current{background:#ff8c00a0}
 .annotationLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .annotationLayer>*{position:absolute;box-sizing:border-box;margin:0;pointer-events:auto}
+.annotationLayer>input,.annotationLayer>select,.annotationLayer>textarea{padding:0 2px;border:0;background:#dde6ffb0;color:#000;text-align:left;font-family:sans-serif;line-height:1.2;resize:none}
 :root{--u:1}
 #pages{padding:calc(46px * var(--u, 1)) 10px 10px}
 .pg{position:relative;margin:0 auto 10px;background:#fff;width:max-content}
 .pg canvas{display:block}
-.tl{position:absolute;inset:0;overflow:hidden;line-height:1}
+.tl{position:absolute;left:0;top:0;overflow:clip;line-height:1;transform-origin:0 0;text-align:initial;forced-color-adjust:none;text-size-adjust:none;--scale-round-x:1px;--scale-round-y:1px;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
 .tl span,.tl br{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text}
+.tl span{--font-height:0;--scale-x:1;--rotate:0deg;font-size:calc(var(--text-scale-factor) * var(--font-height));transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
+.tl[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}.tl[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}.tl[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .tl ::selection{background:#0060df55}
 #side{position:fixed;top:37px;bottom:0;left:0;width:180px;overflow-x:hidden;overflow-y:auto;box-sizing:border-box;padding:8px 8px 0 0;background:#eef2f9;border-right:1px solid #4b5a75;z-index:1}
 .th{display:flex;gap:6px;justify-content:flex-end;padding:6px;cursor:pointer;color:#4b5a75}
@@ -61,14 +64,17 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
 <button id="findPrev" title="前の結果" aria-label="前の結果"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button><button id="findNext" title="次の結果" aria-label="次の結果"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button><button id="findClose" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
 <div id="side"></div>
 <div id="pages">読み込み中...</div><div id="print"></div>
-<script charset="utf-8" src="https://ncpdf.invalid/lib/pdf.min.js"></script>
 <script>
 (async () => {
-  const H = 'https://ncpdf.invalid/', $ = id => document.getElementById(id), box = $('pages');
+  const H = 'https://ncpdf.invalid/__TOKEN__/', $ = id => document.getElementById(id), box = $('pages');
+  let pdfjsLib;   // 下の読み込み処理で取り込む（PDF.js 4 以降は ES モジュール）
   let pdf, data, scale = 1, rot = 0, cur = 1, divs = [], io, ui = 1;
   let searchQuery = '', searchIndex = -1, searchRun = 0, findTimer, searchRe = null, searchError = false, searchBusy = false;
   let searchOpts = { cs: false, word: false, rx: false };
   const searchResults = [], pageText = [];
+  // フォーム：入力した値は pdf.annotationStorage に持つ（ページを描き直しても消えず、保存・印刷・画像にも使える）
+  let edited = false;
+  const widgets = new Map();   // 欄の名前 → 同じ名前の部品
   const name = decodeURIComponent(location.pathname.split('/').pop() || 'document');
   document.title = name;
   {
@@ -95,22 +101,23 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
     const c = document.createElement('canvas'), t = document.createElement('div'), a = document.createElement('div');
     c.width = Math.ceil(v.width * r); c.height = Math.ceil(v.height * r);
     c.style.width = v.width + 'px'; c.style.height = v.height + 'px';
-    const task = p.render({ canvasContext: c.getContext('2d'), viewport: v, transform: [r, 0, 0, r, 0, 0] });
+    const task = p.render({ canvasContext: c.getContext('2d'), viewport: v, transform: [r, 0, 0, r, 0, 0],
+      annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS });   // 入力できる欄は Canvas に描かず、下の入力欄で見せる
     d.renderTask = task;
     try { await task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
     if (d.key !== key || d.drawId !== drawId) return;
-    t.className = 'tl'; t.style.setProperty('--scale-factor', v.scale);
+    t.className = 'tl'; t.style.setProperty('--total-scale-factor', v.scale);
     a.className = 'annotationLayer';
     d.style.width = v.width + 'px'; d.style.height = v.height + 'px';
     d.replaceChildren(c, t, a);
     const textContent = await p.getTextContent();
     if (d.key !== key || d.drawId !== drawId) return;
-    await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: t, viewport: v }).promise;
+    await new pdfjsLib.TextLayer({ textContentSource: textContent, container: t, viewport: v }).render();
     const annotations = await p.getAnnotations({ intent: 'display' });
     if (d.key !== key || d.drawId !== drawId) return;
     for (const item of annotations) {
       if (!item.rect) continue;
-      const rct = v.convertToViewportRectangle(item.rect);
+      const rct = [...v.convertToViewportPoint(item.rect[0], item.rect[1]), ...v.convertToViewportPoint(item.rect[2], item.rect[3])];   // PDF.js 6 では convertToViewportRectangle が無い
       const left = Math.min(rct[0], rct[2]), top = Math.min(rct[1], rct[3]);
       const width = Math.abs(rct[0] - rct[2]), height = Math.abs(rct[1] - rct[3]);
       if (item.subtype === 'Link') {
@@ -119,31 +126,68 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
         if (item.url) { link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
         else if (item.dest) { link.href = '#'; link.onclick = e => { e.preventDefault(); goDestination(item.dest); }; }
         a.append(link);
-      } else if (item.subtype === 'Widget') {
-        let field = null;
-        if (item.fieldType === 'Tx') { field = document.createElement('input'); field.type = 'text'; field.value = item.fieldValue || ''; }
-        else if (item.fieldType === 'Btn') {
-          field = document.createElement('input');
-          field.type = item.radioButton ? 'radio' : 'checkbox';
-          field.checked = !!item.fieldValue;
-          field.name = item.fieldName || '';
-        } else if (item.fieldType === 'Ch') {
-          field = document.createElement('select');
-          for (const option of (item.options || [])) {
-            const opt = document.createElement('option');
-            opt.value = option.exportValue ?? option.displayValue ?? '';
-            opt.textContent = option.displayValue ?? option.exportValue ?? '';
-            opt.selected = opt.value === item.fieldValue;
-            field.append(opt);
-          }
-        }
-        if (field) {
-          field.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
-          field.title = item.fieldName || ''; a.append(field);
-        }
+      } else if (item.subtype === 'Widget' && !item.hidden && !item.pushButton) {
+        const field = makeField(item);
+        if (!field) continue;
+        const size = item.multiLine ? 12 * v.scale : Math.min(height * .66, 14 * v.scale);
+        field.style.cssText = `left:${left}px;top:${top}px;width:${width}px;height:${height}px;font-size:${item.defaultAppearanceData?.fontSize ? item.defaultAppearanceData.fontSize * v.scale : size}px`;
+        field.title = item.alternativeText || item.fieldName || '';
+        a.append(field);
       }
     }
     if (searchQuery) paintSearch(d);
+  }
+  // ラジオボタン・チェックボックスの「オン」を表す値
+  const onValue = item => item.radioButton ? item.buttonValue : item.exportValue;
+  function showValue(el, value) {
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!value && value !== 'Off';
+    else if (el.tagName === 'SELECT') {
+      const values = [].concat(value ?? []);
+      for (const o of el.options) o.selected = values.includes(o.value);
+      if (!el.multiple && !values.length) el.selectedIndex = -1;
+    } else el.value = [].concat(value ?? '').join('');
+  }
+  function makeField(item) {
+    let el, initial = item.fieldValue;
+    if (item.fieldType === 'Tx') {
+      el = document.createElement(item.multiLine ? 'textarea' : 'input');
+      if (!item.multiLine) el.type = item.password ? 'password' : 'text';
+      if (item.maxLen > 0) el.maxLength = item.maxLen;
+      el.readOnly = !!item.readOnly;
+    } else if (item.fieldType === 'Btn') {
+      el = document.createElement('input');
+      el.type = item.radioButton ? 'radio' : 'checkbox';
+      el.name = item.fieldName || '';
+      el.disabled = !!item.readOnly;
+      initial = item.fieldValue === onValue(item);   // 未チェックは "Off" という文字列なので、オンの値と比べる
+    } else if (item.fieldType === 'Ch') {
+      el = document.createElement('select');
+      el.multiple = !!item.multiSelect;
+      if (!item.combo) el.size = Math.max(2, (item.options || []).length);
+      el.disabled = !!item.readOnly;
+      for (const option of (item.options || [])) {
+        const opt = document.createElement('option');
+        opt.value = option.exportValue ?? option.displayValue ?? '';
+        opt.textContent = option.displayValue ?? option.exportValue ?? '';
+        el.append(opt);
+      }
+    } else return null;
+    el.dataset.id = item.id;
+    showValue(el, pdf.annotationStorage.getValue(item.id, { value: initial }).value);
+    el[item.fieldType === 'Tx' ? 'oninput' : 'onchange'] = () => setField(item, el);
+    return el;
+  }
+  function setField(item, el) {
+    const value = item.fieldType === 'Btn' ? el.checked
+      : item.fieldType === 'Ch' && el.multiple ? [...el.selectedOptions].map(o => o.value) : el.value;
+    edited = true;
+    // 同じ名前の欄（別のページにあるものも）は、同じ内容にそろえる
+    for (const w of widgets.get(item.fieldName) || [item]) {
+      const v = item.fieldType === 'Btn' ? value && onValue(w) === onValue(item) : value;
+      pdf.annotationStorage.setValue(w.id, { value: v });
+      const other = w.id !== item.id && box.querySelector(`[data-id="${w.id}"]`);
+      if (other) showValue(other, v);
+    }
   }
   async function goDestination(dest) {
     try {
@@ -152,11 +196,13 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
       go((await pdf.getPageIndex(target[0])) + 1);
     } catch (e) { console.warn(e); }
   }
+  let layoutRun = 0;
   async function layout() {
-    const keep = cur;
+    const keep = cur, run = ++layoutRun;
     io?.disconnect();
     $('zoom').textContent = Math.round(scale * ui * 100) + '%';
     const v = view(await pdf.getPage(1), scale);
+    if (run !== layoutRun) return;   // 待っている間に次の拡大・回転が来たので、そちらに任せる
     for (const d of divs) { d.renderTask?.cancel(); d.renderTask = null; d.drawId = (d.drawId || 0) + 1; d.key = null; d.replaceChildren(); d.style.width = v.width + 'px'; d.style.height = v.height + 'px'; }
     go(keep);
     // 見えているページ（と前後）だけを描き、離れたページは解放する
@@ -321,7 +367,7 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
         $('printProgress').textContent = `印刷準備 ${i} / ${pdf.numPages}`;
         const p = await pdf.getPage(i), v = view(p, 1.5), c = document.createElement('canvas'), img = new Image();
         c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
-        await p.render({ canvasContext: c.getContext('2d'), viewport: v, intent: 'print' }).promise;
+        await p.render({ canvasContext: c.getContext('2d'), viewport: v, intent: 'print', annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE }).promise;
         const imageUrl = c.toDataURL('image/jpeg', .92);
         c.width = c.height = 0; // ページ画像へ変換したら Canvas の画素メモリを解放する
         img.src = imageUrl; out.append(img); await img.decode();
@@ -332,15 +378,21 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
     } finally { $('printProgress').textContent = ''; printing = false; $('print_').disabled = false; }
   };
   try {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await (await fetch(H + 'lib/pdf.worker.min.js')).text()], { type: 'text/javascript;charset=utf-8' }));
+    pdfjsLib = await import(H + 'lib/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await (await fetch(H + 'lib/pdf.worker.min.mjs')).text()], { type: 'text/javascript;charset=utf-8' }));
     data = await (await fetch(H + 'data/__TOKEN__')).arrayBuffer();
-    const task = pdfjsLib.getDocument({ data: data.slice(0), isEvalSupported: false, cMapUrl: H + 'lib/cmaps/', cMapPacked: true, useWorkerFetch: false, standardFontDataUrl: H + 'lib/standard_fonts/' });
+    const task = pdfjsLib.getDocument({ data: data.slice(0), wasmUrl: H + 'lib/wasm/', iccUrl: H + 'lib/iccs/', cMapUrl: H + 'lib/cmaps/', cMapPacked: true, useWorkerFetch: false, standardFontDataUrl: H + 'lib/standard_fonts/' });
     task.onPassword = (update, reason) => {
       box.innerHTML = (reason === 2 ? 'パスワードが違います。' : 'パスワードを入力して Enter：') + '<input type="password" style="width:160px">';
       box.firstElementChild.onkeydown = e => { if (e.key === 'Enter') { const pw = e.target.value; box.textContent = '読み込み中...'; update(pw); } };
     };
     pdf = await task.promise;
     box.replaceChildren(); $('count').textContent = pdf.numPages;
+    if (await pdf.getFieldObjects()) {
+      for (let i = 1; i <= pdf.numPages; i++)
+        for (const item of await (await pdf.getPage(i)).getAnnotations({ intent: 'display' }))
+          if (item.subtype === 'Widget') (widgets.get(item.fieldName) || widgets.set(item.fieldName, []).get(item.fieldName)).push(item);
+    }
 
     for (let i = 1; i <= pdf.numPages; i++) { const d = document.createElement('div'); d.className = 'pg'; d.n = i; divs.push(d); box.append(d); }
     document.body.classList.toggle('side', innerWidth > 600);
@@ -373,9 +425,19 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
   $('fit').onclick = async () => zoom((innerWidth - (document.body.classList.contains('side') ? 220 : 40) / ui) / view(await pdf.getPage(cur), 1).width);
   $('rot').onclick = () => { rot = (rot + 90) % 360; layout(); thumbs(); };
   $('pane').onclick = () => { document.body.classList.toggle('side'); mark(); };
-  $('save').onclick = () => {
+  $('save').onclick = async () => {
+    let bytes = data;
+    if (edited) {
+      try { bytes = await pdf.saveDocument(); }
+      catch (e) {
+        console.error(e);
+        $('printProgress').textContent = '入力内容を含めて保存できませんでした';
+        setTimeout(() => $('printProgress').textContent = '', 4000);
+        return;
+      }
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     a.download = /\.pdf$/i.test(name) ? name : name + '.pdf'; a.click();
   };
   // ── 画像に変換して保存（PNG / JPG。全ページのときは、1つの ZIP にまとめる） ──
@@ -401,7 +463,7 @@ body.side #pages{padding-left:calc(190px * var(--u, 1))}body:not(.side) #side{di
     const p = await pdf.getPage(i), v = view(p, 2), c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);   // 透明のままだと、JPG では背景が黒くなる
-    await p.render({ canvasContext: x, viewport: v }).promise;
+    await p.render({ canvasContext: x, viewport: v, annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE }).promise;
     const blob = await new Promise(res => c.toBlob(res, type === 'png' ? 'image/png' : 'image/jpeg', .92));
     c.width = c.height = 0;
     return blob;

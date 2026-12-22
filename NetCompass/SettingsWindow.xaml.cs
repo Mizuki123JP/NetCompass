@@ -375,14 +375,19 @@ public partial class SettingsWindow : Window
         d.MiddleWheelTabSwitch = MiddleWheelCheck.IsChecked == true;
         d.FastDownload = FastDownloadCheck.IsChecked == true;
         d.FastDownloadConnections = Picked(FastConnBox, 8);
-        d.ProxyServer = ProxyBox.Text.Trim();
-        d.Language = LanguageBox.Text.Trim();
+        var proxy = ProxyBox.Text.Trim();
+        var language = LanguageBox.Text.Trim();
+        bool badProxy = !SettingsData.IsSafeProxy(proxy), badLanguage = !SettingsData.IsSafeLanguage(language);
+        if (!badProxy) d.ProxyServer = proxy;
+        if (!badLanguage) d.Language = language;
         d.DisableGpu = DisableGpuCheck.IsChecked == true;
         d.BlockWebRtcIp = WebRtcCheck.IsChecked == true;
         d.DisableQuic = QuicCheck.IsChecked == true;
         d.NavigationClickSound = ClickSoundCheck.IsChecked == true;
         d.HighlightDomain = DomainCheck.IsChecked == true;
         d.SystemTitleBar = SystemTitleBarCheck.IsChecked == true;
+        d.MetroFilledFileMenu = MetroFileCheck.IsChecked == true;
+        d.MetroWin10Caption = MetroCaptionCheck.IsChecked == true;
         d.DisableSmoothScroll = SmoothCheck.IsChecked == true;
         d.NoBackgroundThrottle = ThrottleCheck.IsChecked == true;
         d.DisableMediaKeys = MediaKeyCheck.IsChecked == true;
@@ -407,6 +412,8 @@ public partial class SettingsWindow : Window
         App.Settings.Save();
         if (before != (d.ProxyServer, d.Language, d.DisableGpu, d.AutoplayPolicy, d.FontStandard, d.FontSerif, d.FontSansSerif, d.FontFixed, d.FontMath, d.BlockWebRtcIp, d.DisableQuic, d.DisableSmoothScroll, d.NoBackgroundThrottle, d.DisableMediaKeys))
             RetroMessage.Show(this, "プロキシ・言語・自動再生・ハードウェアアクセラレーション・規定フォント・詳細設定の通信と動作の変更は、NetCompass を再起動すると反映されます。", "環境設定");
+        if (badProxy || badLanguage)
+            RetroMessage.Show(this, "プロキシまたは言語に使えない文字（空白・引用符など）があるため、その項目は変更しませんでした。\n\n例: http://127.0.0.1:8080 / ja / en-US", "環境設定");
         if (droppedKeywords > 0)
             RetroMessage.Show(this, "検索キーワードのうち " + droppedKeywords + " 行は、形式が正しくない（または多すぎる）ため、保存されませんでした。\n\n書式: キーワード URL（URL の検索語の位置に {q}）\n例: y https://www.youtube.com/results?search_query={q}", "環境設定");
     }

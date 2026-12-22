@@ -22,17 +22,29 @@ public partial class MainWindow
     private void UpdateDomainHighlight()
     {
         string text = AddressBox.Text;
+        // 証明書エラーを無視して開いたサイトは、強調の設定やマウスの位置に関係なく「https://」に赤い取り消し線を引く（入力中は除く）
+        bool bypassed = !AddressBox.IsKeyboardFocusWithin && IsCertBypassedHere(text);
         var range = App.Settings.Data.HighlightDomain && !AddressBox.IsKeyboardFocusWithin && !AddressBox.IsMouseOver ? DomainRange(text) : null;
         DomainText.Inlines.Clear();
-        if (range is not { } r)
+        if (range == null && !bypassed)
         {
             DomainText.Visibility = Visibility.Collapsed;
             AddressBox.ClearValue(Control.ForegroundProperty);
             return;
         }
-        AddPart(text[..r.Start], "C_7A7A7A");
-        AddPart(text.Substring(r.Start, r.Length), "C_000000");
-        AddPart(text[(r.Start + r.Length)..], "C_7A7A7A");
+        int head = 0;
+        if (bypassed)
+        {
+            head = "https://".Length;
+            DomainText.Inlines.Add(CertMark.Scheme(text[..head]));
+        }
+        if (range is { } d && d.Start >= head)
+        {
+            AddPart(text[head..d.Start], "C_7A7A7A");
+            AddPart(text.Substring(d.Start, d.Length), "C_000000");
+            AddPart(text[(d.Start + d.Length)..], "C_7A7A7A");
+        }
+        else AddPart(text[head..], "C_000000");
         DomainText.Visibility = Visibility.Visible;
         AddressBox.Foreground = Brushes.Transparent;
     }

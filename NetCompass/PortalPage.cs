@@ -57,7 +57,9 @@ public static class PortalPage
         || url.Contains("/login", StringComparison.OrdinalIgnoreCase) || url.Contains("/signin", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="stealth">Stealth ウィンドウのとき true（履歴は載せない）</param>
-    public static string Build(bool stealth)
+    public static string Build(bool stealth) => ThemeManager.MetroCss(BuildRaw(stealth));
+
+    private static string BuildRaw(bool stealth)
     {
         int total = 0;
         var favs = new List<object>();

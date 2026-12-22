@@ -27,16 +27,17 @@ public partial class MainWindow
             Width = 26,
             Height = 22,
             FontSize = 12,
-            Margin = new Thickness(6, 0, 0, 3),
             ToolTip = "新しいタブ (Ctrl+T)",
             Content = new System.Windows.Controls.Image
             {
                 Style = (Style)FindResource("IconImg"),
-                Source = (System.Windows.Media.ImageSource)FindResource("IconNewTab"),
                 Width = 16,
                 Height = 16,
             },
         };
+        btn.SetResourceReference(MarginProperty, "NcNewTabMargin");
+        // テーマを切り替えたときに、アイコンも切り替わるようにする
+        ((System.Windows.Controls.Image)btn.Content).SetResourceReference(System.Windows.Controls.Image.SourceProperty, "IconNewTab");
         btn.Click += NewTab_Click;
         return btn;
     }

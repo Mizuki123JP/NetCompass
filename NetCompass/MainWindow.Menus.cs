@@ -151,6 +151,7 @@ public partial class MainWindow
         // 多段タブの設定は、開いているすべてのウィンドウに反映する
         foreach (var w in Application.Current.Windows.OfType<MainWindow>()) { w.ApplyTabSettings(); w.ApplyReaderSettings(); w.UpdateDomainHighlight(); }
         ThemeManager.ApplyTitleBarStyle();
+        ThemeManager.RefreshChromeResources();   // MetroUI の「ファイル」の塗り方
     }
 
     private void About_Click(object s, RoutedEventArgs e) => AboutWindow.Show(this);
@@ -276,7 +277,7 @@ public partial class MainWindow
             }
             else if (_htmlFsTab != null) ExitHtmlFullScreen();
             else if (FindBar.Visibility == Visibility.Visible) CloseFind();
-            else if (_current?.ReaderOn == true) _ = _current.WebView.CoreWebView2?.ExecuteScriptAsync(ReaderScript.Escape);
+            else if (_current?.ReaderOn == true) _ = (_current.WebView.CoreWebView2 is { } rc ? IsoWorld.EvalAsync(rc, ReaderScript.Escape) : null);
             else if (_current?.ErrorUrl != null && !_current.IsLoading) _ = _current.WebView.CoreWebView2?.ExecuteScriptAsync("window.__ncGameClose&&window.__ncGameClose()");   // エラー画面のミニゲームを閉じる
             else Stop_Click(s, e);
             e.Handled = true;

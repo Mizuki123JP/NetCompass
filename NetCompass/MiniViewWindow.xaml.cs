@@ -25,6 +25,8 @@ public partial class MiniViewWindow : Window
     private static readonly List<MiniViewWindow> _open = new();
     /// <summary>いま開いている MiniView の数</summary>
     internal static int OpenCount => _open.Count;
+    /// <summary>MiniView に出している通常（Stealth 以外）のタブ（セッション保存用）</summary>
+    internal static List<BrowserTab> NormalTabs() => _open.Select(m => m.Tab).Where(t => !t.IsStealth).ToList();
 
     /// <summary>開いているすべての MiniView のタブに、ユーザーエージェントなどの設定を反映する</summary>
     internal static void ApplyUserAgentAll()

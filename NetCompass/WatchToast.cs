@@ -68,10 +68,14 @@ public sealed class WatchToast : Window
         barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var tt = new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        tt.SetResourceReference(TextBlock.ForegroundProperty, "C_16233B");
+        tt.SetResourceReference(TextBlock.ForegroundProperty, "NcTitleFg");
         barGrid.Children.Add(tt);
         var close = new Button { Content = "×", Width = 20, Height = 18, Padding = new Thickness(0), Focusable = false, ToolTip = "閉じる" };
         if (Application.Current.TryFindResource("FlatButton") is Style fs) close.Style = fs;
+        close.SetResourceReference(ForegroundProperty, "NcTitleFg");
+        // ホバー中は明るい背景になるので、× は濃い色にする（白いタイトル文字のテーマでも見えるように）
+        close.MouseEnter += (_, _) => close.SetResourceReference(ForegroundProperty, "C_26364F");
+        close.MouseLeave += (_, _) => close.SetResourceReference(ForegroundProperty, "NcTitleFg");
         close.Click += (_, _) => Close();
         Grid.SetColumn(close, 1);
         barGrid.Children.Add(close);

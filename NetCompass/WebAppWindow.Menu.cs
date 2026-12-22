@@ -119,8 +119,11 @@ public partial class WebAppWindow
         if (t.HasLinkUri)
         {
             var uri = t.LinkUri;
-            Add("リンクを開く", () => core.Navigate(uri));
-            Add("NetCompass のタブで開く", () => OpenTab(uri));
+            if (UrlHelper.CanOpenLink(uri, core.PageUrl()))
+            {
+                Add("リンクを開く", () => core.Navigate(uri));
+                Add("NetCompass のタブで開く", () => OpenTab(uri));
+            }
             Add("リンクのアドレスをコピー", () => Copy(uri));
             Sep();
         }

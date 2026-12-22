@@ -22,6 +22,7 @@ public partial class MainWindow
     {
         if (!ReferenceEquals(e.OriginalSource, ThemeMenu)) return;
         ThemeMenu.Items.Clear();
+        MenuItem? metro = null;
         foreach (var (id, name) in ThemeManager.Themes)
         {
             var themeId = id;
@@ -34,7 +35,11 @@ public partial class MainWindow
                 App.Settings.Save();
                 StatusText.Text = $"テーマを「{name}」にしました";
             };
-            ThemeMenu.Items.Add(mi);
+            if (!themeId.StartsWith("Metro", StringComparison.Ordinal)) { ThemeMenu.Items.Add(mi); continue; }
+            if (metro == null) ThemeMenu.Items.Add(metro = new MenuItem { Header = "MetroUI" });
+            mi.Header = name["MetroUI（".Length..^1];
+            metro.Items.Add(mi);
+            if (mi.IsChecked) metro.IsChecked = true;
         }
     }
 }

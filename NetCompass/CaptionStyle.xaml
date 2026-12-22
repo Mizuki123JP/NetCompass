@@ -35,6 +35,47 @@
     <Thickness x:Key="NcFrameThickness">1</Thickness>
     <Thickness x:Key="NcFramePad">0</Thickness>
     <x:Static x:Key="NcMaxPad" Member="SystemParameters.WindowResizeBorderThickness"/>
+    <!-- タイトルバーの文字・ボタンの色と角（MetroUI では ThemeManager が上書きする） -->
+    <SolidColorBrush x:Key="NcTitleFg" Color="#16233B"/>
+    <SolidColorBrush x:Key="NcTitleFgInactive" Color="#6B778C"/>
+    <SolidColorBrush x:Key="NcCapFg" Color="#26364F"/>
+    <CornerRadius x:Key="NcCapRadius">2</CornerRadius>
+    <SolidColorBrush x:Key="NcCapBorder" Color="#6F85A8"/>
+    <SolidColorBrush x:Key="NcCapHoverBorder" Color="#3C6FB4"/>
+    <SolidColorBrush x:Key="NcCapPressBorder" Color="#2B5594"/>
+    <SolidColorBrush x:Key="NcCloseBorder" Color="#8A3A30"/>
+    <SolidColorBrush x:Key="NcCloseHoverBorder" Color="#7A1E10"/>
+    <SolidColorBrush x:Key="NcClosePressBorder" Color="#5E1409"/>
+    <SolidColorBrush x:Key="NcFrameBrush" Color="#3F5273"/>
+    <!-- MetroUI で ThemeManager が上書きする部品の色・寸法（下の値はほかのテーマの見た目） -->
+    <SolidColorBrush x:Key="NcFileBg" Color="#00FFFFFF"/>
+    <SolidColorBrush x:Key="NcFileFg" Color="#000000"/>
+    <SolidColorBrush x:Key="NcStatusBg" Color="#EEF2F8"/>
+    <SolidColorBrush x:Key="NcTabMultiBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="NcTabFill" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="NcTabFillFg" Color="#000000"/>
+    <SolidColorBrush x:Key="NcTabEdge" Color="#7F8FA9"/>
+    <SolidColorBrush x:Key="NcTabLine" Color="#7F8FA9"/>
+    <SolidColorBrush x:Key="NcFlatHoverBg" Color="#B3FFFFFF"/>
+    <SolidColorBrush x:Key="NcFlatHoverBorder" Color="#8EA3C4"/>
+    <SolidColorBrush x:Key="NcNavRing" Color="#4F5B6E"/>
+    <SolidColorBrush x:Key="NcNavAccent" Color="#3C6FB4"/>
+    <Visibility x:Key="NcMetroVis">Collapsed</Visibility>
+    <Visibility x:Key="NcNonMetroVis">Visible</Visibility>
+    <HorizontalAlignment x:Key="NcTitleAlign">Left</HorizontalAlignment>
+    <Thickness x:Key="NcTitleMargin">10,0,120,0</Thickness>
+    <sys:Double x:Key="NcTabLineH">1</sys:Double>
+    <sys:Double x:Key="NcTabH">24</sys:Double>
+    <sys:Double x:Key="NcTabSelH">28</sys:Double>
+    <Thickness x:Key="NcTabMargin">0,0,-1,0</Thickness>
+    <Thickness x:Key="NcTabEdgeT">1</Thickness>
+    <Thickness x:Key="NcTabSelEdgeT">1,1,1,0</Thickness>
+    <Thickness x:Key="NcNewTabMargin">6,0,0,3</Thickness>
+    <sys:Double x:Key="NcShadowBlur">8</sys:Double>
+    <sys:Double x:Key="NcShadowDepth">2</sys:Double>
+    <sys:Double x:Key="NcShadowOpacity">0.35</sys:Double>
+    <sys:Double x:Key="NcNavBackSize">28</sys:Double>
+    <sys:Double x:Key="NcNavFwdSize">28</sys:Double>
     <!-- MiniView 用 -->
     <sys:Double x:Key="NcMiniTitleHeight">24</sys:Double>
     <sys:Double x:Key="NcMiniCapW">24</sys:Double>
@@ -57,15 +98,15 @@
         <Setter Property="Height" Value="{DynamicResource NcCapH}"/>
         <Setter Property="Margin" Value="{DynamicResource NcCapMargin}"/>
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="Foreground" Value="{DynamicResource C_26364F}"/>
+        <Setter Property="Foreground" Value="{DynamicResource NcCapFg}"/>
         <Setter Property="Background" Value="{DynamicResource CapBtnNormal}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource C_6F85A8}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NcCapBorder}"/>
         <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Bd" CornerRadius="2" BorderThickness="1"
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource NcCapRadius}" BorderThickness="1"
                                 Visibility="{DynamicResource NcModernVis}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"/>
@@ -81,11 +122,11 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapBtnHover}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_3C6FB4}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcCapHoverBorder}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapBtnPressed}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_2B5594}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcCapPressBorder}"/>
                             <!-- Win2000：押している間は凹み、記号は1px右下へ -->
                             <Setter TargetName="O1" Property="BorderBrush" Value="{StaticResource W2kDark}"/>
                             <Setter TargetName="O2" Property="BorderBrush" Value="{StaticResource W2kLight}"/>
@@ -110,13 +151,13 @@
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource W2kCloseFg}"/>
         <Setter Property="Background" Value="{DynamicResource CapCloseNormal}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource C_8A3A30}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource NcCloseBorder}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid Background="Transparent">
                     <Grid Margin="{TemplateBinding Padding}" Width="{DynamicResource NcCapCloseW}" Height="{DynamicResource NcCapH}">
-                        <Border x:Name="Bd" CornerRadius="2" BorderThickness="1"
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource NcCapRadius}" BorderThickness="1"
                                 Visibility="{DynamicResource NcModernVis}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"/>
@@ -133,12 +174,12 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapCloseHover}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_7A1E10}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcCloseHoverBorder}"/>
                             <Setter Property="Foreground" Value="{DynamicResource W2kCloseFg}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapClosePressed}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_5E1409}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcClosePressBorder}"/>
                             <Setter Property="Foreground" Value="{DynamicResource W2kCloseFg}"/>
                             <Setter TargetName="O1" Property="BorderBrush" Value="{StaticResource W2kDark}"/>
                             <Setter TargetName="O2" Property="BorderBrush" Value="{StaticResource W2kLight}"/>
@@ -171,7 +212,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Window">
-                    <Border x:Name="Root" BorderBrush="{DynamicResource C_3F5273}"
+                    <Border x:Name="Root" BorderBrush="{DynamicResource NcFrameBrush}"
                             BorderThickness="{DynamicResource NcFrameThickness}"
                             Background="{TemplateBinding Background}">
                         <Grid>
@@ -199,9 +240,10 @@
                                         </StackPanel>
                                         <!-- モダン -->
                                         <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}"
-                                                   Margin="10,0,120,0" VerticalAlignment="Center"
+                                                   Margin="{DynamicResource NcTitleMargin}" VerticalAlignment="Center"
+                                                   HorizontalAlignment="{DynamicResource NcTitleAlign}"
                                                    Visibility="{DynamicResource NcModernVis}"
-                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource C_16233B}"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource NcTitleFg}"
                                                    FontFamily="{DynamicResource MainFont}" FontSize="12"/>
 
                                         <!-- 3つの独立ボタン：右上 -->
@@ -283,7 +325,7 @@
                         <!-- 非アクティブ時 -->
                         <Trigger Property="IsActive" Value="False">
                             <Setter TargetName="PART_TitleBar" Property="Background" Value="{DynamicResource TitleBarInactive}"/>
-                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource C_6B778C}"/>
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource NcTitleFgInactive}"/>
                             <Setter TargetName="TitleTextW2k" Property="Foreground" Value="{DynamicResource C_6B778C}"/>
                         </Trigger>
                         <!-- ダイアログ類（サイズ変更不可）は最小化・最大化ボタンを出さない -->

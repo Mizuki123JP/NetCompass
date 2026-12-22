@@ -14,7 +14,8 @@ internal static class FileNames
 {
     public static string Clean(string? name, string replacement = "_")
     {
-        var s = name ?? "";
+        // 拡張子を偽装できる並び替えの制御文字は、置き換えずに取り除く
+        var s = string.Concat((name ?? "").Where(c => !UrlHelper.IsBidiControl(c)));
         var invalid = Path.GetInvalidFileNameChars();
         if (s.IndexOfAny(invalid) >= 0)
         {

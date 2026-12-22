@@ -32,7 +32,7 @@ public partial class MainWindow
             // メモが1枚も無く、まだ仕組みも入れていないページには、何も注入しない（右クリックでメニューを出すとき・メモを貼るときに入れる）
             if (!tab.MemoLive && MemoStore.Count(key) == 0) return;
             tab.MemoLive = true;
-            _ = core.ExecuteScriptAsync(MemoScript.Apply(key, MemoStore.Get(key)));
+            _ = IsoWorld.EvalAsync(core, MemoScript.Apply(key, MemoStore.Get(key)));
         }
         catch (Exception ignoredEx1) { Program.LogIgnored("MainWindow.PageMemo.ApplyMemos", ignoredEx1); }
     }
@@ -51,7 +51,7 @@ public partial class MainWindow
               + "M.cx=" + p.X.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/r+window.scrollX;"
               + "M.cy=" + p.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/r+window.scrollY;M.ct=Date.now();})();"
             : "";
-        try { _ = core.ExecuteScriptAsync(MemoScript.Apply(key, MemoStore.Get(key)) + pos); }
+        try { _ = IsoWorld.EvalAsync(core, MemoScript.Apply(key, MemoStore.Get(key)) + pos); }
         catch (Exception ex) { Program.LogIgnored("MainWindow.PageMemo.EnsureMemoLive", ex); }
     }
 
@@ -70,7 +70,7 @@ public partial class MainWindow
             if (tab.WebView.CoreWebView2 != core) return;
             tab.WebView.Focus();
             tab.MemoLive = true;
-            _ = core.ExecuteScriptAsync(MemoScript.Apply(key, MemoStore.Get(key))
+            _ = IsoWorld.EvalAsync(core, MemoScript.Apply(key, MemoStore.Get(key))
                 + (at is { } pt ? MemoScript.AddAt(pt.X, pt.Y) : MemoScript.Add(center)));
         }), System.Windows.Threading.DispatcherPriority.Input);
     }
@@ -81,7 +81,7 @@ public partial class MainWindow
         if (key == null || MemoStore.Count(key) == 0) { StatusText.Text = "このページにメモはありません"; return; }
         if (!RetroMessage.Show(this, "このページのメモをすべて削除しますか？", "メモ", true)) return;
         MemoStore.Clear(key);
-        _ = core.ExecuteScriptAsync(MemoScript.Command(null, "delAll"));
+        _ = IsoWorld.EvalAsync(core, MemoScript.Command(null, "delAll"));
         StatusText.Text = "このページのメモを削除しました";
     }
 
@@ -97,7 +97,7 @@ public partial class MainWindow
         void Cmd(string name, string? value = null)
         {
             if (tab.WebView.CoreWebView2 != core) return;
-            _ = core.ExecuteScriptAsync(MemoScript.Command(id, name, value));
+            _ = IsoWorld.EvalAsync(core, MemoScript.Command(id, name, value));
         }
 
         var cm = new ContextMenu

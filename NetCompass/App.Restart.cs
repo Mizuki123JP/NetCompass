@@ -15,6 +15,8 @@ public partial class App
     /// </summary>
     internal static bool RestartApp(bool safe = false)
     {
+        // 呼び出し側で先に確かめておく（取りやめたときに「再起動できなかった」と扱わないように）。ここは念のため
+        if (!ConfirmAbortDownloads()) return false;
         try
         {
             var exe = Environment.ProcessPath;

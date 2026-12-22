@@ -30,7 +30,7 @@ public partial class MainWindow
     private bool _pwBusy;     // 確認画面を出している間は、次の確認を出さない
 
     /// <summary>ページに検知用のスクリプトを差し込む（WebView2 ごとに1回だけ）</summary>
-    private void HookPasswords(CoreWebView2 core) => AsyncHandler.Run(async () =>
+    private async Task HookPasswordsAsync(CoreWebView2 core)
     {
         try
         {
@@ -38,18 +38,13 @@ public partial class MainWindow
             PwLog("HookPasswords: 登録開始");
             var nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             PwHooked.Add(core, nonce);
-            var script = PasswordScript.For(nonce);
-            // 登録の完了より先に最初のページが作られることがあるので、読み込み後にも同じスクリプトを実行する（二重には動かない）
-            core.DOMContentLoaded += (_, _) => AsyncHandler.Run(async () =>
-            {
-                try { var r = await core.ExecuteScriptAsync(script); PwLog("DOMContentLoaded: スクリプト実行 → " + r + " / " + core.PageUrl()); }
-                catch (Exception ex) { Program.LogIgnored("MainWindow.HookPasswords.Dom", ex); }
-            }, "MainWindow.HookPasswords.Dom");
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
+            // nonce 入りのスクリプトは、ページのスクリプトより先に動くこの登録だけで差し込む。
+            // あとから ExecuteScriptAsync で実行すると、ページ側の仕込みで nonce を盗まれるので、してはいけない
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(PasswordScript.For(nonce));
             PwLog("HookPasswords: 登録完了");
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.HookPasswords", ex); PwLog("HookPasswords: エラー " + ex.Message); }
-    }, "MainWindow.HookPasswords");
+    }
 
     /// <summary>iframe の中のログイン欄からの通知も受ける（入れ子の iframe も、core.FrameCreated で届く）。返信はその iframe だけに送る</summary>
     private void HookPasswordFrame(BrowserTab tab, CoreWebView2 core, CoreWebView2Frame frame, object token)
@@ -58,18 +53,12 @@ public partial class MainWindow
         {
             var nonce = PwNonceOf(core);
             if (nonce == null) return;   // 本体側の登録が済んでいない WebView2 では、iframe の入力も受け付けない
-            var script = PasswordScript.For(nonce);
             frame.WebMessageReceived += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e, frame); };
             PwLog("iframe作成: name=" + frame.Name);
             frame.Destroyed += (_, _) => { _pwFramesAlive.Remove(frame); _pwFramesPolling.Remove(frame); };
             frame.NavigationStarting += (_, a) => PwLog("iframe移動開始: " + a.Uri);
-            // 登録より先に作られた iframe や、スクリプトが差し込まれなかった iframe のために、読み込み後にも同じスクリプトを実行する（二重には動かない）
-            frame.DOMContentLoaded += (_, _) => AsyncHandler.Run(async () =>
-            {
-                try { var r = await frame.ExecuteScriptAsync(script); PwLog("iframe DOMContentLoaded: スクリプト実行 → " + r); }
-                catch (Exception ex) { PwLog("iframe DOMContentLoaded: エラー " + ex.Message); }
-                if (_pwFramesPolling.Add(frame)) _ = PwPollFrameAsync(tab, core, frame, token);
-            }, "MainWindow.HookPasswordFrame.Dom");
+            // スクリプトが差し込まれなかった iframe は、NetCompass 側から読み取る（nonce 入りのスクリプトは、あとから実行しない）
+            frame.DOMContentLoaded += (_, _) => { if (_pwFramesPolling.Add(frame)) _ = PwPollFrameAsync(tab, core, frame, token); };
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.HookPasswordFrame", ex); }
     }
@@ -108,17 +97,26 @@ public partial class MainWindow
                     await Task.Delay(2000);
                     continue;
                 }
-                string raw;
-                try { raw = await frame.ExecuteScriptAsync(PasswordScript.Probe); }
+                // 送信元は Probe の結果（ページが JSON.stringify を差し替えられる）を信用せず、location.origin を単独で読む。
+                // 読み取りの前後で変わっていたら（途中でページが移ったら）使わない
+                string raw, before, after;
+                try
+                {
+                    before = await frame.ExecuteScriptAsync("location.origin");
+                    raw = await frame.ExecuteScriptAsync(PasswordScript.Probe);
+                    after = await frame.ExecuteScriptAsync("location.origin");
+                }
                 catch (Exception) { return; }   // iframe が閉じられた
+                if (before != after) continue;
                 string? inner = null;
                 try { using var d1 = JsonDocument.Parse(raw); inner = d1.RootElement.ValueKind == JsonValueKind.String ? d1.RootElement.GetString() : null; }
                 catch (Exception) { }
                 if (string.IsNullOrEmpty(inner)) continue;
                 using var d2 = JsonDocument.Parse(inner);
                 var r = d2.RootElement;
-                string? origin = PwOrigin(PwStr(r, "o"));
+                string? origin = PwOrigin(JsonSerializer.Deserialize<string>(before));
                 if (origin == null) continue;
+                if (ErrorPage.IsCertBypassed(origin, false) || ErrorPage.IsCertBypassed(core.PageUrl(), false)) { last = null; continue; }
                 bool hasPw = r.TryGetProperty("p", out var pv) && pv.ValueKind == JsonValueKind.Number && pv.GetInt32() == 1;
                 if (hasPw)
                 {
@@ -159,6 +157,10 @@ public partial class MainWindow
             var origin = PwOrigin(e.Source);
             if (frame != null && origin != null) _pwFramesAlive.Add(frame);
             if (origin == null || (frame == null && origin != PwOrigin(core.PageUrl()))) { PwDbg($"送信元が違うため無視 ({e.Source} / {core.PageUrl()})"); return; }   // いま表示しているページ自身からのものだけ
+
+            // 証明書エラーを無視して開いているサイトでは、入力も保存もしない（通信を乗っ取った偽ページに、本物のパスワードを渡さない）
+            if (ErrorPage.IsCertBypassed(core.PageUrl(), false) || ErrorPage.IsCertBypassed(origin, false))
+            { PwDbg("証明書エラーを無視中のため無視"); return; }
 
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
             var root = doc.RootElement;

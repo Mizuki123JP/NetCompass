@@ -244,7 +244,7 @@ var DROP={SCRIPT:1,STYLE:1,NOSCRIPT:1,IFRAME:1,FORM:1,BUTTON:1,INPUT:1,SELECT:1,
 function cls(e){return (typeof e.className==='string'?e.className:'')+' '+(e.id||'')+' '+(e.getAttribute('role')||'');}
 function linkDensity(e){var t=(e.textContent||'').length||1,l=0;var as=e.getElementsByTagName('a');for(var i=0;i<as.length;i++)l+=(as[i].textContent||'').length;return l/t;}
 function norm(s){return (s||'').replace(/\s+/g,'').toLowerCase();}
-function post(o){try{window.chrome.webview.postMessage(o);}catch(_){}}
+function post(o){try{o.src=location.href;window.__ncPost(JSON.stringify(o));}catch(_){}}
 
 function findMain(auto){
   var body=document.body;if(!body)return null;

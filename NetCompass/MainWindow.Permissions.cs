@@ -133,6 +133,15 @@ public partial class MainWindow
             }
             catch (Exception ignoredEx1) { Program.LogIgnored("MainWindow.Permissions.OnDownloadStarting", ignoredEx1); }
 
+            // どの経路で決めた保存先でも、進行中の別の項目と重なる名前は避ける
+            // （相手は「名前.ncdownload」に書いているので、WebView2 や保存ダイアログからは空いて見える）
+            try
+            {
+                if (!string.IsNullOrEmpty(e.ResultFilePath) && UsedByActiveDownload(e.ResultFilePath))
+                    e.ResultFilePath = UniquePath(e.ResultFilePath);
+            }
+            catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.Collision", ex); }
+
             // ダウンロード中は「名前.拡張子.ncdownload」に書き、終わったら本来の名前に戻す（途中のファイルが完成品に見えないように）。
             // 作業用の名前にできなかったときは、従来どおり本来の名前に直接書く
             string finalPath = "";
@@ -178,6 +187,13 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>この起動中に通知を許可したサイト（「覚える」を外した許可や、Stealth の間だけの許可も含む）</summary>
+    private static readonly HashSet<string> _notifyAllowed = new();
+
+    /// <summary>このサイトに通知を許可しているか（許可しているサイトのタブは一時停止しない）</summary>
+    private static bool AllowsNotifications(string origin)
+        => SiteStore.GetPermission(origin, nameof(CoreWebView2PermissionKind.Notifications)) ?? _notifyAllowed.Contains(origin);
+
     internal void OnPermissionRequested(CoreWebView2PermissionRequestedEventArgs e, Window? owner)
     {
         var what = PermissionName(e.PermissionKind);
@@ -190,12 +206,21 @@ public partial class MainWindow
         e.Handled = true;
         e.SavesInProfile = false;          // 覚えるかどうかは NetCompass 側（サイトごとの権限・設定）で管理する
 
+        // 証明書エラーを無視して開いているサイトは、本物とは限らないので、保存済みの許可を引き継がず、すべて断る
+        if (ErrorPage.IsCertBypassed(e.Uri, false) || ErrorPage.IsCertBypassed(e.Uri, true))
+        {
+            e.State = CoreWebView2PermissionState.Deny;
+            StatusText.Text = $"証明書エラーを無視して開いているため、{what}の利用を許可しませんでした";
+            return;
+        }
+
         // 保存済みの答え（サイトごとの権限・設定）が先。Stealth では、Stealth の間だけ覚えた答えも使う
         bool? saved = SiteStore.GetPermission(origin, kind);
         if (saved == null && IsStealth && _stealthPerms.TryGetValue(sessionKey, out var sessionAnswer)) saved = sessionAnswer;
         if (saved != null)
         {
             e.State = saved.Value ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            if (saved.Value && e.PermissionKind == CoreWebView2PermissionKind.Notifications) _notifyAllowed.Add(origin);
             return;
         }
 
@@ -211,6 +236,7 @@ public partial class MainWindow
                 if (dialogOwner != null) dlg.Owner = dialogOwner;
                 dlg.ShowDialog();
                 e.State = dlg.Allowed ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+                if (dlg.Allowed && e.PermissionKind == CoreWebView2PermissionKind.Notifications) _notifyAllowed.Add(origin);
                 if (dlg.Answered && dlg.Remember)
                 {
                     if (IsStealth) _stealthPerms[sessionKey] = dlg.Allowed;   // Stealth ではディスクに残さない

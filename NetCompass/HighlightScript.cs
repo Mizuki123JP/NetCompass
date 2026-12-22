@@ -50,7 +50,7 @@ var C=window.__ncHlCfg||{colors:{}};
 var COLORS=C.colors||{};
 var MAXN=500,MAXT=5000,CTX=32,MAXLEN=3000000;
 var H=window.__ncHl={key:null,list:[],cont:null,rroot:null,sheet:null,hls:{},timer:0,mo:null,moT:0,watching:false,tries:0,hit:null,hitT:0,lastSel:null,lastSelT:0,lastColor:'yellow',painted:false,palette:false};
-function post(o){try{window.chrome.webview.postMessage(o);}catch(e){}}
+function post(o){try{o.src=location.href;window.__ncPost(JSON.stringify(o));}catch(_){}}
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 
 // 空白（JavaScript の \s と同じ範囲）。空白・改行の違いは無視して文字列を探す

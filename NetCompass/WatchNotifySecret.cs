@@ -6,7 +6,8 @@ using System.Text.Json;
 namespace NetCompass;
 
 /// <summary>ウォッチの通知先の秘密の情報（メールのパスワード・Webhook の URL）。どちらも空のときは「未設定」</summary>
-public sealed record WatchNotifySecrets(string SmtpPassword, string WebhookUrl);
+/// <summary>SmtpTarget は、パスワードを入力したときの送信先（サーバー・ポート・暗号化・ユーザー名）</summary>
+public sealed record WatchNotifySecrets(string SmtpPassword, string WebhookUrl, string SmtpTarget = "");
 
 /// <summary>
 /// ウォッチの通知先の秘密の情報の保管庫。Windows DPAPI（このWindowsユーザーだけが復号できる）で暗号化して、
@@ -23,6 +24,7 @@ public static class WatchNotifySecret
     {
         public string SmtpPassword { get; set; } = "";
         public string WebhookUrl { get; set; } = "";
+        public string SmtpTarget { get; set; } = "";
     }
 
     /// <summary>保存済みの内容（無い・復号できないときは、どちらも空）。呼ぶたびに読むので、長くメモリに持たないこと</summary>
@@ -35,7 +37,7 @@ public static class WatchNotifySecret
             try
             {
                 var box = JsonSerializer.Deserialize<Box>(Encoding.UTF8.GetString(plain)) ?? new Box();
-                return new WatchNotifySecrets(box.SmtpPassword ?? "", box.WebhookUrl ?? "");
+                return new WatchNotifySecrets(box.SmtpPassword ?? "", box.WebhookUrl ?? "", box.SmtpTarget ?? "");
             }
             finally { Array.Clear(plain, 0, plain.Length); }
         }
@@ -48,7 +50,7 @@ public static class WatchNotifySecret
         try
         {
             if (s.SmtpPassword.Length == 0 && s.WebhookUrl.Length == 0) { Delete(); return true; }
-            var plain = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Box { SmtpPassword = s.SmtpPassword, WebhookUrl = s.WebhookUrl }));
+            var plain = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Box { SmtpPassword = s.SmtpPassword, WebhookUrl = s.WebhookUrl, SmtpTarget = s.SmtpTarget }));
             try
             {
                 var enc = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
@@ -58,6 +60,17 @@ public static class WatchNotifySecret
             return true;
         }
         catch (Exception ex) { Program.LogIgnored("WatchNotifySecret.Save", ex); return false; }
+    }
+
+    public static string TargetOf(string? host, int port, bool ssl, string? user)
+        => $"{(host ?? "").Trim().ToLowerInvariant()}\n{port}\n{ssl}\n{(user ?? "").Trim()}";
+
+    /// <summary>以前の版で保存したパスワード（送信先の記録が無い）を、渡した設定の送信先に結び付ける</summary>
+    public static void BindLegacy(SettingsData cfg)
+    {
+        var s = Load();
+        if (s.SmtpPassword.Length == 0 || s.SmtpTarget.Length > 0) return;
+        Save(s with { SmtpTarget = TargetOf(cfg.WatchEmailHost, cfg.WatchEmailPort, cfg.WatchEmailSsl, cfg.WatchEmailUser) });
     }
 
     public static void Delete()

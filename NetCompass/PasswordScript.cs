@@ -12,20 +12,20 @@ internal static class PasswordScript
 
     /// <summary>
     /// iframe の中のスクリプトから通知が届かないとき（Apple のログイン欄など）に、NetCompass 側から iframe に実行して、いまの状態を読む。
-    /// 結果は JSON の文字列：{p:パスワード欄が見えているか(0/1), o:その iframe の送信元, u:ユーザー名, w:パスワード}
+    /// 結果は JSON の文字列：{p:パスワード欄が見えているか(0/1), u:ユーザー名, w:パスワード}（送信元は本体側が別に読む）
     /// </summary>
     public const string Probe = """
 (function(){
 var vis=function(el){try{var r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'}catch(e){return false}};
 var pws=Array.prototype.filter.call(document.querySelectorAll('input[type=password]'),vis);
-if(!pws.length)return JSON.stringify({p:0,o:location.origin});
+if(!pws.length)return JSON.stringify({p:0});
 var wv=pws.filter(function(x){return x.value});
 var pw=wv.length?wv[wv.length-1]:pws[0];
 var all=(pw.form||document).querySelectorAll('input'),u='';
 for(var i=0;i<all.length;i++){var el=all[i];if(el===pw)break;var t=(el.type||'text').toLowerCase();
   if((t==='text'||t==='email'||t==='tel')&&!el.disabled&&el.value)u=String(el.value).trim()}
 if(!u){var h=document.querySelector('input[autocomplete=username],input[name=accountName],input[name=identifier],input[name=username],input[name=email],input[type=email]');if(h&&h.value)u=String(h.value).trim()}
-return JSON.stringify({p:1,o:location.origin,u:u,w:pw.value})})()
+return JSON.stringify({p:1,u:u,w:pw.value})})()
 """;
 
     /// <summary>
@@ -44,8 +44,32 @@ var wv=window.chrome&&window.chrome.webview;
 if(!wv)return;
 window.__ncPw=true;
 /* 送信用の関数と秘密の文字列は、ここで控えて閉じ込める（あとからページが chrome.webview.postMessage を差し替えても、盗み見られない） */
-var NONCE='__NC_NONCE__',pm0=wv.postMessage;
-var post=function(o){try{if(o.t==='pwReady'||o.t==='pwPick'||o.t==='pwSubmit')o.n=NONCE;pm0.call(wv,o)}catch(e){}};
+var NONCE='__NC_NONCE__',pm0=wv.postMessage,apply=Reflect.apply,keys=Object.keys,listen0=EventTarget.prototype.addEventListener;
+/* 送る入れ物はプロトタイプなしで作る（ページが Object.prototype に仕込んだ setter や toJSON を通らないように） */
+var post=function(o){try{var m={__proto__:null};for(var ks=keys(o),i=0;i<ks.length;i++)m[ks[i]]=o[ks[i]];if(m.t==='pwReady'||m.t==='pwPick'||m.t==='pwSubmit')m.n=NONCE;apply(pm0,wv,[m])}catch(e){}};
+/* 後から付けるクリックの処理も、控えた関数で登録する（onclick への代入だと、ページに処理を横取りされる） */
+var listen=function(el,type,fn){apply(listen0,el,[type,fn])};
+/* パネルを作る・見えているかを調べるのに使う関数も、ページより先に控える（ページに中身を作り替えられないように） */
+var make0=document.createElement,add0=Node.prototype.appendChild,attach0=Element.prototype.attachShadow,rect0=Element.prototype.getBoundingClientRect;
+var setter=function(proto,name){return Object.getOwnPropertyDescriptor(proto,name).set};
+var textSet=setter(Node.prototype,'textContent'),classSet=setter(Element.prototype,'className'),titleSet=setter(HTMLElement.prototype,'title'),typeSet=setter(HTMLButtonElement.prototype,'type');
+var make=function(tag,cls){var e=apply(make0,document,[tag]);if(cls)apply(classSet,e,[cls]);return e};
+var add=function(p,c){apply(add0,p,[c])},text=function(e,v){apply(textSet,e,[v])};
+var exec0=RegExp.prototype.exec,matches=function(re,v){return apply(exec0,re,[v])!==null};
+var IO=window.IntersectionObserver,observe0=IO.prototype.observe,unobserve0=IO.prototype.disconnect;
+var seenGet=Object.getOwnPropertyDescriptor(IntersectionObserverEntry.prototype,'isVisible');
+var rx0=Object.getOwnPropertyDescriptor(DOMRectReadOnly.prototype,'x').get,ry0=Object.getOwnPropertyDescriptor(DOMRectReadOnly.prototype,'y').get;
+var raf=window.requestAnimationFrame,perf=window.performance,now0=perf.now;
+var now=function(){return apply(now0,perf,[])};
+/* クリックジャッキング対策：パネルが透明にされたり、何かを重ねられたりせず、動かされてもいない状態が 0.5 秒続いたあとのクリックだけを受け付ける */
+var guard=function(box){
+  var since=0,moved=now(),px=null,py=null,on=true;
+  var io=new IO(function(es){var v=!!(seenGet&&apply(seenGet.get,es[es.length-1],[]));if(!v)since=0;else if(!since)since=now()},{trackVisibility:true,delay:100,threshold:[0,0.5,1]});
+  apply(observe0,io,[box]);
+  var watch=function(){if(!on)return;var r=apply(rect0,box,[]),x=apply(rx0,r,[]),y=apply(ry0,r,[]);if(x!==px||y!==py){px=x;py=y;moved=now()}apply(raf,window,[watch])};
+  watch();
+  return{ok:function(){var r=apply(rect0,box,[]),t=now();return apply(rx0,r,[])===px&&apply(ry0,r,[])===py&&since>0&&t-since>=500&&t-moved>=500},
+    stop:function(){on=false;apply(unobserve0,io,[])}}};
 post({t:'pwAlive'});
 var vis=function(el){try{var r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'}catch(e){return false}};
 var seen=[];
@@ -120,7 +144,7 @@ var setVal=function(el,v){
   el.dispatchEvent(new Event('change',{bubbles:true}))};
 var panel=null,dismissed=new WeakSet(),tick=0;
 var removePanel=function(){
-  if(panel){panel.host.remove();panel=null}
+  if(panel){panel.guard.stop();panel.host.remove();panel=null}
   clearInterval(tick);tick=0};
 var place=function(){
   if(!panel)return;
@@ -135,19 +159,19 @@ var place=function(){
   top=Math.max(m,Math.min(top,vh-h-m));
   panel.host.style.left=left+'px';
   panel.host.style.top=top+'px'};
-var col=function(v,d){return typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v)?v:d};
-var fam=function(v){var n=typeof v==='string'&&/^[\w \-\u3000-\u9fff]{1,60}$/.test(v)?v:'Meiryo';return '"'+n+'","Meiryo","Yu Gothic UI",sans-serif'};
+var col=function(v,d){return typeof v==='string'&&matches(/^#[0-9a-fA-F]{6}$/,v)?v:d};
+var fam=function(v){var n=typeof v==='string'&&matches(/^[\w \-\u3000-\u9fff]{1,60}$/,v)?v:'Meiryo';return '"'+n+'","Meiryo","Yu Gothic UI",sans-serif'};
 var showPanel=function(field,users,th,kind){
   removePanel();
   th=th||{};
   var bg=col(th.bg,'#FFFFFF'),fg=col(th.fg,'#26364F'),line=col(th.line,'#7F8FA9'),hov=col(th.hover,'#DCE8F8'),hovLine=col(th.hoverLine,'#A9C3E8'),
       sub=col(th.sub,'#6B7A94'),band=col(th.band,'#EEF2F8'),bandLine=col(th.bandLine,'#BDC8D9'),ttl=col(th.title,'#2A5090'),xHov=col(th.xHover,'#8EA3C4');
-  var host=document.createElement('div');
+  var host=make('div');
   host.style.cssText='all:initial;position:fixed;left:0;top:0;z-index:2147483647';
-  var root=host.attachShadow({mode:'closed'});
-  var st=document.createElement('style');
+  var root=apply(attach0,host,[{mode:'closed'}]);
+  var st=make('style');
   /* NetCompass 本体の右クリックメニュー・ダイアログと同じ見た目（直角・フラット・影なし・Meiryo・本体のテーマ色） */
-  st.textContent='.b{box-sizing:border-box;width:268px;font:12px/1.4 '+fam(th.font)+';background:'+bg+';color:'+fg+';border:1px solid '+line+'}'+
+  text(st,'.b{box-sizing:border-box;width:268px;font:12px/1.4 '+fam(th.font)+';background:'+bg+';color:'+fg+';border:1px solid '+line+'}'+
     '.h{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;min-height:24px;padding:0 2px 0 8px;background:'+band+';border-bottom:1px solid '+bandLine+';color:'+ttl+';font-weight:bold}'+
     '.x{all:unset;box-sizing:border-box;width:22px;height:20px;text-align:center;line-height:18px;cursor:pointer;border:1px solid transparent;color:'+sub+';font-size:14px}'+
     '.x:hover,.x:focus-visible{border-color:'+xHov+';background:'+bg+'}'+
@@ -155,38 +179,35 @@ var showPanel=function(field,users,th,kind){
     '.r{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:24px;padding:0 8px;cursor:pointer;border:1px solid transparent}'+
     '.r:hover,.r:focus-visible{background:'+hov+';border-color:'+hovLine+'}'+
     '.u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
-    '.p{flex:none;color:'+sub+';letter-spacing:1px;font-size:10px}';
-  var box=document.createElement('div');box.className='b';
-  var hd=document.createElement('div');hd.className='h';
-  var ht=document.createElement('span');ht.textContent='保存済みのログイン情報';
-  var x=document.createElement('button');x.className='x';x.type='button';x.textContent='\u00d7';x.title='閉じる';
-  x.onclick=function(e){if(!e.isTrusted)return;dismissed.add(field);removePanel()};
-  hd.appendChild(ht);hd.appendChild(x);box.appendChild(hd);
-  var l=document.createElement('div');l.className='l';
-  users.forEach(function(name){
-    var r=document.createElement('button');r.className='r';r.type='button';
-    var u=document.createElement('span');u.className='u';u.textContent=name||'(ユーザー名なし)';u.title=name||'';
-    var p=document.createElement('span');p.className='p';p.textContent='\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022';
-    r.appendChild(u);r.appendChild(p);
-    r.onmousedown=function(e){e.preventDefault()};
-    r.onclick=function(e){if(!e.isTrusted)return;post({t:'pwPick',user:name,only:kind==='user'&&!pws().length})};
-    l.appendChild(r)});
-  box.appendChild(l);
-  root.appendChild(st);root.appendChild(box);
+    '.p{flex:none;color:'+sub+';letter-spacing:1px;font-size:10px}');
+  var box=make('div','b'),hd=make('div','h'),ht=make('span'),g=null;
+  text(ht,'保存済みのログイン情報');
+  var x=make('button','x');apply(typeSet,x,['button']);text(x,'\u00d7');apply(titleSet,x,['閉じる']);
+  listen(x,'click',function(e){if(!e.isTrusted)return;dismissed.add(field);removePanel()});
+  add(hd,ht);add(hd,x);add(box,hd);
+  var l=make('div','l');
+  var row=function(name){
+    var r=make('button','r');apply(typeSet,r,['button']);
+    var u=make('span','u');text(u,name||'(ユーザー名なし)');apply(titleSet,u,[name||'']);
+    var p=make('span','p');text(p,'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022');
+    add(r,u);add(r,p);
+    listen(r,'mousedown',function(e){e.preventDefault()});
+    listen(r,'click',function(e){
+      if(!e.isTrusted)return;
+      if(!g.ok()){text(ht,'もう一度クリックしてください');return}
+      post({t:'pwPick',user:name,only:kind==='user'&&!pws().length})});
+    add(l,r)};
+  for(var i=0;i<users.length;i++)row(users[i]);
+  add(box,l);
+  add(root,st);add(root,box);
   document.documentElement.appendChild(host);
-  panel={host:host,field:field,kind:kind};
+  g=guard(box);
+  panel={host:host,field:field,kind:kind,guard:g};
   place();
   tick=setInterval(place,400)};
 
-var handled=new WeakSet(),timer=0,req=null;
-var scan=function(){
-  var l=pws();
-  for(var i=0;i<l.length;i++){
-    if(handled.has(l[i]))continue;
-    handled.add(l[i]);
-    req={el:l[i],kind:'pw'};
-    post({t:'pwReady',user:userName(l[i])});
-    break}};
+var timer=0,req=null;
+var scan=function(){pws()};   /* 表示されたパスワード欄を控えるだけ。一覧は、利用者が欄を操作するまで問い合わせない */
 var sched=function(){clearTimeout(timer);timer=setTimeout(scan,300)};
 var obs=new MutationObserver(sched);
 var startObs=function(){if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true})};
@@ -204,11 +225,17 @@ var isUserField=function(el){
   if(/search|query/i.test((el.name||'')+' '+(el.id||'')))return false;
   if(/user|login|e-?mail|account|identifier|apple|phone/i.test((el.name||'')+' '+(el.id||'')))return true;
   return !!(el.form&&el.form.querySelector('input[type=password]'))};
-document.addEventListener('focusin',function(e){
+/* focus() はページが呼べるので、focusin ではなく、実際のクリックと Tab キーで判断する */
+var ask=function(e){
   var t=e.target;
-  if(!e.isTrusted||!isUserField(t)||t.value||dismissed.has(t))return;
-  req={el:t,kind:'user'};
-  post({t:'pwReady',user:''})},true);
+  if(!e.isTrusted||!t||t.tagName!=='INPUT'||t.value||dismissed.has(t)||!vis(t))return;
+  var isPw=t.type==='password';
+  if(!isPw&&!isUserField(t))return;
+  if(panel&&panel.field===t)return;
+  req={el:t,kind:isPw?'pw':'user'};
+  post({t:'pwReady',user:isPw?userName(t):''})};
+listen(document,'pointerdown',ask);
+listen(document,'keyup',function(e){if(e.key==='Tab')ask(e)});
 document.addEventListener('focusout',function(e){
   var t=e.target;
   if(panel&&panel.kind==='user'&&panel.field===t)setTimeout(function(){if(panel&&panel.field===t&&document.activeElement!==t)removePanel()},150)},true);

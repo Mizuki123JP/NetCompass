@@ -43,7 +43,7 @@ public partial class MainWindow
         var core = tab.WebView.CoreWebView2!;
         try
         {
-            var r = await core.ExecuteScriptAsync(ReaderScript.Toggle(ReaderPrefs(core)));
+            var r = await IsoWorld.EvalAsync(core, ReaderScript.Toggle(ReaderPrefs(core)));
             if (tab.WebView.CoreWebView2 != core) return;
             if (r == "\"none\"") { StatusText.Text = "このページでは、記事の本文を見つけられませんでした"; return; }
             tab.ReaderOn = r == "\"on\"";
@@ -76,7 +76,7 @@ public partial class MainWindow
                     await Task.Delay(1500);
                     if (tab.ReaderOn || tab.WebView.CoreWebView2 != core || !CanRead(tab)) return;
                 }
-                var r = await core.ExecuteScriptAsync(ReaderScript.Open(ReaderPrefs(core), !forced));
+                var r = await IsoWorld.EvalAsync(core, ReaderScript.Open(ReaderPrefs(core), !forced));
                 if (tab.WebView.CoreWebView2 != core) return;
                 if (r == "\"on\"")
                 {
@@ -96,7 +96,7 @@ public partial class MainWindow
         foreach (var tab in _tabs)
         {
             if (!tab.ReaderOn || tab.WebView.CoreWebView2 is not { } core) continue;
-            try { _ = core.ExecuteScriptAsync(ReaderScript.Update(ReaderPrefs(core))); } catch (Exception ignoredEx3) { Program.LogIgnored("MainWindow.Reader.ApplyReaderSettings", ignoredEx3); }
+            try { _ = IsoWorld.EvalAsync(core, ReaderScript.Update(ReaderPrefs(core))); } catch (Exception ignoredEx3) { Program.LogIgnored("MainWindow.Reader.ApplyReaderSettings", ignoredEx3); }
         }
         UpdateReaderBtn();
     }

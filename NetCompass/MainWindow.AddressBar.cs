@@ -63,7 +63,8 @@ public partial class MainWindow
 
         ShowAddressList(null);
         // 検索候補は、少し待ってから（打ち終わりを待って）取得する
-        if (AddressSuggestService.WantsSearchRows(typed) && InternalRows(typed).Count == 0
+        if (!IsStealth && _current?.IsStealth != true
+            && AddressSuggestService.WantsSearchRows(typed) && InternalRows(typed).Count == 0
             && SuggestService.IsSupported(App.Settings.Data.SearchEngine)) _addrSearchTimer.Start();
     }
 
@@ -228,7 +229,8 @@ public partial class MainWindow
         var q = SearchBox.Text.Trim();
         if (q.Length == 0 || !SearchBox.IsKeyboardFocusWithin) return;
 
-        var list = await SuggestService.GetAsync(App.Settings.Data.SearchEngine, q, cts.Token);
+        var list = IsStealth || _current?.IsStealth == true ? new List<string>()   // Stealth は入力中の文字を送らない
+            : await SuggestService.GetAsync(App.Settings.Data.SearchEngine, q, cts.Token);
         if (cts.IsCancellationRequested || !SearchBox.IsKeyboardFocusWithin) return;
         bool calc = UpdateCalcCard(SearchCalcCard, SearchCalcExpr, SearchCalcResult, SearchCalcCopyBtn, SearchBox.Text);
         list = FormulaRows(SearchBox.Text, list);
@@ -433,6 +435,7 @@ public partial class MainWindow
         var (text, icon, clickable) =
             _current?.ErrorUrl != null ? ("接続に問題があります", "IconZoneWarn", true)
             : _current == null || _current.ShowingPortal || _current.ShowingStealthStart || src == null || src == "about:blank" ? ("NetCompass", "IconZoneCompass", false)
+            : IsCertBypassedHere(src) ? ("証明書エラーを無視中", "IconZoneWarn", true)
             : src.StartsWith("https://") ? ("保護された接続", "IconLock", true)
             : src.StartsWith("http://") ? ("保護されていない接続", "IconUnlock", true)
             : src.StartsWith("file:") ? ("このPCのファイル", "IconZoneFile", true)
@@ -448,7 +451,13 @@ public partial class MainWindow
     {
         UpdateZone();
         var src = CurrentPageUrl();
-        if (src != null && src.StartsWith("https://"))
+        if (src != null && IsCertBypassedHere(src))
+        {
+            SecurityImg.Source = (System.Windows.Media.ImageSource)FindResource("IconUnlock");
+            SecurityBtn.ToolTip = "証明書に問題があるまま開いています。通信を盗み見られるおそれがあります（クリックで詳細）";
+            SecurityBtn.Visibility = Visibility.Visible;
+        }
+        else if (src != null && src.StartsWith("https://"))
         {
             SecurityImg.Source = (System.Windows.Media.ImageSource)FindResource("IconLock");
             SecurityBtn.ToolTip = "暗号化された安全な接続です（クリックで詳細）";
@@ -461,7 +470,10 @@ public partial class MainWindow
             SecurityBtn.Visibility = Visibility.Visible;
         }
         else SecurityBtn.Visibility = Visibility.Collapsed;
+        UpdateDomainHighlight();   // アドレスの「https://」の取り消し線
     }
+
+    private bool IsCertBypassedHere(string url) => ErrorPage.IsCertBypassed(url, IsStealth || _current?.IsStealth == true);
 
     private void UpdateStar()
     {

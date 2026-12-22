@@ -304,11 +304,11 @@ public static class UserScripts
                 case "match": m.Match.Add(val); break;
                 case "include": m.Include.Add(val); break;
                 case "exclude": case "exclude-match": m.Exclude.Add(val); break;
-                case "require": m.Require.Add(val.StartsWith("//") ? "https:" + val : val); break;
+                case "require": m.Require.Add(Upgrade(val.StartsWith("//") ? "https:" + val : val)); break;
                 case "grant": m.Grant.Add(val); break;
                 case "resource":
                     var rp = val.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
-                    if (rp.Length == 2) m.Resource.Add((rp[0], rp[1].StartsWith("//") ? "https:" + rp[1] : rp[1]));
+                    if (rp.Length == 2) m.Resource.Add((rp[0], Upgrade(rp[1].StartsWith("//") ? "https:" + rp[1] : rp[1])));
                     break;
             }
         }
@@ -544,14 +544,44 @@ xmlHttpRequest:function(o){return new Promise(function(a,b){__xhr(Object.assign(
 
     // ───────────── @require / @resource（ダウンロードして保存しておく） ─────────────
 
+    /// <summary>取得してよい宛先か。通信の途中で書き換えられないよう https だけ（このPC内の http は、開発用に許す）</summary>
+    private static bool IsSecureSource(Uri u)
+        => u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback);
+
+    /// <summary>
+    /// @require / @resource の http:// は https:// に読み替える。保存先の名前も変わるので、
+    /// 以前 http で取得して保存した内容は使われない
+    /// </summary>
+    private static string Upgrade(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttp || u.IsLoopback) return url;
+        return new UriBuilder(u) { Scheme = Uri.UriSchemeHttps, Port = u.IsDefaultPort ? -1 : u.Port }.Uri.AbsoluteUri;
+    }
+
     private static string ReqPath(string url) =>
         Path.Combine(ReqDir, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(url))) + ".js");
 
     /// <summary>取得中のダウンロード（URL → Task）。Gate の中でだけ触る。BuildAsync が完了を待つのに使う</summary>
     private static readonly Dictionary<string, Task> Downloads = new();
 
-    /// <summary>保存した @require / @resource を、取得し直すまでの日数（起動後、最初に使うときに古ければ、裏で取り直す。取れるまでは古いものを使う）</summary>
-    private static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(7);
+    // 一度取得した @require / @resource は、自動では取り直さない（配布元で差し替えられても、そのまま動かないように）。
+    // 新しい版を使うときは、URL（版の番号など）を変える
+
+    /// <summary>URL の末尾に「#sha256=…」（sha384・sha512 も可。16進か Base64）があれば、内容が一致するときだけ使う</summary>
+    private static bool HashMatches(string url, byte[] data)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
+        foreach (var part in u.Fragment.TrimStart('#').Split(new[] { ',', ';', '&' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var m = Regex.Match(part, @"^(sha256|sha384|sha512)[=-](.+)$", RegexOptions.IgnoreCase);
+            if (!m.Success) continue;
+            var hash = m.Groups[1].Value.ToLowerInvariant() switch
+            { "sha256" => SHA256.HashData(data), "sha384" => SHA384.HashData(data), _ => SHA512.HashData(data) };
+            var want = Uri.UnescapeDataString(m.Groups[2].Value);
+            return string.Equals(want, Convert.ToHexString(hash), StringComparison.OrdinalIgnoreCase) || want == Convert.ToBase64String(hash);
+        }
+        return true;   // 指定が無ければ照合しない
+    }
 
     /// <summary>
     /// 取得した（または保存してあった）内容が、そのまま使えそうか。
@@ -578,20 +608,18 @@ xmlHttpRequest:function(o){return new Promise(function(a,b){__xhr(Object.assign(
         }
         // ファイルを読むのはロックの外で行う
         string? text = null;
-        bool stale = false;
         try
         {
             var p = ReqPath(url);
             if (File.Exists(p))
             {
                 text = File.ReadAllText(p);   // ダウンロードは一時ファイル経由で保存するので、書きかけを読むことはない
-                if (!IsUsableRequire(url, text))
+                if (!IsUsableRequire(url, text) || !HashMatches(url, File.ReadAllBytes(p)))
                 {
                     // 以前の版で保存された、HTML や空のファイル。捨てて取り直す
                     text = null;
                     try { File.Delete(p); } catch (Exception ex) { Program.LogIgnored("UserScripts.ReadRequire.Delete", ex); }
                 }
-                else stale = DateTime.UtcNow - File.GetLastWriteTimeUtc(p) > RefreshAfter;
             }
         }
         catch (Exception ex) { Program.LogIgnored("UserScripts.ReadRequire", ex); }
@@ -600,7 +628,6 @@ xmlHttpRequest:function(o){return new Promise(function(a,b){__xhr(Object.assign(
             if (text != null)
             {
                 ReqCache[url] = text;
-                if (stale) Fetch(url);   // 古いので、裏で取り直す（取れるまでは、いまのものを使う。取れたら次にページを開いたときから新しいものになる）
                 return text;
             }
             Fetch(url);   // まだ無ければ裏でダウンロード（取得が終わるまで BuildAsync が待つ）
@@ -619,7 +646,7 @@ xmlHttpRequest:function(o){return new Promise(function(a,b){__xhr(Object.assign(
     /// <summary>ダウンロードを裏で始める（Gate を持って呼ぶこと）</summary>
     private static void Fetch(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https")) return;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsSecureSource(uri)) return;
         if (FailedAt.TryGetValue(url, out var failed) && DateTime.UtcNow - failed < FetchCooldown) return;   // 失敗直後はクールダウン中
         if (!Fetching.Add(url)) return;   // ダウンロード中
         Downloads[url] = Task.Run(async () =>
@@ -627,10 +654,13 @@ xmlHttpRequest:function(o){return new Promise(function(a,b){__xhr(Object.assign(
             var ok = false;
             try
             {
-                var bytes = await Http.GetByteArrayAsync(uri);
+                using var res = await Http.GetAsync(uri);
+                res.EnsureSuccessStatusCode();
+                if (res.RequestMessage?.RequestUri is not { } final || !IsSecureSource(final)) return;   // 転送先も確かめる
+                var bytes = await res.Content.ReadAsByteArrayAsync();
                 if (bytes.Length > 3_000_000) return;   // 大きすぎるものは失敗扱い（finally でクールダウンに入る）
                 var text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
-                if (!IsUsableRequire(url, text)) return;   // 空・HTML は保存しない（失敗扱い。古い保存があれば、それをそのまま使い続ける）
+                if (!IsUsableRequire(url, text) || !HashMatches(url, bytes)) return;   // 空・HTML は保存しない（失敗扱い。古い保存があれば、それをそのまま使い続ける）
                 // 一時ファイルに書いてから置き換える（書き込み途中のファイルを、ほかのページの読み込みが読んで、
                 // 壊れたライブラリのまま ReqCache に残ってしまうのを防ぐ）
                 JsonFile.WriteAtomic(ReqPath(url), bytes);

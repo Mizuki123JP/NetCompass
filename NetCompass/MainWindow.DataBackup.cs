@@ -98,7 +98,7 @@ public partial class MainWindow
             return;
         }
 
-        if (!win.RestartNow)
+        if (!win.RestartNow || !App.ConfirmAbortDownloads())
         {
             StatusText.Text = "次に NetCompass を起動したときに、選んだデータを復元します";
             return;

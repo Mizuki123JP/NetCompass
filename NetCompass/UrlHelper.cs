@@ -11,7 +11,11 @@ public static class UrlHelper
     /// </summary>
     public static string ToDisplay(string url)
     {
-        if (string.IsNullOrEmpty(url) || !url.Contains('%')) return url;
+        if (string.IsNullOrEmpty(url)) return url;
+        // 文字の並びを入れ替える制御文字は、そのまま表示しない（%XX の形にする。アドレスの意味は変わらない）
+        if (url.Any(IsBidiControl))
+            url = string.Concat(url.Select(c => IsBidiControl(c) ? Uri.EscapeDataString(c.ToString()) : c.ToString()));
+        if (!url.Contains('%')) return url;
 
         return Regex.Replace(url, "(?:%[0-9A-Fa-f]{2})+", m =>
         {
@@ -40,7 +44,9 @@ public static class UrlHelper
                 }
                 try
                 {
-                    sb.Append(new UTF8Encoding(false, true).GetString(bytes.GetRange(idx, len).ToArray()));
+                    var ch = new UTF8Encoding(false, true).GetString(bytes.GetRange(idx, len).ToArray());
+                    if (ch.Any(IsBidiControl)) sb.Append(hex, idx * 3, len * 3);   // 制御文字は戻さない
+                    else sb.Append(ch);
                     idx += len;
                 }
                 catch
@@ -52,6 +58,29 @@ public static class UrlHelper
             return sb.ToString();
         });
     }
+
+    /// <summary>文字の並ぶ向きを変える制御文字（表示の偽装に使われる）</summary>
+    public static bool IsBidiControl(char c)
+        => c is '\u061C' or '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+
+    /// <summary>
+    /// ページ内のリンクを、右クリックメニューから開いてよいか。アプリから開くと WebView2 の移動の制限が効かないことがあるので、
+    /// 種類を限る。file: は PC 内のページから、netcompass: は NetCompass 自身のページ（ownPage）からだけ
+    /// </summary>
+    public static bool CanOpenLink(string? link, string? pageUrl, bool ownPage = false)
+    {
+        if (!Uri.TryCreate(link, UriKind.Absolute, out var u)) return false;
+        if (u.Scheme is "http" or "https" or "mailto" or "tel" or "blob") return true;
+        if (u.IsFile) return ownPage || pageUrl?.StartsWith("file:", StringComparison.OrdinalIgnoreCase) == true;
+        return ownPage && u.Scheme == "netcompass";
+    }
+
+    /// <summary>画像・動画・音声を、新しいタブで開いてよいか</summary>
+    public static bool CanOpenMedia(string? src, string? pageUrl)
+        => src != null && (src.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+            || src.StartsWith("data:video/", StringComparison.OrdinalIgnoreCase)
+            || src.StartsWith("data:audio/", StringComparison.OrdinalIgnoreCase)
+            || CanOpenLink(src, pageUrl));
 
     /// <summary>入力文字列をURLにする（URLならそのまま、単語なら検索）</summary>
     public static string Normalize(string input, string searchTemplate)

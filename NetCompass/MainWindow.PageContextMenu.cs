@@ -151,11 +151,16 @@ public partial class MainWindow
         {
             var uri = t.LinkUri;
             var linkText = (t.LinkText ?? "").Trim();   // メニューを閉じたあとは t を使えないことがあるので、先に取っておく
-            Add("リンクを開く(_O)", () => core.Navigate(uri));
-            Add("新しいタブで開く(_T)", () => _ = AddTabAsync(uri, parent: tab));
-            if (UrlHelper.Normalize(uri, App.Settings.SearchTemplate) is { Length: > 0 } miniUri && miniUri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                Add("MiniViewで開く(_I)", () => OpenLinkInMiniView(miniUri));   // いくつでも同時に開ける
-            if (!IsStealth) Add("Stealth ウィンドウで開く(_S)", () => OpenInStealth(uri));
+            // ページから file: などを開かせないように、種類を確かめてから出す
+            if (UrlHelper.CanOpenLink(uri, core.PageUrl(), tab.ShowingPortal))
+            {
+                Add("リンクを開く(_O)", () => core.Navigate(uri));
+                Add("新しいタブで開く(_T)", () => _ = AddTabAsync(uri, parent: tab));
+                if (UrlHelper.Normalize(uri, App.Settings.SearchTemplate) is { Length: > 0 } miniUri && miniUri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                    && uri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    Add("MiniViewで開く(_I)", () => OpenLinkInMiniView(miniUri));   // いくつでも同時に開ける
+                if (!IsStealth) Add("Stealth ウィンドウで開く(_S)", () => OpenInStealth(uri));
+            }
             Add("リンクのアドレスをコピー(_C)", () => { try { Clipboard.SetText(uri); } catch (Exception ignoredEx2) { Program.LogIgnored("MainWindow.PageContextMenu.ShowPageContextMenu", ignoredEx2); } });
             Add("追跡パラメータを除いてコピー(_K)", () => CopyCleanUrl(uri));
             Add("リンクをQRコードで表示(_Q)...", () => ShowQrFor(uri));

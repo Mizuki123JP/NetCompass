@@ -190,9 +190,9 @@ public partial class MainWindow
     /// タブセットを開く。replace=true なら、いま開いているタブを閉じて入れ替える。開いたら true。
     /// 途中でエラーが起きても、メニューから呼ばれたときに黙って消えないよう、ここで知らせる
     /// </summary>
-    private async Task<bool> OpenTabSetAsync(TabSet set, bool replace, bool keepAllUrls = false)
+    private async Task<bool> OpenTabSetAsync(TabSet set, bool replace, bool keepAllUrls = false, bool skipOpenPinned = false)
     {
-        try { return await OpenTabSetCoreAsync(set, replace, keepAllUrls); }
+        try { return await OpenTabSetCoreAsync(set, replace, keepAllUrls, skipOpenPinned); }
         catch (Exception ex)
         {
             Program.Report("タブセットを開けませんでした", ex);
@@ -204,11 +204,27 @@ public partial class MainWindow
     /// true のときは、URLの種類で除外しない（セッションのバックアップから開くとき用。about: や edge://、新しいタブのポータルも、
     /// 前回のタブの復元と同じように開く）。false のときは、タブセットに入れられるURL（http / https / file / ftp）だけを開く
     /// </param>
-    private async Task<bool> OpenTabSetCoreAsync(TabSet set, bool replace, bool keepAllUrls = false)
+    /// <param name="skipOpenPinned">起動時用。タブセットのピン留めのうち、ピン留めタブとして復元済みのものは開かない</param>
+    private async Task<bool> OpenTabSetCoreAsync(TabSet set, bool replace, bool keepAllUrls, bool skipOpenPinned)
     {
         if (IsStealth || _tabSetBusy || _restoring) return false;
         var items = set.Items.Where(i => keepAllUrls ? !string.IsNullOrEmpty(i.Url) : TabSetStore.IsSavable(i.Url)).ToList();
         if (items.Count == 0) { RetroMessage.Show(this, "このタブセットには、開けるサイトがありません。", "タブセット"); return false; }
+        if (skipOpenPinned)
+        {
+            var pinned = _tabs.Where(t => t.IsPinned).ToList();
+            // 復元した1つのタブは、タブセットの1項目とだけ対応させる
+            items.RemoveAll(i =>
+            {
+                if (!i.Pinned) return false;
+                var match = pinned.FirstOrDefault(t => t.PinSetUrl == i.Url || TabUrl(t) == i.Url);
+                if (match == null) return false;
+                match.PinSetUrl = i.Url;
+                pinned.Remove(match);
+                return true;
+            });
+            if (items.Count == 0) { _activeTabSet = set.Name; return true; }   // すべて復元済み
+        }
         var old = _tabs.ToList();
         if (replace && old.Count > 0 &&
             !RetroMessage.Show(this, $"現在の {old.Count} 個のタブを閉じて、タブセット「{set.Name}」（{items.Count} 個）を開きますか？", "タブセット", true)) return false;
@@ -243,7 +259,7 @@ public partial class MainWindow
             {
                 if (!_tabs.Contains(tab)) continue;
                 if (it.Protected) tab.IsProtected = true;   // 保護を先に入れてからピン留め（解除時に元へ戻せるように。前回のタブの復元と同じ順）
-                if (it.Pinned) tab.IsPinned = true;
+                if (it.Pinned) { tab.IsPinned = true; tab.PinSetUrl = it.Url; }
                 else if (it.Group >= 0 && it.Group < groups.Count) tab.Group = groups[it.Group];
             }
 

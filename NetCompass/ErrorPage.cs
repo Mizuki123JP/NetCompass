@@ -15,7 +15,35 @@ public static class ErrorPage
     // （まだ見ていなければ null）。あとで別の証明書に変わったときは、許可しない
     private static readonly Dictionary<string, string?> _certAllowed = new(StringComparer.OrdinalIgnoreCase);
 
-    private static string CertKey(string host, int port, bool stealth) => (stealth ? "s|" : "n|") + host + ":" + port;
+    private static string CertKey(string host, int port, bool stealth)
+    {
+        // 日本語ドメインは、表記（日本語／Punycode）が違っても同じサイトとして扱う
+        try { host = new System.Globalization.IdnMapping().GetAscii(host); } catch (ArgumentException) { }
+        return (stealth ? "s|" : "n|") + host + ":" + port;
+    }
+
+    /// <summary>このアドレスは、証明書エラーを承知で開く許可を出したホストとポートか（鍵の表示に使う）</summary>
+    public static bool IsCertBypassed(string? url, bool stealth)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps) return false;
+        var key = CertKey(u.Host, u.Port, stealth);
+        lock (_certAllowed) return _certAllowed.ContainsKey(key);
+    }
+
+    /// <summary>「危険を承知で開く」を出してよい状態か。取り消された（失効した）証明書は、進ませない</summary>
+    public static bool CanProceed(CoreWebView2WebErrorStatus status)
+        => IsCertificateError(status) && status != CoreWebView2WebErrorStatus.CertificateRevoked;
+
+    /// <summary>証明書エラーの通知への返事（タブ・ポップアップ・アプリの窓で共通）</summary>
+    public static void HandleCertError(CoreWebView2ServerCertificateErrorDetectedEventArgs e, bool stealth)
+    {
+        string host = ""; int port = 443;
+        try { var ru = new Uri(e.RequestUri); host = ru.Host; port = ru.Port; } catch (Exception ex) { Program.LogIgnored("ErrorPage.HandleCertError", ex); }
+        e.Action = e.ErrorStatus != CoreWebView2WebErrorStatus.CertificateRevoked
+                   && IsCertAllowed(host, port, stealth, Fingerprint(e.ServerCertificate))
+            ? CoreWebView2ServerCertificateErrorAction.AlwaysAllow
+            : CoreWebView2ServerCertificateErrorAction.Cancel;
+    }
 
     public const string ProceedPrefix = "netcompass://proceed";
 
@@ -185,7 +213,9 @@ public static class ErrorPage
         return _iconUri;
     }
 
-    public static string Build(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null)
+    public static string Build(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null) => ThemeManager.MetroCss(BuildRaw(url, status, homeUrl, netError, testKey));
+
+    private static string BuildRaw(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null)
     {
         string host = url;
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && !string.IsNullOrEmpty(u.Host)) host = u.Host;
@@ -196,13 +226,16 @@ public static class ErrorPage
 
         // 証明書の問題のときは、危険を承知で開く道も用意する（目立たない小さなリンク）
         string proceedHtml = "";
-        if (IsCertificateError(status) && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (CanProceed(status) && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             string proceedHref = E(ProceedPrefix + "?url=" + Uri.EscapeDataString(url));
             string proceedHost = E(host);
             proceedHtml = $@"<div class=""warn""><p>このまま開くと、やり取りする情報（パスワードなど）が第三者に見られたり、書き換えられたりするおそれがあります。信頼できるサイトのときだけ進んでください。</p>
   <a class=""danger"" href=""{proceedHref}"">危険を承知で「{proceedHost}」にアクセスする（非推奨）</a></div>";
         }
+
+        else if (status == CoreWebView2WebErrorStatus.CertificateRevoked)
+            proceedHtml = @"<div class=""warn""><p>この証明書は発行元によって取り消されているため、このサイトは開けません。</p></div>";
 
         return $@"<!DOCTYPE html>
 <html lang=""ja""><head><meta charset=""utf-8"">

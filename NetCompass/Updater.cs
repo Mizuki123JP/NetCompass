@@ -128,6 +128,16 @@ public static class Updater
             var replacementExe = exe + ".new";
             TryDelete(replacementExe);
 
+            // exe を入れ替える前に確かめる（取りやめたときは、何も変えない）
+            if (!App.ConfirmAbortDownloads())
+            {
+                DeleteDir(StagingDir);
+                TryDelete(ZipPath);
+                TryDelete(ExePath);
+                SetStatus("更新を中止しました");
+                return;
+            }
+
             SetStatus("NetCompass を更新中…");
             var pending = new PendingUpdate(Path.GetFullPath(exe!), Path.GetFullPath(oldExe), "pending");
             WritePending(pending);

@@ -60,7 +60,7 @@ public partial class MainWindow
                 var key = MemoKeyFor(t, core);
                 if (key == null) continue;
                 foreach (var it in items)
-                    if (it.Key == key) _ = core.ExecuteScriptAsync(MemoScript.Command(it.Id, "del"));
+                    if (it.Key == key) _ = IsoWorld.EvalAsync(core, MemoScript.Command(it.Id, "del"));
             }
             catch (Exception ignoredEx2) { Program.LogIgnored("MainWindow.MemoList.RemoveMemosFromPages", ignoredEx2); }
         }

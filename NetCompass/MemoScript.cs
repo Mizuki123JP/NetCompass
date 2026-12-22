@@ -57,7 +57,7 @@ if(window.__ncMemo||!document.documentElement)return;
 var C=window.__ncMemoCfg||{colors:{},css:''};
 var FONTS=[12,14,18];
 var M=window.__ncMemo={key:null,hover:null,list:[],els:{},editing:null,timer:0,cx:-1,cy:-1,ct:0,lastColor:'yellow',lastFont:14};
-function post(o){try{window.chrome.webview.postMessage(o);}catch(e){}}
+function post(o){try{o.src=location.href;window.__ncPost(JSON.stringify(o));}catch(_){}}
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 
 var host=document.createElement('div');

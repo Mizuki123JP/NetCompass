@@ -17,6 +17,7 @@ internal static class PdfViewerHost
     {
         public readonly Dictionary<string, byte[]> Data = new();
         public readonly Queue<string> Order = new();
+        public readonly Queue<string> Tokens = new();   // 表示したビューワーの合言葉。これを知らない要求には応答しない
         public string? Url;
         public readonly HashSet<string> Allowed = new();
         public Action? Print;
@@ -66,7 +67,17 @@ internal static class PdfViewerHost
         core.WebResourceRequested += (_, e) =>
         {
             if (!e.Request.Uri.StartsWith(Host, StringComparison.Ordinal)) return;
-            try { e.Response = Respond(core, state, new Uri(e.Request.Uri)); }
+            try
+            {
+                var uri = new Uri(e.Request.Uri);
+                if (LocalFile(state, uri) is { } file)
+                {
+                    // 大きなファイルでも画面が固まらないように、読み込みは裏で行う
+                    var deferral = e.GetDeferral();
+                    AsyncHandler.Run(() => RespondLocal(core, state, uri, file, e, deferral), "PdfViewerHost.Local");
+                }
+                else if (Respond(core, state, uri) is { } r) e.Response = r;
+            }
             catch (Exception ex) { Program.LogIgnored("PdfViewerHost.Respond", ex); }
         };
         core.GetDevToolsProtocolEventReceiver("Fetch.requestPaused").DevToolsProtocolEventReceived += (_, e) =>
@@ -94,6 +105,8 @@ internal static class PdfViewerHost
         string token = Guid.NewGuid().ToString("N");
         state.Data[token] = bytes;
         state.Order.Enqueue(token);
+        state.Tokens.Enqueue(token);
+        while (state.Tokens.Count > 100) state.Tokens.Dequeue();
         while (state.Order.Count > 3) state.Data.Remove(state.Order.Dequeue());
         // スクロールバーの CSS は取り除く（テーマ色を入れたものを ScrollBarScript が付ける）
         string html = Encoding.UTF8.GetString(Resource("viewer.html"));
@@ -111,10 +124,12 @@ internal static class PdfViewerHost
         try
         {
             string type = "", disposition = "";
+            var original = new List<(string Name, string Value)>();
             if (p.TryGetProperty("responseHeaders", out var headers))
                 foreach (var h in headers.EnumerateArray())
                 {
                     string n = h.GetProperty("name").GetString()!.ToLowerInvariant();
+                    original.Add((n, h.GetProperty("value").GetString()!));
                     if (n == "content-type") type = h.GetProperty("value").GetString()!.Trim().ToLowerInvariant();
                     if (n == "content-disposition") disposition = h.GetProperty("value").GetString()!.Trim().ToLowerInvariant();
                 }
@@ -132,7 +147,7 @@ internal static class PdfViewerHost
                 {
                     requestId = id,
                     responseCode = 200,
-                    responseHeaders = new[] { new { name = "Content-Type", value = "text/html; charset=utf-8" } },
+                    responseHeaders = ViewerHeaders(original),
                     body = Convert.ToBase64String(Encoding.UTF8.GetBytes(html)),
                 }));
                 fulfilled = true;
@@ -151,19 +166,76 @@ internal static class PdfViewerHost
         }
     }
 
-    private static CoreWebView2WebResourceResponse Respond(CoreWebView2 core, State state, Uri uri)
+    /// <summary>
+    /// ビューワーの応答ヘッダー。元の応答の、埋め込みの制限やサンドボックスなどの安全のための指定を引き継ぐ。
+    /// CSP は、読み込み元を絞る指定まで引き継ぐとビューワーが動かないので、それ以外のものを引き継ぐ
+    /// </summary>
+    private static object[] ViewerHeaders(List<(string Name, string Value)> original)
     {
-        string path = uri.AbsolutePath.TrimStart('/');
-        if (path.StartsWith("local/") && uri.Query.StartsWith("?f="))
+        var result = new List<object> { new { name = "Content-Type", value = "text/html; charset=utf-8" } };
+        foreach (var (name, value) in original)
         {
-            string file = Uri.UnescapeDataString(uri.Query[3..]);
-            if (state.Allowed.Contains(file))
+            if (name is "x-frame-options" or "referrer-policy" or "strict-transport-security" or "cache-control" or "pragma" or "expires"
+                or "permissions-policy" or "cross-origin-opener-policy" or "cross-origin-embedder-policy" or "cross-origin-resource-policy")
+                result.Add(new { name, value });
+            if (name != "content-security-policy") continue;
+            foreach (var policy in value.Split(new[] { ',', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                byte[] html = Encoding.UTF8.GetBytes(Page(state, File.ReadAllBytes(new Uri(file).LocalPath)));
-                state.Url = uri.AbsoluteUri;
-                return core.Environment.CreateWebResourceResponse(new MemoryStream(html), 200, "OK", "Content-Type: text/html; charset=utf-8");
+                var kept = new List<string>();
+                foreach (var directive in policy.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var words = directive.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+                    if (words.Count == 0) continue;
+                    var key = words[0].ToLowerInvariant();
+                    if (key == "sandbox")
+                    {
+                        // ビューワー自身のスクリプトと、保存ボタンに必要な分だけは許す（allow-same-origin は足さない）
+                        foreach (var need in new[] { "allow-scripts", "allow-downloads" })
+                            if (!words.Contains(need, StringComparer.OrdinalIgnoreCase)) words.Add(need);
+                        kept.Add(string.Join(' ', words));
+                    }
+                    else if (key is "frame-ancestors" or "form-action" or "base-uri" or "upgrade-insecure-requests" or "block-all-mixed-content")
+                        kept.Add(directive);
+                }
+                if (kept.Count > 0) result.Add(new { name = "Content-Security-Policy", value = string.Join("; ", kept) });
             }
         }
+        return result.ToArray();
+    }
+
+    /// <summary>ローカルの PDF を開く要求なら、そのアドレス（file://）を返す。開くことを許していないものは null</summary>
+    private static string? LocalFile(State state, Uri uri)
+    {
+        if (!uri.AbsolutePath.TrimStart('/').StartsWith("local/") || !uri.Query.StartsWith("?f=")) return null;
+        string file = Uri.UnescapeDataString(uri.Query[3..]);
+        return state.Allowed.Contains(file) ? file : null;
+    }
+
+    private static async Task RespondLocal(CoreWebView2 core, State state, Uri uri, string file,
+        CoreWebView2WebResourceRequestedEventArgs e, CoreWebView2Deferral deferral)
+    {
+        try
+        {
+            byte[] bytes = await Task.Run(() => File.ReadAllBytes(new Uri(file).LocalPath));
+            byte[] html = Encoding.UTF8.GetBytes(Page(state, bytes));
+            e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(html), 200, "OK", "Content-Type: text/html; charset=utf-8");
+            state.Url = uri.AbsoluteUri;
+        }
+        catch (Exception ex) { Program.LogIgnored("PdfViewerHost.Respond", ex); }
+        finally
+        {
+            // 読み込み中にタブが閉じられていると失敗することがある
+            try { deferral.Complete(); } catch (Exception ex) { Program.LogIgnored("PdfViewerHost.Respond", ex); }
+        }
+    }
+
+    private static CoreWebView2WebResourceResponse? Respond(CoreWebView2 core, State state, Uri uri)
+    {
+        string path = uri.AbsolutePath.TrimStart('/');
+        // ビューワー以外からの要求には何も返さない（NetCompass だと見分けられないように、ふつうの「つながらない」にする）
+        int slash = path.IndexOf('/');
+        if (slash < 0 || !state.Tokens.Contains(path[..slash])) return null;
+        path = path[(slash + 1)..];
         byte[]? bytes = null;
         string? dataToken = null;
         if (path.StartsWith("data/"))
@@ -202,7 +274,8 @@ internal static class PdfViewerHost
             System.Windows.Application.Current.Dispatcher.BeginInvoke(() => state.Print?.Invoke());
             bytes = [];
         }
-        string mime = path.EndsWith(".js") ? "text/javascript" : "application/octet-stream";
+        string mime = path.EndsWith(".js") || path.EndsWith(".mjs") ? "text/javascript"
+            : path.EndsWith(".wasm") ? "application/wasm" : "application/octet-stream";
         var response = core.Environment.CreateWebResourceResponse(bytes == null ? null : new MemoryStream(bytes, writable: false),
             bytes == null ? 404 : 200, bytes == null ? "Not Found" : "OK",
             "Content-Type: " + mime + "\r\nAccess-Control-Allow-Origin: *");

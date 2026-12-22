@@ -21,10 +21,18 @@ public partial class ClearDataWindow : Window
         if (EdgeFormChk.IsChecked == true) kinds |= CoreWebView2BrowsingDataKinds.GeneralAutofill;
         if (EdgePassChk.IsChecked == true) kinds |= CoreWebView2BrowsingDataKinds.PasswordAutosave;
 
+        bool deferred = false;
         try
         {
-            if (_core != null && kinds != 0)
-                await _core.Profile.ClearBrowsingDataAsync(kinds);
+            if (kinds != 0)
+            {
+                // Stealth ウィンドウから開いたときは、そのプロファイルと、ディスクに残っている通常のプロファイルの両方を消す
+                if (_core != null && _core.Profile.IsInPrivateModeEnabled)
+                    await _core.Profile.ClearBrowsingDataAsync(kinds);
+                if (MainWindow.NormalProfileCore() is { } normal)
+                    await normal.Profile.ClearBrowsingDataAsync(kinds);
+                else { WebViewCleanup.Defer(kinds); deferred = true; }
+            }
         }
         catch (Exception ex)
         {
@@ -35,7 +43,9 @@ public partial class ClearDataWindow : Window
         // 履歴は、ほかの削除が成功したあとに消す（失敗したときに、履歴だけ消えた状態にならないように）
         if (HistChk.IsChecked == true) { App.History.Clear(); MainWindow.ClearSavedBackHistoryAll(); }   // 休止前に控えた履歴も一緒に消す
 
-        RetroMessage.Show(this, "選択した項目を削除しました。", "閲覧データの削除");
+        RetroMessage.Show(this, deferred
+            ? "選択した項目の削除を受け付けました。通常のウィンドウ側のデータは、次に通常のウィンドウを開いたときに削除します。"
+            : "選択した項目を削除しました。", "閲覧データの削除");
         Close();
     }, "ClearDataWindow.Delete_Click");
 }

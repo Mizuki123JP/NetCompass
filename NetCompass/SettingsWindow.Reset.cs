@@ -145,6 +145,8 @@ public partial class SettingsWindow
         ClickSoundCheck.IsChecked = d.NavigationClickSound;
         DomainCheck.IsChecked = d.HighlightDomain;
         SystemTitleBarCheck.IsChecked = d.SystemTitleBar;
+        MetroFileCheck.IsChecked = d.MetroFilledFileMenu;
+        MetroCaptionCheck.IsChecked = d.MetroWin10Caption;
         SmoothCheck.IsChecked = d.DisableSmoothScroll;
         ThrottleCheck.IsChecked = d.NoBackgroundThrottle;
         MediaKeyCheck.IsChecked = d.DisableMediaKeys;

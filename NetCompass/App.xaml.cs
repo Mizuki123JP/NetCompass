@@ -47,7 +47,7 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => { Program.LogOnly("回収されなかったタスクのエラー", e.Exception); e.SetObserved(); };
 
         // Windows のログオフ・シャットダウンでも、溜まっている保存を書き終える
-        SessionEnding += (_, _) => FlushStores();
+        SessionEnding += OnSessionEnding;
 
         // 内容に合わせて大きさを決めるウィンドウ（メッセージ画面など）の右・下に、黒い余白が出ることがある。
         // 独自タイトルバー（WindowChrome）と SizeToContent を組み合わせると、枠の分の大きさが
@@ -60,6 +60,8 @@ public partial class App : Application
                 if (w is not WatchToast) LeaveResident();
                 w.Closed -= OnWindowClosed;
                 w.Closed += OnWindowClosed;
+                w.Closing -= OnWindowClosing;
+                w.Closing += OnWindowClosing;
                 RefitToContent(w);
                 // ウィンドウ自身の Resources にある色・アイコンも、テーマの対象にする
                 try { ThemeManager.Register(w.Resources); } catch (Exception ignoredEx2) { Program.LogIgnored("App.App", ignoredEx2); }
@@ -118,20 +120,21 @@ public partial class App : Application
         }
         if (Program.ReportUnexpected("予期しないエラーが発生しました", e.Exception))
         {
-            try { Shutdown(1); } catch (Exception ignoredEx16) { Program.LogIgnored("App.OnDispatcherUnhandled", ignoredEx16); }   // 保存は OnExit の FlushStores が行う
+            try { QuitNow(1); } catch (Exception ignoredEx16) { Program.LogIgnored("App.OnDispatcherUnhandled", ignoredEx16); }   // 保存は OnExit の FlushStores が行う
         }
     }
 
     /// <summary>履歴・セッション・お気に入り・あとで読む は保存をまとめて行っているので、終了前に残りを書き出す</summary>
-    public static void FlushStores()
+    /// <param name="clearHistory">「終了時に履歴を削除」を実行するか（まだ終了すると決まっていないときは false）</param>
+    public static void FlushStores(bool clearHistory = true)
     {
-        try { FlushStoresCore(); }
+        try { FlushStoresCore(clearHistory); }
         finally { ExitFlush.End(); }   // 終了しなかったとき（SessionEnding のあとに取り消されたなど）に、期限が残って以後の Flush が待たなくなるのを防ぐ
     }
 
-    private static void FlushStoresCore()
+    private static void FlushStoresCore(bool clearHistory)
     {
-        ClearHistoryIfConfigured();   // 「終了時に履歴を削除」: 履歴の保存より先に空にする
+        if (clearHistory) ClearHistoryIfConfigured();   // 「終了時に履歴を削除」: 履歴の保存より先に空にする
         ExitFlush.Begin();   // 先に全部の書き込みを始めておく（そのあと各 Flush が、全体の期限まで完了を待つ）
         try { Settings.Flush(); } catch (Exception ignoredEx15) { Program.LogIgnored("App.FlushStores", ignoredEx15); }   // 設定は小さくて大事なので、期限を使い切る前の最初に待つ
         try { SessionStore.Flush(); } catch (Exception ignoredEx4) { Program.LogIgnored("App.FlushStores", ignoredEx4); }
@@ -156,6 +159,25 @@ public partial class App : Application
     {
         try { if (Settings.Data.ClearHistoryOnExit) History.Clear(); }
         catch (Exception ex) { Program.LogIgnored("App.ClearHistoryIfConfigured", ex); }
+    }
+
+    /// <summary>
+    /// Windows のログオフ・シャットダウン。ここでは保存だけにする（履歴の削除は、実際に終了する OnExit か、次の起動の最初に行う）。
+    /// 終了が取り消されて動き続けるときは、終了中の印を戻す
+    /// </summary>
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        if (e.Cancel) return;
+        NetCompass.MainWindow.SaveAllForExit();
+        _shuttingDown = true;
+        FlushStores(clearHistory: false);
+        // このあと終了が進めば、下の処理は実行されない。実行されたときは、終了していない
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (Dispatcher.HasShutdownStarted) return;
+            _shuttingDown = false;
+            NetCompass.MainWindow.CancelExit();
+        }), DispatcherPriority.ApplicationIdle);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -199,18 +221,84 @@ public partial class App : Application
         catch (Exception ex) { Program.LogIgnored("App.OnWindowClosed", ex); }
     }
 
+    // ───────── ダウンロード中の終了の確認 ─────────
+
+    private static readonly HashSet<DownloadItem> _abortAccepted = new();   // 「中止して終了」と答えた項目（二重に聞かない）
+    private static bool _confirmingExit;
+
+    /// <summary>
+    /// 進行中のダウンロードがあれば「中止して終了しますか？」と確かめる。終了してよければ true。
+    /// MessageBox を使う（NetCompass の画面だと、閉じたときに CheckExit が働いてしまうため）
+    /// </summary>
+    internal static bool ConfirmAbortDownloads()
+    {
+        var active = Downloads.Where(d => d.InProgress || d.IsFinalizing).ToList();
+        if (active.All(_abortAccepted.Contains)) return true;
+        if (_confirmingExit) return false;
+        _confirmingExit = true;
+        try
+        {
+            var answer = MessageBox.Show($"ダウンロード中の項目が {active.Count} 件あります。\n中止して終了しますか？",
+                "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes) return false;
+            _abortAccepted.UnionWith(active);
+            return true;
+        }
+        finally { _confirmingExit = false; }
+    }
+
+    /// <summary>このウィンドウを閉じると終了することになる場合は、先にダウンロードを確かめる。閉じてよければ true</summary>
+    internal static bool ConfirmClose(Window closing)
+    {
+        try
+        {
+            if (_shuttingDown || closing is WatchToast || Current == null || Current.Dispatcher.HasShutdownStarted) return true;
+            bool othersRemain = Current.Windows.OfType<Window>().Any(x => x != closing && x is not WatchToast && !IsOwnedBy(x, closing)
+                // 画面に出ない入れ物は、ダウンロードのために WebView2 を預かっているときだけ数える
+                && !(x is NetCompass.MainWindow { IsHiddenHost: true, HasParkedWebViews: false }));
+            if (othersRemain) return true;
+            // ダウンロード中の MiniView は、入れ物のウィンドウに預けて続けるので、終了しない
+            if (closing is MiniViewWindow mini && NetCompass.MainWindow.WillParkMiniTab(mini.Tab)) return true;
+            bool explicitExit = IsExplicitExit();
+            if (!explicitExit && ShouldStayResident()) return true;   // 通知領域に残る（終了しない）
+            if (!ConfirmAbortDownloads()) { _exitRequestedTick = -100000; return false; }
+            if (explicitExit) RequestExit();   // 答えるのに時間がかかっても、「終了」を選んだことを忘れない
+        }
+        catch (Exception ex) { Program.LogIgnored("App.ConfirmClose", ex); }
+        return true;
+    }
+
+    private static bool IsOwnedBy(Window window, Window owner)
+    {
+        for (var o = window.Owner; o != null; o = o.Owner)
+            if (o == owner) return true;
+        return false;
+    }
+
+    private static void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!e.Cancel && sender is Window w && !ConfirmClose(w)) e.Cancel = true;
+    }
+
+    /// <summary>「ファイル→終了」を選んだ直後で、バックグラウンド実行がオフ</summary>
+    private static bool IsExplicitExit()
+    {
+        // 「ファイル→終了」でも、ウォッチ／公式お知らせのバックグラウンド実行がオンのときは通知領域に残る（完全に止めるのは、アイコンの「終了」）
+        bool backgroundEnabled = Settings.Data.WatchAutoStart
+            || (Settings.Data.AnnouncementsEnabled && Settings.Data.AnnouncementKeepRunning);
+        return Environment.TickCount64 - _exitRequestedTick < 5000 && !backgroundEnabled;
+    }
+
     /// <summary>ウィンドウが閉じたあとに呼ぶ。ウィンドウが残っていなければ、終了するか、通知領域に残るかを決める（通知は数えない）</summary>
     private static void CheckExit()
     {
         try
         {
-            if (_shuttingDown || Current == null) return;
-            // 「ファイル→終了」でも、ウォッチ／公式お知らせのバックグラウンド実行がオンのときは通知領域に残る（完全に止めるのは、アイコンの「終了」）
-            bool backgroundEnabled = Settings.Data.WatchAutoStart
-                || (Settings.Data.AnnouncementsEnabled && Settings.Data.AnnouncementKeepRunning);
-            bool explicitExit = Environment.TickCount64 - _exitRequestedTick < 5000 && !backgroundEnabled;
-            if (Current.Windows.OfType<Window>().Any(w => w is not WatchToast)) return;   // まだ開いているウィンドウがある
-            if (explicitExit || !ShouldStayResident()) { QuitNow(); return; }
+            if (_shuttingDown || _confirmingExit || Current == null) return;
+            bool explicitExit = IsExplicitExit();
+            if (Current.Windows.OfType<Window>().Any(w => w is not WatchToast)) { _abortAccepted.Clear(); return; }   // まだ開いているウィンドウがある
+            // 終了を取りやめたのにウィンドウが無いときは、見えないまま残らないように開き直す
+            if (explicitExit || !ShouldStayResident()) { if (!QuitNow()) new NetCompass.MainWindow().Show(); return; }
             EnterResident();
         }
         catch (Exception ex) { Program.LogIgnored("App.CheckExit", ex); }
@@ -230,7 +318,7 @@ public partial class App : Application
     {
         if (_resident) return;
         // アイコンを出せないと、見えないまま動き続けてしまう。そのときは終了する
-        if (!WatchTray.Show(quiet)) { QuitNow(); return; }
+        if (!WatchTray.Show(quiet)) { if (!QuitNow()) new NetCompass.MainWindow().Show(); return; }
         _resident = true;
         ClearHistoryIfConfigured();   // ウィンドウをすべて閉じた時点で、終了したものとして履歴を消す
         // 閉じる直前に保存したタブの状態を、すぐファイルに書いておく（このあとすぐ開き直しても、古い内容を読まないように）
@@ -245,18 +333,22 @@ public partial class App : Application
         WatchTray.Hide();
     }
 
-    private static void QuitNow()
+    /// <summary>終了する。ダウンロードの確認で取りやめたときは false</summary>
+    private static bool QuitNow(int exitCode = 0)
     {
-        if (_shuttingDown) return;
+        if (_shuttingDown) return true;
+        if (!ConfirmAbortDownloads()) return false;
         _shuttingDown = true;
-        Current?.Shutdown();
+        NetCompass.MainWindow.SaveAllForExit();   // Shutdown がウィンドウを閉じ始める前に、全ウィンドウ分を保存する
+        Current?.Shutdown(exitCode);
+        return true;
     }
 
     /// <summary>通知領域のアイコンから、ウィンドウを開く</summary>
     internal static void OpenFromTray() => OpenExternal(new List<string>());
 
     /// <summary>通知領域のアイコンの「終了」</summary>
-    internal static void QuitFromTray() => QuitNow();
+    internal static void QuitFromTray() => _ = QuitNow();
 
     // ───────── 起動（コマンドライン引数・1プロセスだけで動かす） ─────────
 

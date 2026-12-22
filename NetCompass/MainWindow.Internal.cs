@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         if (trusted && Query("a") == "update") { AsyncHandler.Run(() => UpdateNotifier.RunCheckAsync(true), "Internal.Update"); return; }
         if (trusted && Query("a") is "safe" or "normal")
         {
+            if (!App.ConfirmAbortDownloads()) return;
             SessionBackup.SnapshotNow();   // 再起動で閉じるタブを、バックアップに残す
             if (!App.RestartApp(Query("a") == "safe")) StatusText.Text = "再起動できませんでした";
             return;
@@ -76,7 +77,9 @@ public partial class MainWindow : Window
 
     private static string H(string s) => WebUtility.HtmlEncode(s);
 
-    private static string InternalHtml(string title, string body) => $@"<!DOCTYPE html>
+    private static string InternalHtml(string title, string body) => ThemeManager.MetroCss(InternalHtmlRaw(title, body));
+
+    private static string InternalHtmlRaw(string title, string body) => $@"<!DOCTYPE html>
 <html lang=""ja""><head><meta charset=""utf-8""><title>{H(title)}</title><style>
   html{{min-height:100%;background:linear-gradient(#F6F8FC,#E4EAF4) fixed;}}
   body{{margin:0;font-family:Meiryo,'Yu Gothic UI',sans-serif;color:#1F2D45;font-size:13px;line-height:1.8;}}

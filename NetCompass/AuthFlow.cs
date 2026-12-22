@@ -34,7 +34,16 @@ public static class AuthFlow
         "/signin", "/login", "/sso", "/saml",
     };
 
-    public static bool IsAuthUrl(string? url)
+    /// <summary>
+    /// 名前の分かっているログイン・本人認証のサービスか。ポップアップブロックを通すのはこれだけ。
+    /// （IsAuthUrl の「ホスト名に auth を含む」などの推測は、誰でも名乗れるので、ブロックの例外には使わない）
+    /// </summary>
+    public static bool IsKnownAuthUrl(string? url) => Match(url, guess: false);
+
+    /// <summary>ログインらしいページか（推測を含む。ユーザーエージェントの切り替えに使う）</summary>
+    public static bool IsAuthUrl(string? url) => Match(url, guess: true);
+
+    private static bool Match(string? url, bool guess)
     {
         if (string.IsNullOrEmpty(url)) return false;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
@@ -46,7 +55,7 @@ public static class AuthFlow
             if (host == s || host.EndsWith("." + s))
                 return !Broad.Contains(s) || HasAuthKeyword(u);
         }
-        return HasAuthKeyword(u) && (host.StartsWith("acs") || host.Contains("3ds") || host.Contains("secure")
+        return guess && HasAuthKeyword(u) && (host.StartsWith("acs") || host.Contains("3ds") || host.Contains("secure")
                                      || host.Contains("auth") || host.Contains("login") || host.Contains("sso")
                                      || host.Contains("accounts"));
     }

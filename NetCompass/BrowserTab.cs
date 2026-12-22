@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Wpf;
@@ -8,6 +8,7 @@ namespace NetCompass;
 /// <summary>1つのタブの情報（タイトル・アイコン・実際のWebView2）</summary>
 public class BrowserTab : INotifyPropertyChanged
 {
+    internal List<(Microsoft.Web.WebView2.Core.CoreWebView2 Core, Microsoft.Web.WebView2.Core.CoreWebView2Frame Frame)> Frames { get; } = new();
     public WebView2 WebView { get; private set; }
 
     private string _title = "新しいタブ";
@@ -83,6 +84,8 @@ public class BrowserTab : INotifyPropertyChanged
 
     /// <summary>このタブの WebView2 のイベントを、いま有効に受け持っている WireCore の印（古い WireCore のイベント処理を無効にする）</summary>
     public object? WireToken { get; set; }
+    /// <summary>パスワード用スクリプトの登録。終わるまで最初のページを開かない</summary>
+    public Task PasswordHook { get; set; } = Task.CompletedTask;
 
     /// <summary>MiniView に表示している間（MiniView 側がダウンロードなどを受け持つ）</summary>
     public bool InMiniView { get; set; }
@@ -202,6 +205,9 @@ public class BrowserTab : INotifyPropertyChanged
 
     /// <summary>ピン留めする前の保護の状態（セッションに保存して、解除したときに元へ戻すため）</summary>
     public bool ProtectedBeforePin => _isPinned ? _protectedBeforePin : _isProtected;
+
+    /// <summary>タブセットのピン留めとして開いたときの、タブセット側のURL（そうでなければ null）</summary>
+    public string? PinSetUrl { get; set; }
 
     /// <summary>リーダーモードで表示中（ページ側からの通知で切り替わる）</summary>
     public bool ReaderOn { get; set; }

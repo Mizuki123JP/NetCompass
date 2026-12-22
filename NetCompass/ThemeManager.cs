@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace NetCompass;
 
 /// <summary>
-/// 色のテーマ（標準・クラシックグレー・XP風ブルー・ダーク）。
+/// 色のテーマ（標準・クラシックグレー・XP風ブルー・ダーク・MetroUI）。
 /// XAML の色はすべて「名前の付いたブラシ」（BandBrush など）か、ThemeColors.xaml の C_色コード を DynamicResource で参照している。
 /// テーマを切り替えるときは、その辞書の中のブラシを、テーマに合わせた色の新しいブラシに差し替える（開いている画面もすぐ変わる）。
 /// 元の色は初回に記録しておき、切り替えのたびに「元の色」から計算し直す（切り替えを繰り返しても色がずれない）。
@@ -21,10 +21,27 @@ public static class ThemeManager
         ("Win2000", "クラシックグレー（Win2000風）"),
         ("Luna", "XP風ブルー"),
         ("Dark", "ダーク"),
+        ("MetroBlue", "MetroUI（ブルー）"),
+        ("MetroTeal", "MetroUI（ティール）"),
+        ("MetroGreen", "MetroUI（グリーン）"),
+        ("MetroPurple", "MetroUI（パープル）"),
+        ("MetroOrange", "MetroUI（オレンジ）"),
+        ("MetroMagenta", "MetroUI（マゼンタ）"),
         ("Custom", "カスタム（色相環で選ぶ）..."),
     };
 
     public static string Current { get; private set; } = "Standard";
+
+    public static bool IsMetro => CurrentTheme?.Accent != null;
+
+    /// <summary>MetroUI のときは、内蔵ページの CSS を合わせる（グラデーションは先頭の色の単色に、フォントは Segoe UI が基本）</summary>
+    public static string MetroCss(string html)
+    {
+        if (!IsMetro) return html;
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"linear-gradient\((#[0-9A-Fa-f]+),\s*#[0-9A-Fa-f]+\)", "$1");
+        return System.Text.RegularExpressions.Regex.Replace(html, @"font-family:\s*Meiryo[^;}]*",
+            "font-family: \"Segoe UI\", \"Yu Gothic UI\", Meiryo, sans-serif");
+    }
 
     /// <summary>テーマを切り替えたあと（画面側で、コードから設定したアイコンなどを更新するため）</summary>
     public static event Action? Changed;
@@ -34,6 +51,7 @@ public static class ThemeManager
         public bool Invert;                 // 明るさを反転する（ダーク）
         public bool W2kFont;                // ウィンドウ全体のフォントも MS UI Gothic（Win2000 の日本語環境）にする
         public bool W2kChrome;              // Windows 2000 風のタイトルバー・立体枠にする（クラシックグレー）
+        public string? Accent;              // MetroUI のアクセント色（RRGGBB）。青系の色を、この色と無彩色に置き換える
         public double Sat = 1;              // 彩度の倍率
         public double? Hue;                 // 色相を固定する（グレー系の色味）
         public double? BlueHue;             // 標準の配色の青系（色相180～250）だけを、この色相にする（警告の赤などはそのまま）
@@ -66,8 +84,38 @@ public static class ThemeManager
         Sys = Win2kSys(),
     };
 
+    // MetroUI：白と薄いグレーの平らな面に、アクセント色を1色。タイトルバーはアクセント色の単色、文字は白
+    private static Theme Metro(string accent)
+    {
+        var tint = Mix(Parse(accent), Colors.White, 0.80);
+        var hover = $"{tint.R:X2}{tint.G:X2}{tint.B:X2}";
+        return new()
+        {
+            Accent = accent,
+            Map =
+            {
+                ["EEF2F8"] = "FFFFFF", ["CBD5E5"] = "E6E6E6", ["DDE4F0"] = "FFFFFF", ["E4EBF5"] = "F2F2F2",
+                ["7F8FA9"] = "ABABAB", ["BDC8D9"] = "D4D4D4", ["26364F"] = "1E1E1E", ["16233B"] = "111111",
+                ["6B778C"] = "6E6E6E", ["8EA3C4"] = accent, ["A9C6E8"] = hover, ["DCE8F8"] = hover, ["A9C3E8"] = hover,
+            },
+            Sys =
+            {
+                [SystemColors.HighlightBrushKey] = accent, [SystemColors.HighlightTextBrushKey] = "FFFFFF",
+            },
+        };
+    }
+
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
+
     private static readonly Dictionary<string, Theme> Defs = new()
     {
+        ["MetroBlue"] = Metro("0072C6"),
+        ["MetroTeal"] = Metro("008272"),
+        ["MetroGreen"] = Metro("217346"),
+        ["MetroPurple"] = Metro("5C2D91"),
+        ["MetroOrange"] = Metro("C74A1B"),
+        ["MetroMagenta"] = Metro("B4005A"),
         // クラシックグレー（従来）：v1.3.1 までの、ベージュ寄りのグレーの面と紺色のタイトルバー（標準のタイトルバーの形のまま）
         ["Classic"] = new Theme
         {
@@ -143,13 +191,17 @@ public static class ThemeManager
     public static bool ClassicTitleGradient = true;
 
     /// <summary>テーマごとに上書きする枠・タイトルバーの寸法キー（クラシックを外れたら削除して、CaptionStyle.xaml の既定に戻す）</summary>
-    private static readonly string[] ChromeKeys =
-    {
+    private static readonly string[] ChromeKeys = new string[]
+{
         "NcModernVis", "NcClassicVis", "NcTitleHeight", "NcCapW", "NcCapH", "NcCapCloseW", "NcCapMargin",
         "NcCapPanelMargin", "NcCapPanelMaxMargin", "NcCapMaxBtnMargin", "NcFrameThickness", "NcFramePad", "NcMaxPad",
         "NcMiniTitleHeight", "NcMiniCapW", "NcMiniCapH", "NcMiniCloseW", "NcMiniPanelMargin",
         "TitleBarActive", "TitleBarInactive", "W2kCloseFg",
-    };
+        "NcTitleFg", "NcTitleFgInactive", "NcCapFg", "NcCapRadius", "NcCapBorder", "NcCapHoverBorder", "NcCapPressBorder", "NcFrameBrush",
+        "NcCloseBorder", "NcCloseHoverBorder", "NcClosePressBorder",
+        "NcFileBg", "NcFileFg", "NcStatusBg", "NcTabFill", "NcTabFillFg", "NcTabMultiBg", "NcTabEdge", "NcTabLine", "NcFlatHoverBg", "NcFlatHoverBorder", "NcNavRing", "NcNavAccent", "NcMetroVis", "NcNonMetroVis", "NcTitleAlign", "NcTitleMargin", "NcTabLineH", "NcTabH", "NcTabSelH", "NcTabMargin", "NcTabEdgeT", "NcTabSelEdgeT", "NcNewTabMargin", "NcNavBackSize", "NcNavFwdSize", "NcShadowBlur", "NcShadowDepth", "NcShadowOpacity",
+        "CapBtnNormal", "CapBtnHover", "CapBtnPressed", "CapCloseNormal", "CapCloseHover", "CapClosePressed",
+    }.Concat(MetroIcons.Keys).ToArray();   // MetroUI のアイコンも、外れたら取り除く
 
     /// <summary>
     /// 独自タイトルバーのウィンドウ（NcWindow スタイル）に、スタイルの中から付ける印。
@@ -214,13 +266,18 @@ public static class ThemeManager
     private static double TitleH => IsW2k ? 18 : 30;
     private static double MiniTitleH => IsW2k ? 20 : 24;
 
+    /// <summary>環境設定を変えたあと、テーマの部品の色・寸法を設定し直す</summary>
+    public static void RefreshChromeResources() => ApplyChromeResources(Application.Current.Resources);
+
     private static void ApplyChromeResources(ResourceDictionary res)
     {
         foreach (var k in ChromeKeys) res.Remove(k);
         // フォント（MainFont は各ウィンドウが DynamicResource で参照している）
         // MainFont は App.xaml が Application.Resources の直下で定義しているので、Remove せず、毎回値を入れ直す
         // （Remove すると定義ごと消えて、標準テーマでも Windows 既定のフォントになってしまう）
-        res["MainFont"] = new FontFamily(CurrentTheme?.W2kFont == true ? "MS UI Gothic, MS PGothic, Meiryo" : "Meiryo");
+        res["MainFont"] = new FontFamily(CurrentTheme?.W2kFont == true ? "MS UI Gothic, MS PGothic, Meiryo"
+            : CurrentTheme?.Accent != null ? "Segoe UI, Yu Gothic UI, Meiryo" : "Meiryo");
+        if (CurrentTheme?.Accent is { } accent) { ApplyMetroChrome(res, Parse(accent)); return; }
         if (!IsW2k) return;   // 標準・XP風・ダークは、CaptionStyle.xaml の既定（モダン）のまま
 
         res["NcModernVis"] = Visibility.Collapsed;
@@ -255,6 +312,85 @@ public static class ThemeManager
         res["W2kCloseFg"] = black;
         res["TitleBarActive"] = active;
         res["TitleBarInactive"] = inactive;
+    }
+
+    /// <summary>Windows 8 風：中央寄せのタイトル、常に赤い閉じるボタン、色の付いた太い枠・「ファイル」・選択タブ。状態バーは白っぽいグレー</summary>
+    private static void ApplyMetroChrome(ResourceDictionary res, Color accent)
+    {
+        void Paint(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
+        Paint("TitleBarActive", accent);
+        Paint("TitleBarInactive", Parse("767676"));
+        Paint("NcFrameBrush", accent);
+        Paint("NcTitleFg", Colors.White);
+        Paint("NcTitleFgInactive", Colors.White);
+        Paint("NcCapFg", Colors.White);
+        foreach (var k in new[] { "NcCapBorder", "NcCapHoverBorder", "NcCapPressBorder", "NcCloseBorder", "NcCloseHoverBorder",
+            "NcClosePressBorder", "CapBtnNormal" })
+            Paint(k, Colors.Transparent);
+        Paint("CapBtnHover", Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        Paint("CapBtnPressed", Color.FromArgb(0x55, 0x00, 0x00, 0x00));
+        Paint("CapCloseNormal", Parse("C75050"));
+        Paint("CapCloseHover", Parse("E04343"));
+        Paint("CapClosePressed", Parse("993D3D"));
+
+        if (App.Settings.Data.MetroFilledFileMenu) { Paint("NcFileBg", accent); Paint("NcFileFg", Colors.White); }
+        foreach (var k in new[] { "NcTabFill", "NcTabLine", "NcNavAccent" }) Paint(k, accent);
+        Paint("NcTabFillFg", Colors.White);
+        Paint("NcStatusBg", Parse("F3F3F3"));
+        Paint("NcTabEdge", Parse("9A9A9A"));
+        Paint("NcTabMultiBg", Mix(accent, Colors.White, 0.80));   // まとめて選択したタブは淡い色
+        Paint("NcFlatHoverBg", Color.FromArgb(0x26, 0x00, 0x00, 0x00));
+        Paint("NcFlatHoverBorder", Colors.Transparent);
+        Paint("NcNavRing", Parse("333333"));
+        res["NcMetroVis"] = Visibility.Visible;
+        res["NcNonMetroVis"] = Visibility.Collapsed;
+        res["NcTitleAlign"] = HorizontalAlignment.Center;
+        res["NcTitleMargin"] = new Thickness(130, 0, 130, 0);
+        res["NcTabLineH"] = 2.0;
+        // タブは選択中もそれ以外も同じ高さにして、下の線（2px）の上に並べる。選択していないタブは白い面に灰色の枠
+        res["NcTabH"] = 27.0;
+        res["NcTabSelH"] = 27.0;
+        res["NcTabMargin"] = new Thickness(0, 0, -1, 2);   // 隣の枠と重ねて、区切り線を 1px にする
+        res["NcTabEdgeT"] = new Thickness(1, 1, 1, 0);
+        res["NcTabSelEdgeT"] = new Thickness(0);
+        res["NcNewTabMargin"] = new Thickness(6, 0, 0, 2);   // ＋の中心をタブの中心に合わせる
+        res["NcShadowBlur"] = 0.0;       // 影（ぼかしのグラデーション）も出さない
+        res["NcShadowDepth"] = 0.0;
+        res["NcShadowOpacity"] = 0.0;
+        MetroIcons.Apply(res, accent);
+        res["NcNavBackSize"] = 30.0;
+        res["NcNavFwdSize"] = 25.0;
+        res["NcFrameThickness"] = new Thickness(5, 1, 5, 5);   // 最大化・全画面では、テンプレートが 0 にする
+
+        res["NcCapRadius"] = new CornerRadius(0);
+        res["NcCapMargin"] = new Thickness(0);
+        if (App.Settings.Data.MetroWin10Caption)
+        {
+            // Windows 10 型：タイトルバーの高さいっぱい・同じ幅で右上に並べ、閉じるはホバーしたときだけ赤
+            res["NcCapW"] = 46.0;
+            res["NcCapH"] = 30.0;
+            res["NcCapCloseW"] = 46.0;
+            res["NcCapPanelMargin"] = new Thickness(0);
+            res["NcCapPanelMaxMargin"] = new Thickness(0);
+            res["NcCapMaxBtnMargin"] = new Thickness(0);
+            Paint("CapCloseNormal", Colors.Transparent);
+            Paint("CapCloseHover", Parse("E81123"));
+            Paint("CapClosePressed", Parse("F1707A"));
+        }
+        else
+        {
+            // 高さ 30 のタイトルバーの中で上下の中央に置き、右端も少し空ける（右上の角に張り付かないように）
+            res["NcCapW"] = 30.0;
+            res["NcCapH"] = 21.0;
+            res["NcCapCloseW"] = 48.0;
+            res["NcCapPanelMargin"] = new Thickness(0, 4, 6, 0);
+            res["NcCapPanelMaxMargin"] = new Thickness(0, 4, 6, 0);   // 最大化中は閉じるの当たり判定（画面の角まで）
+            res["NcCapMaxBtnMargin"] = new Thickness(0, 4, 0, 0);
+        }
+        res["NcMiniCapW"] = 26.0;
+        res["NcMiniCapH"] = 23.0;
+        res["NcMiniCloseW"] = 34.0;
+        res["NcMiniPanelMargin"] = new Thickness(0);
     }
 
     /// <summary>独自タイトルバーのウィンドウに付ける WindowChrome（キャプションの高さ・リサイズ枠をテーマに合わせる）</summary>
@@ -621,10 +757,25 @@ public static class ThemeManager
             return Color.FromArgb(c.A, n.R, n.G, n.B);   // 透明度は元のまま
         }
         var (h, s, l) = ToHsl(c);
+        if (t.Accent is { } accent) return RemapMetro(Parse(accent), c, h, s, l);
         if (t.Invert) l = 0.10 + 0.82 * (1 - l);
         s = Math.Min(1, s * t.Sat);
         if (t.BlueHue is { } blue && h >= 180 && h <= 250) h = blue;
         return FromHsl(t.Hue ?? h, s, l, c.A);
+    }
+
+    /// <summary>
+    /// MetroUI：青系の色だけを置き換える。ごく明るい面は無彩色、ホバー・選択の薄い色はアクセントの淡色、
+    /// 鮮やかな色はアクセント色、くすんだ色（文字・枠線）はグレー。警告の赤などはそのまま
+    /// </summary>
+    private static Color RemapMetro(Color accent, Color c, double h, double s, double l)
+    {
+        if (h < 185 || h > 240 || s < 0.05) return c;
+        Color n;
+        if (l >= 0.74 && l < 0.93) n = Mix(Colors.White, accent, Math.Clamp((0.96 - l) * 1.4, 0.08, 0.40));
+        else if (l < 0.74 && s >= 0.40) n = l < 0.35 ? Mix(accent, Colors.Black, 0.20) : accent;
+        else { var v = (byte)Math.Round(l * 255); n = Color.FromRgb(v, v, v); }
+        return Color.FromArgb(c.A, n.R, n.G, n.B);
     }
 
     private static (double H, double S, double L) ToHsl(Color c)

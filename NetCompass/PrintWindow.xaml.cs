@@ -163,7 +163,7 @@ public partial class PrintWindow : Window
                 {
                     Background = Brushes.White,
                     Child = img,
-                    Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.35 },
+                    Effect = ThemeManager.IsMetro ? null : new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.35 },
                 };
                 var label = new TextBlock
                 {

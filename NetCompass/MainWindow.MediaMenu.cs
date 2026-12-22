@@ -24,7 +24,7 @@ public partial class MainWindow
         Action<string, Action, string, bool> add, Action<string, Action?, string[]> native)
     {
         string src = !string.IsNullOrEmpty(foundSrc) ? foundSrc : (t.HasSourceUri ? (t.SourceUri ?? "") : "");
-        bool canOpen = src.Length > 0 && !src.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+        bool canOpen = UrlHelper.CanOpenMedia(src, core.PageUrl()) && !src.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
         bool canFetch = src.StartsWith("http", StringComparison.OrdinalIgnoreCase) || src.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
         var referer = core.PageUrl();
         var ua = "";

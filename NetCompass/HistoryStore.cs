@@ -48,7 +48,13 @@ public class HistoryStore
     public void Remove(HistoryEntry e) { Items.Remove(e); _writer.Schedule(); PageIndex.Remove(e.Url); }   // 本文の索引からも消す
 
     /// <summary>全削除はすぐ反映する（プライバシーのため、書き込みを待たせない）</summary>
-    public void Clear() { Items.Clear(); _writer.Now(); PageIndex.Clear(); }   // 本文の索引も一緒に消す
+    public void Clear()
+    {
+        Items.Clear(); _writer.Now();
+        PageIndex.Clear();              // 本文の索引
+        SiteIcons.Clear();              // 見たサイトのアイコン
+        WebViewCleanup.RequestHistoryClear();  // WebView2 側の閲覧履歴
+    }
 
     /// <summary>溜まっている保存を書き終える（アプリ終了時に呼ぶ）</summary>
     public void Flush() => _writer.Flush();

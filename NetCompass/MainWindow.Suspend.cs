@@ -52,6 +52,7 @@ public partial class MainWindow
             if (core.IsSuspended || core.IsDocumentPlayingAudio) return false;
             var url = TabUrl(tab);
             if (!string.IsNullOrEmpty(url) && SiteStore.PreventsAutoSleep(SiteStore.OriginOf(url))) return false;   // サイト単位で除外している場合は、休止と同じく一時停止もしない
+            if (!string.IsNullOrEmpty(url) && AllowsNotifications(SiteStore.OriginOf(url))) return false;   // 止めると通知が届かなくなる
             core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
             return await core.TrySuspendAsync();
         }

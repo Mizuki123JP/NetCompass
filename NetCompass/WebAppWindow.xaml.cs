@@ -157,6 +157,8 @@ public partial class WebAppWindow : Window
         };
         core.SourceChanged += (_, _) => UpdateScope(core.PageUrl());
         core.NavigationStarting += (_, e) => MainWindow.ApplyUserAgent(tab, e.Uri);   // ログインのページでは標準のユーザーエージェントにする（通常のタブと同じ）
+        core.ServerCertificateErrorDetected += (_, e) => ErrorPage.HandleCertError(e, false);
+        core.LaunchingExternalUriScheme += (_, e) => { if (NetCompass.App.Settings.Data.BlockExternalApps) e.Cancel = true; };
         core.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
         core.NewWindowRequested += (_, e) =>
         {
@@ -217,8 +219,10 @@ public partial class WebAppWindow : Window
     private void UpdateScope(string? url)
     {
         bool inScope = WebAppStore.InScope(Entry, url);
-        OutOfScope.Visibility = inScope ? Visibility.Collapsed : Visibility.Visible;
-        if (!inScope) HostText.Text = UrlHelper.ToDisplay(url ?? "");
+        bool bypassed = ErrorPage.IsCertBypassed(url, false);
+        OutOfScope.Visibility = inScope && !bypassed ? Visibility.Collapsed : Visibility.Visible;
+        ScopeLabel.Text = inScope ? "証明書エラーを無視中: " : "アプリの外のページ: ";
+        if (!inScope || bypassed) CertMark.Show(HostText, url ?? "", bypassed);
     }
 
     private void OnKey(object sender, KeyEventArgs e)

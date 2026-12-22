@@ -105,6 +105,7 @@ public static class AnnouncementService
                 {
                     socket = new ClientWebSocket();
                     socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(25);
+                    socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(20);   // 返事が無ければ切れたとみなして、つなぎ直す
                     lock (Gate) _socket = socket;
                     SetStatus("接続中...");
                     using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(token))

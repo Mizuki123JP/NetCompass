@@ -84,15 +84,10 @@ public partial class MainWindow
             var cfg = App.Settings.Data;
             // 自動の休止は、入力途中の内容（書きかけの文章・未送信のフォームなど）があるタブでは行わない。
             // 休止は WebView2 を破棄するので、ページ側の確認（beforeunload）も出ず、そのまま消えてしまうため。
-            // 調べられなかったとき（応答しないページなど）は、これまでどおり休止する
+            // 調べられなかったとき（応答しないページなど）も、休止しない
             if (auto && !tab.ShowingPortal && !tab.ShowingStealthStart && tab.ErrorUrl == null)
             {
-                try
-                {
-                    var dirtyExec = core.ExecuteScriptAsync(TabStateScript.HasUnsavedInputScript);
-                    if (await Task.WhenAny(dirtyExec, Task.Delay(800)) == dirtyExec && await dirtyExec == "true") return false;
-                }
-                catch (Exception ignoredEx2d) { Program.LogIgnored("MainWindow.Sleep.TrySleepAsync.Dirty", ignoredEx2d); }
+                if (await MayHaveUnsavedInputAsync(tab, core)) return false;
             }
             // 戻る側の履歴は、状態の取得と並べて始める（待ち時間が足し算にならないように）。履歴を保存しない設定のときは控えない
             Task<List<SavedHistoryEntry>?>? backTask = null;

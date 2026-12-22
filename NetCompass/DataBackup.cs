@@ -345,6 +345,9 @@ public static class DataBackup
             return;
         }
 
+        // 設定を差し替える前に、保存済みの SMTP パスワードを、いまの送信先に結び付ける
+        if (info.Keys.Contains("settings")) BindSmtpPassword();
+
         int applied = 0;
         var failed = new List<string>();
         foreach (var cat in Categories.Where(c => info.Keys.Contains(c.Key)))
@@ -352,9 +355,14 @@ public static class DataBackup
             try
             {
                 // 一覧（userscripts.json）より先にコードを置く（途中で失敗しても、一覧だけ新しくなって実ファイルが無い状態にしない）
-                if (cat.HasScripts) applied += ApplyScripts(dir);
+                if (cat.HasScripts)
+                {
+                    WriteDisabledScriptList(dir);   // 先に全部オフの一覧を書く（途中で失敗しても、有効なまま中身が入れ替わらない）
+                    applied += ApplyScripts(dir);
+                }
                 foreach (var f in cat.Files)
                 {
+                    if (f == "userscripts.json") continue;   // 上で書いた
                     var src = Path.Combine(dir, "data", f);
                     if (!File.Exists(src)) continue;   // バックアップに無かったファイルは、いまのものを残す
                     JsonFile.WriteAtomic(Path.Combine(JsonFile.Dir, f), File.ReadAllBytes(src));
@@ -371,9 +379,101 @@ public static class DataBackup
 
         var sb = new StringBuilder();
         sb.Append($"データの復元を反映しました（{applied} 個のファイル）。");
+        if (info.Keys.Contains("userscripts")) sb.Append("\n\nユーザースクリプトはすべてオフにしています。中身を確かめてから、必要なものだけオンにしてください。");
         if (failed.Count > 0) sb.Append("\n\n次の項目は反映できませんでした: " + string.Join("、", failed));
         if (undoPath != null) sb.Append("\n\n反映前の状態は、次のバックアップに残してあります（インポートで元に戻せます）。\n" + undoPath);
         _applyResult = sb.ToString();
+    }
+
+    private static void BindSmtpPassword()
+    {
+        var cfg = new SettingsData();
+        try
+        {
+            var path = Path.Combine(JsonFile.Dir, "settings.json");
+            if (File.Exists(path)) cfg = JsonSerializer.Deserialize<SettingsData>(StripBom(File.ReadAllBytes(path))) ?? cfg;
+        }
+        catch (Exception ex) { Program.LogIgnored("DataBackup.BindSmtpPassword", ex); }   // 読めなければ空の送信先に結び付く（入力し直しになる）
+        WatchNotifySecret.BindLegacy(cfg);
+    }
+
+    private static List<UserScriptEntry> ParseScriptList(byte[]? data)
+    {
+        if (data == null) return new();
+        try { return (JsonSerializer.Deserialize<List<UserScriptEntry>>(StripBom(data)) ?? new()).Where(e => e?.File != null).ToList(); }
+        catch (JsonException ex) { Program.LogIgnored("DataBackup.ParseScriptList", ex); return new(); }
+    }
+
+    /// <summary>バックアップのスクリプトと、いまあるスクリプトを、すべてオフにした一覧を書く</summary>
+    private static void WriteDisabledScriptList(string pendingDir)
+    {
+        var listFile = Path.Combine(pendingDir, "data", "userscripts.json");
+        var list = ParseScriptList(File.Exists(listFile) ? File.ReadAllBytes(listFile) : null);
+        var src = Path.Combine(pendingDir, "scripts");
+        foreach (var dir in new[] { src, ScriptsDir })
+        {
+            if (!Directory.Exists(dir)) continue;
+            foreach (var f in Directory.GetFiles(dir, "*.user.js"))
+            {
+                var name = Path.GetFileName(f);
+                if (list.Any(e => string.Equals(e.File, name, StringComparison.OrdinalIgnoreCase))) continue;
+                var patterns = MetaValues(File.ReadAllText(f), "match|include");
+                list.Add(new UserScriptEntry { File = name, AllSites = patterns.Count == 0, Sites = string.Join("\n", patterns) });
+            }
+        }
+        foreach (var e in list) e.Enabled = false;
+        JsonFile.WriteAtomic(Path.Combine(JsonFile.Dir, "userscripts.json"), JsonSerializer.Serialize(list));
+    }
+
+    private static List<string> MetaValues(string code, string keys)
+        => System.Text.RegularExpressions.Regex.Matches(code, @"^[ \t]*//[ \t]*@(?:" + keys + @")[ \t]+(.+?)[ \t\r]*$",
+            System.Text.RegularExpressions.RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+
+    /// <summary>バックアップの設定のうち、通信先などを変えるもの（確認画面に値を出す）</summary>
+    public static List<string> DescribeSettings(BackupPreview preview)
+    {
+        var res = new List<string>();
+        if (!preview.Files.TryGetValue(DataPrefix + "settings.json", out var data)) return res;
+        SettingsData? c;
+        try { c = JsonSerializer.Deserialize<SettingsData>(StripBom(data)); }
+        catch (JsonException ex) { Program.LogIgnored("DataBackup.DescribeSettings", ex); return new() { "・中身を確認できませんでした" }; }
+        if (c == null) return res;
+        var def = new SettingsData();
+        void Add(string label, string? value, string? standard)
+        {
+            var v = (value ?? "").Trim();
+            if (v.Length == 0 || v == (standard ?? "")) return;
+            res.Add($"・{label}: {(v.Length > 120 ? v[..120] + "…" : v)}");
+        }
+        Add("プロキシ", c.ProxyServer, "");
+        Add("ホームページ", c.HomeUrl, def.HomeUrl);
+        Add("新しいタブのURL", c.NewTabUrl, def.NewTabUrl);
+        Add("独自の検索URL", c.CustomSearchUrl, def.CustomSearchUrl);
+        foreach (var k in KeywordSearch.Clean(c.SearchKeywords)) res.Add("・キーワード検索: " + k);
+        Add("ダウンロード先", c.DownloadFolder, def.DownloadFolder);
+        if (c.WatchEmailEnabled)
+        {
+            Add("通知メールのサーバー", $"{c.WatchEmailHost}:{c.WatchEmailPort}" + (c.WatchEmailSsl ? "" : "（暗号化なし）"), "");
+            Add("通知メールの宛先", c.WatchEmailTo, "");
+        }
+        return res;
+    }
+
+    /// <summary>確認画面に出す「名前 — 適用先」の一覧</summary>
+    public static List<string> DescribeScripts(BackupPreview preview)
+    {
+        var entries = ParseScriptList(preview.Files.GetValueOrDefault(DataPrefix + "userscripts.json"));
+        return preview.Files.Where(kv => kv.Key.StartsWith(ScriptsPrefix)).Select(kv =>
+        {
+            var file = kv.Key[ScriptsPrefix.Length..];
+            var code = Encoding.UTF8.GetString(StripBom(kv.Value));
+            var entry = entries.FirstOrDefault(e => string.Equals(e.File, file, StringComparison.OrdinalIgnoreCase));
+            var name = !string.IsNullOrWhiteSpace(entry?.Name) ? entry.Name : MetaValues(code, "name").FirstOrDefault() ?? file;
+            var patterns = MetaValues(code, "match|include");
+            var scope = entry != null ? (entry.AllSites ? "すべてのサイト" : (entry.Sites ?? "").Replace("\n", ", "))
+                : patterns.Count == 0 ? "すべてのサイト" : string.Join(", ", patterns);
+            return $"・{name} — {scope}";
+        }).ToList();
     }
 
     /// <summary>

@@ -175,8 +175,14 @@ public static class WatchNotifier
         error = "";
         if (cfg.WatchEmailHost.Length == 0 || cfg.WatchEmailFrom.Length == 0 || cfg.WatchEmailTo.Length == 0)
         { error = "メールの設定（サーバー・差出人・宛先）が足りません"; return null; }
+        WatchNotifySecret.BindLegacy(cfg);
+        var secret = WatchNotifySecret.Load();
+        bool match = secret.SmtpTarget == WatchNotifySecret.TargetOf(cfg.WatchEmailHost, cfg.WatchEmailPort, cfg.WatchEmailSsl, cfg.WatchEmailUser);
+        // パスワードは、入力したときと同じ送信先にだけ使う（設定の差し替えで、別のサーバーに送られないように）
+        if (!match && cfg.WatchEmailUser.Length > 0 && secret.SmtpPassword.Length > 0)
+        { error = "メールの送信先の設定が変わったため、パスワードを入力し直してください"; return null; }
         return new WatchEmailConfig(cfg.WatchEmailHost, cfg.WatchEmailPort, cfg.WatchEmailSsl, cfg.WatchEmailUser,
-            WatchNotifySecret.Load().SmtpPassword, cfg.WatchEmailFrom, cfg.WatchEmailTo);
+            match ? secret.SmtpPassword : "", cfg.WatchEmailFrom, cfg.WatchEmailTo);
     }
 
     internal static IEnumerable<string> SplitAddresses(string to)

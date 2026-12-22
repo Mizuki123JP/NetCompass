@@ -57,7 +57,7 @@ public partial class MainWindow
         bool on = App.ReadingList.Contains(core.PageUrl());
         string js = "window.__ncReader&&window.__ncReader.setLater(" + (on ? "true" : "false")
             + (toast == null ? "" : "," + System.Text.Json.JsonSerializer.Serialize(toast)) + ");";
-        _ = core.ExecuteScriptAsync(js);
+        _ = IsoWorld.EvalAsync(core, js);
     }
 
     /// <summary>リーダーモードのボタン：入っていなければ追加、入っていれば外す</summary>

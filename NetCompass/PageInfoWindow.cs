@@ -94,7 +94,8 @@ public static class PageInfoWindow
         Section("全般");
         Row("タイトル", tab.Title);
         Row("アドレス (URL)", UrlHelper.ToDisplay(url));
-        Row("プロトコル", url.StartsWith("https://") ? "https（暗号化された接続）"
+        Row("プロトコル", ErrorPage.IsCertBypassed(url, tab.IsStealth || (owner as MainWindow)?.IsStealth == true) ? "https（証明書エラーを無視して開いています。安全ではありません）"
+                        : url.StartsWith("https://") ? "https（暗号化された接続）"
                         : url.StartsWith("http://") ? "http（暗号化されていない接続）"
                         : url.StartsWith("file:") ? "ローカルファイル" : "その他");
         if (web)

@@ -295,6 +295,7 @@ public static class WatchService
         ClientHints.Apply(core, core.Settings.UserAgent);
         core.IsMuted = true;
         core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;   // 見えない所で外部アプリを起動させない
         core.DownloadStarting += (_, e) => { e.Cancel = true; e.Handled = true; };
         core.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; };
         core.ScriptDialogOpening += (_, _) => { /* 受け入れない＝キャンセル */ };

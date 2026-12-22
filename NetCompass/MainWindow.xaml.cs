@@ -178,7 +178,7 @@ public partial class MainWindow : Window
             // 起動時にだけ決められる設定（プロキシ・言語・自動再生・GPU）。変更後は再起動で反映される
             var cfg = App.Settings.Data;
             var args = new List<string>();
-            if (!string.IsNullOrWhiteSpace(cfg.ProxyServer)) args.Add("--proxy-server=" + cfg.ProxyServer.Trim());
+            if (!string.IsNullOrWhiteSpace(cfg.ProxyServer) && SettingsData.IsSafeProxy(cfg.ProxyServer.Trim())) args.Add("--proxy-server=" + cfg.ProxyServer.Trim());
             if (App.SafeMode) cfg = new SettingsData { ProxyServer = cfg.ProxyServer, Language = cfg.Language };
             else FontPrefs.Apply(cfg, dir);   // 規定フォント（WebView2 を起動する前に書く）
             if (cfg.DisableGpu) args.Add("--disable-gpu");
@@ -191,7 +191,7 @@ public partial class MainWindow : Window
             if (cfg.DisableMediaKeys) args.Add("--disable-features=HardwareMediaKeyHandling");
             var options = new CoreWebView2EnvironmentOptions();
             if (args.Count > 0) options.AdditionalBrowserArguments = string.Join(" ", args);
-            if (!string.IsNullOrWhiteSpace(cfg.Language)) options.Language = cfg.Language.Trim();
+            if (!string.IsNullOrWhiteSpace(cfg.Language) && SettingsData.IsSafeLanguage(cfg.Language.Trim())) options.Language = cfg.Language.Trim();
             return await CoreWebView2Environment.CreateAsync(null, dir, options);
         }
         catch (Exception ex)
@@ -268,6 +268,19 @@ public partial class MainWindow : Window
         await wv.EnsureCoreWebView2Async(env, options);
     }
 
+    /// <summary>通常のプロファイルの core（開いているタブのどれか）。無ければ null</summary>
+    internal static CoreWebView2? NormalProfileCore()
+    {
+        foreach (var w in System.Windows.Application.Current?.Windows.OfType<MainWindow>().ToList() ?? new List<MainWindow>())
+        {
+            if (w.IsStealth) continue;
+            foreach (var t in w._tabs.ToList())
+                try { if (!t.IsStealth && t.WebView.CoreWebView2 is { } core) return core; }
+                catch (Exception ex) { Program.LogIgnored("MainWindow.NormalProfileCore", ex); }   // 破棄済みの WebView2
+        }
+        return null;
+    }
+
     private static Task? _startupClean;
 
     /// <summary>「終了時に削除する」に設定された閲覧データを、次の起動時（最初のタブを作った直後）に削除する</summary>
@@ -276,7 +289,14 @@ public partial class MainWindow : Window
         var cfg = App.Settings.Data;
         try
         {
+            // 前回の「危険を承知で開く」の許可が WebView2 側に残っていても、引き継がない
+            await core.ClearServerCertificateErrorActionsAsync();
+        }
+        catch (Exception ex) { Program.LogIgnored("MainWindow.ClearCertActions", ex); }
+        try
+        {
             if (cfg.ClearHistoryOnExit) App.History.Clear();
+            await WebViewCleanup.ClearPendingAsync(core);   // 前に消しきれなかった WebView2 側のデータもここで消す
             var kinds = (CoreWebView2BrowsingDataKinds)0;
             if (cfg.ClearCookiesOnExit) kinds |= CoreWebView2BrowsingDataKinds.Cookies;
             if (cfg.ClearCacheOnExit) kinds |= CoreWebView2BrowsingDataKinds.DiskCache;
@@ -305,8 +325,15 @@ public partial class MainWindow : Window
     private static bool IsTaken(string path)
     {
         if (File.Exists(path) || File.Exists(path + ".crdownload") || File.Exists(path + DownloadItem.WorkExt)) return true;
+        return UsedByActiveDownload(path);
+    }
+
+    private static bool UsedByActiveDownload(string path)
+    {
         foreach (var d in App.Downloads)
         {
+            // 名前を戻せなかった完成品（作業用の名前のまま）は、消したり上書きしたりしない
+            if (string.Equals(d.FilePath, path + DownloadItem.WorkExt, StringComparison.OrdinalIgnoreCase) && File.Exists(d.FilePath)) return true;
             // 進行中（または名前を戻している最中）のものは、完了後の保存先も、作業用ファイルの場所も、使用中として扱う
             if ((d.InProgress || d.IsFinalizing)
                 && (string.Equals(d.TargetPath, path, StringComparison.OrdinalIgnoreCase)
@@ -326,7 +353,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnNewWindowRequested(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e)
     {
-        bool auth = AuthFlow.IsAuthUrl(e.Uri);
+        bool auth = AuthFlow.IsKnownAuthUrl(e.Uri);
         e.Handled = true;
         // ポップアップをブロックするかは、サイトごとの設定が先、無ければ環境設定に従う
         bool? sitePopups = SiteStore.PopupsAllowed(SiteStore.OriginOf(from.WebView.CoreWebView2?.PageUrl()));
@@ -531,6 +558,12 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         catch (Exception ex) { Program.LogIgnored("MainWindow.SilenceHiddenCore", ex); }
     }
 
+    internal bool HasParkedWebViews => _parkedWebViews > 0;
+
+    /// <summary>この MiniView のタブを閉じたとき、ダウンロードのためにどこかのウィンドウが預かるか（DisposeMiniWebView と同じ条件）</summary>
+    internal static bool WillParkMiniTab(BrowserTab tab)
+        => HasActiveDownload(tab) && Application.Current.Windows.OfType<MainWindow>().Any(x => x.IsLoaded && x.IsStealth == tab.IsStealth);
+
     private static bool HasActiveDownload(BrowserTab tab)
         => App.Downloads.Any(d => d.InProgress && ReferenceEquals(d.OwnerTab, tab));
 
@@ -667,6 +700,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         // 「終了時に削除する」は通常のプロファイルが対象（Stealth のプロファイルでは行わない）
         if (!IsStealth) _startupClean ??= CleanOnStartupAsync(core);
         if (_startupClean != null) await _startupClean;
+        if (!IsStealth) await WebViewCleanup.ClearPendingAsync(core);   // Stealth からの削除など、あとで消すことにしたもの
         if (!IsStealth) _ = AskClearEdgePasswordsAsync(core);   // Edge 側のパスワード候補が NetCompass の選択パネルと重なる件（1回だけ確認）
         // 休止から再開したときは、休止する前の拡大率に戻す
         double zoom = tab.SavedZoom > 0 ? tab.SavedZoom : App.Settings.Data.DefaultZoom / 100.0;
@@ -683,9 +717,10 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         _ = HookZoomKeysAsync(core);   // Ctrl+^ / Ctrl+± / Ctrl+0 をページにフォーカスがあるときも受ける
         _ = HookAnchorContextAsync(core);   // 右クリックした要素を、ページ側で控える（「ここにアンカーを打つ」を、右クリックした位置に打つため）
         _ = HookNavLockAsync(core);   // ナビゲーションロック（ロックしていないタブでは何もしない）
-        _ = HookHighlightKeyAsync(core);   // Alt+H をページにフォーカスがあるときも受ける（小さな1行ぶんの仕組み。ハイライト本体は注入しない）
         WireCore(tab, core, wv);
         if (tab == _current) UpdateZoomText();
+        await tab.PasswordHook;   // パスワード用スクリプトの登録が済んでから、最初のページを開く
+        if (!_tabs.Contains(tab)) return;   // 待っている間にタブが閉じられた
 
         if (opener != null)
         {
@@ -699,7 +734,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         if (url == StealthPage.Marker)
         {
             tab.ShowingStealthStart = true;
-            core.NavigateToString(StealthPage.Html);
+            core.NavigateToString(ThemeManager.MetroCss(StealthPage.Html));
             return;
         }
 
@@ -810,43 +845,48 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         };
 
         // 「ページに貼るメモ」からの通知（メモ一覧の保存、メモの右クリック）
-        core.WebMessageReceived += (_, e) =>
+        void OnMemoMessage(string json, string source)
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
             {
                 if (tab.ShowingPortal || tab.WebView.CoreWebView2 != core || IsStealth) return;
-                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("t", out var tp)) return;
                 var t = tp.GetString();
                 if (t != "memoSave" && t != "memoMenu") return;
                 var key = root.GetProperty("key").GetString();
                 // ページが送ってきたキーは、そのページ自身のサイトのものだけ受け付ける
-                if (key == null || MemoStore.PageKey(key) != key || MemoStore.HostOf(key) != HideHost(e.Source)) return;
+                if (key == null || MemoStore.PageKey(key) != key || MemoStore.HostOf(key) != HideHost(source)) return;
                 if (t == "memoSave") { MemoStore.Set(key, root.GetProperty("memos")); RememberPageTitle(tab, core); }
                 else ShowMemoMenu(tab, core, root);
             }
             catch (Exception ignoredEx6) { Program.LogIgnored("MainWindow.WireCore", ignoredEx6); }
-        };
+        }
 
         // 「ページ内ハイライト」からの通知（そのページのハイライト一覧の保存）
-        core.WebMessageReceived += (_, e) =>
+        void OnHighlightMessage(string json, string source, bool isolated)
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
             {
                 if (tab.WebView.CoreWebView2 != core) return;
-                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("t", out var tp)) return;
                 // 拡大・縮小のキーは、ポータルでも Stealth でも受ける（ページ側で標準のズームを止めているので、ここで受けないと何も起きなくなる）
-                if (tp.GetString() == "zoomKey")
+                if (!isolated && tp.GetString() == "zoomKey")
                 {
-                    if (_current == tab && SameOriginSource(e.Source, core.PageUrl()) && root.TryGetProperty("d", out var zdp) && zdp.ValueKind == System.Text.Json.JsonValueKind.Number) ZoomKey(zdp.GetInt32(), true);
+                    if (_current == tab && SameOriginSource(source, core.PageUrl()) && root.TryGetProperty("d", out var zdp) && zdp.ValueKind == System.Text.Json.JsonValueKind.Number) ZoomKey(zdp.GetInt32(), true);
                     return;
                 }
                 if (tab.ShowingPortal || IsStealth) return;
+                if (!isolated)   // ページ側（通常の実行環境）から受けるのはアンカーの状態だけ。保存・操作の通知は隔離側からのみ
+                {
+                    if (tp.GetString() == "anchorState") AnchorStateFromPage(source, root);
+                    return;
+                }
                 if (tp.GetString() == "hlColor")
                 {
                     var lc = root.TryGetProperty("color", out var lcp) && lcp.ValueKind == System.Text.Json.JsonValueKind.String ? lcp.GetString() : null;
@@ -854,25 +894,24 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                     return;
                 }
                 if (tp.GetString() == "hlKey") { if (_current == tab) HighlightShortcut(); return; }   // ページ内で押された Alt+H
-                if (tp.GetString() == "anchorState") { AnchorStateFromPage(e.Source, root); return; }   // アンカーの位置が見つかった・見つからなかった
                 if (tp.GetString() != "hlSave") return;
                 var key = root.GetProperty("key").GetString();
                 // ページが送ってきたキーは、そのページ自身のサイトのものだけ受け付ける（メモと同じ）
-                if (key == null || MemoStore.PageKey(key) != key || MemoStore.HostOf(key) != HideHost(e.Source)) return;
+                if (key == null || MemoStore.PageKey(key) != key || MemoStore.HostOf(key) != HideHost(source)) return;
                 HighlightStore.Set(key, root.GetProperty("items"));
                 RememberPageTitle(tab, core);
             }
             catch (Exception ignoredEx7) { Program.LogIgnored("MainWindow.WireCore", ignoredEx7); }
-        };
+        }
 
         // リーダーモードからの通知（表示の切り替え、その場で変えた見た目の保存、常にリーダーモードにするサイト）
-        core.WebMessageReceived += (_, e) =>
+        void OnReaderMessage(string json, string source)
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
             {
                 if (tab.ShowingPortal || tab.WebView.CoreWebView2 != core) return;
-                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("t", out var tp)) return;
                 var t = tp.GetString();
@@ -895,7 +934,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 }
                 else if (t == "readerAuto" && !IsStealth)
                 {
-                    var host = HideHost(e.Source);
+                    var host = HideHost(source);
                     if (host == null || host != HideHost(core.PageUrl())) return;
                     var list = App.Settings.Data.ReaderAutoHosts;
                     list.RemoveAll(h => h == host);
@@ -911,7 +950,23 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                     Dispatcher.BeginInvoke(new Action(() => ReadingList_Click(this, new RoutedEventArgs())));
             }
             catch (Exception ignoredEx8) { Program.LogIgnored("MainWindow.WireCore", ignoredEx8); }
-        };
+        }
+
+        core.WebMessageReceived += (_, e) => OnHighlightMessage(e.WebMessageAsJson, e.Source, false);   // ズームのキー・アンカー
+        // メモ・ハイライト・リーダーモードは、ページのスクリプトが触れない隔離環境で動かし、通知もそこからだけ受ける
+        IsoWorld.Init(core, json =>
+        {
+            string source;
+            try
+            {
+                using var d = System.Text.Json.JsonDocument.Parse(json);
+                source = d.RootElement.GetProperty("src").GetString() ?? "";
+            }
+            catch (Exception ex) { Program.LogIgnored("MainWindow.IsoMessage", ex); return; }
+            OnMemoMessage(json, source);
+            OnHighlightMessage(json, source, true);
+            OnReaderMessage(json, source);
+        });
 
         // ポータル（netcompass://newtab）の検索窓からの、検索候補の問い合わせ。ほかのページからのメッセージは無視する
         core.WebMessageReceived += (_, e) => AsyncHandler.Run(async () =>
@@ -940,7 +995,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 string q = root.GetProperty("q").GetString() ?? "";
                 string engine = root.GetProperty("engine").GetString() ?? "";
                 if (q.Length == 0 || q.Length > 200) return;
-                var list = SuggestService.IsSupported(engine)
+                var list = !IsStealth && !tab.IsStealth && SuggestService.IsSupported(engine)
                     ? await SuggestService.GetAsync(engine, q, CancellationToken.None)
                     : new List<string>();
                 if (!tab.ShowingPortal || tab.WebView.CoreWebView2 != core) return;
@@ -951,8 +1006,10 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
 
         // 独自のパスワード保存（ログインフォームの送信の検知・保存済みの自動入力）
         core.WebMessageReceived += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e); };
+        WatchProcessFailure(tab, core, token);
+        core.FrameCreated += (_, fe) => TrackFrame(tab, core, fe.Frame);
         core.FrameCreated += (_, fe) => HookPasswordFrame(tab, core, fe.Frame, token);   // ログイン欄が iframe の中にあるサイト（Apple など）
-        HookPasswords(core);
+        tab.PasswordHook = HookPasswordsAsync(core);
 
         core.Settings.IsBuiltInErrorPageEnabled = false;   // 最初の移動から、標準のエラー画面を出さない
         // WebView2 のエラー分類は大まかなので、詳しい理由は DevTools の通知から受け取る
@@ -1031,18 +1088,14 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             ApplyMemos(tab, core);   // ページ内の移動（pushState など）で URL が変わったら、そのページのメモに切り替える
             ApplyHighlights(tab, core);   // ハイライトも同様
             ApplyAnchors(tab, core);      // アンカーの目印も同様
-            if (tab.ReaderOn) _ = core.ExecuteScriptAsync(ReaderScript.Close);   // 別の記事に移ったら、古い本文の表示を閉じる
+            if (tab.ReaderOn) _ = IsoWorld.EvalAsync(core, ReaderScript.Close);   // 別の記事に移ったら、古い本文の表示を閉じる
         };
         // 証明書にエラーがあるサイト：利用者が「危険を承知で開く」を選んだサイトだけ通す。
         // それ以外は止めて、NetCompass のエラー画面（選択肢つき）を出す
         core.ServerCertificateErrorDetected += (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
-            string host = ""; int port = 443;
-            try { var ru = new Uri(e.RequestUri); host = ru.Host; port = ru.Port; } catch (Exception ignoredExC) { Program.LogIgnored("MainWindow.ServerCertificateErrorDetected", ignoredExC); }
-            e.Action = ErrorPage.IsCertAllowed(host, port, IsStealth || tab.IsStealth, ErrorPage.Fingerprint(e.ServerCertificate))
-                ? CoreWebView2ServerCertificateErrorAction.AlwaysAllow
-                : CoreWebView2ServerCertificateErrorAction.Cancel;
+            ErrorPage.HandleCertError(e, IsStealth || tab.IsStealth);
         };
         core.NavigationStarting += (_, e) =>
         {
@@ -1216,6 +1269,8 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 : "保護されたタブは閉じられません（右クリックで保護を解除できます）";
             return;
         }
+        // 最後のタブを閉じると終了になる場合は、タブを外す前に確かめる
+        if (_tabs.Count == 1 && !App.ConfirmClose(this)) return;
         int index = _tabs.IndexOf(tab);
 
         var src = TabUrl(tab);

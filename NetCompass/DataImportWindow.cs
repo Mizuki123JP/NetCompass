@@ -13,10 +13,12 @@ public sealed class DataImportWindow : Window
 
     public List<string> SelectedKeys => _boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Cat.Key).ToList();
     public bool RestartNow { get; private set; }
+    private readonly List<string> _risky;
 
     public DataImportWindow(BackupPreview preview)
     {
         var app = Application.Current;
+        _risky = DataBackup.DescribeSettings(preview);
         Style = (Style)app.FindResource("NcWindow");
         Title = "データのインポート";
         Width = 440;
@@ -48,9 +50,18 @@ public sealed class DataImportWindow : Window
 
         foreach (var cat in preview.Available)
         {
-            var box = new CheckBox { Content = Label(preview, cat), IsChecked = true, Margin = new Thickness(0, 3, 0, 3) };
+            var box = new CheckBox { Content = Label(preview, cat), IsChecked = !cat.HasScripts && !(cat.Key == "settings" && _risky.Count > 0), Margin = new Thickness(0, 3, 0, 3) };
             _boxes.Add((cat, box));
             body.Children.Add(box);
+            if (cat.HasScripts) AddScriptNotice(body, preview);
+            if (cat.Key == "settings" && _risky.Count > 0)
+                body.Children.Add(new TextBlock
+                {
+                    Text = "注意: 通信先などを変える項目があります。自分で作ったバックアップのときだけ選んでください。\n" + string.Join("\n", _risky),
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 11,
+                    Margin = new Thickness(20, 0, 0, 4),
+                });
         }
 
         if (preview.Warnings.Count > 0)
@@ -91,6 +102,28 @@ public sealed class DataImportWindow : Window
         Content = root;
     }
 
+    /// <summary>ユーザースクリプトの注意書きと、入っているスクリプトの名前・適用先の一覧</summary>
+    private static void AddScriptNotice(StackPanel body, BackupPreview preview)
+    {
+        body.Children.Add(new TextBlock
+        {
+            Text = "注意: ユーザースクリプトは、ページの内容や入力したパスワードを読めます。自分で作ったバックアップのときだけ選んでください。"
+                   + "復元したスクリプトはすべてオフになります。中身を確かめてからオンにしてください。",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 11,
+            Margin = new Thickness(20, 0, 0, 4),
+        });
+        var list = DataBackup.DescribeScripts(preview);
+        if (list.Count == 0) return;
+        body.Children.Add(new ScrollViewer
+        {
+            MaxHeight = 90,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Margin = new Thickness(20, 0, 0, 4),
+            Content = new TextBlock { Text = string.Join("\n", list), TextWrapping = TextWrapping.Wrap, FontSize = 11 },
+        });
+    }
+
     private void Finish(bool restart)
     {
         if (SelectedKeys.Count == 0)
@@ -98,6 +131,8 @@ public sealed class DataImportWindow : Window
             RetroMessage.Show(this, "復元する項目を1つ以上選んでください。", "データのインポート");
             return;
         }
+        if (SelectedKeys.Contains("settings") && _risky.Count > 0
+            && !RetroMessage.Show(this, "次の内容を含む「設定」を復元します。心当たりがありますか？\n\n" + string.Join("\n", _risky), "データのインポート", true, defaultNo: true)) return;
         RestartNow = restart;
         DialogResult = true;
     }

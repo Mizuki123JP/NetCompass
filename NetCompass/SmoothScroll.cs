@@ -73,7 +73,7 @@ public static class SmoothScroll
     removeEventListener('wheel', onWheel);
     addEventListener('wheel', onWheel, { passive: false });
   }, { capture: true, passive: true });
-  addEventListener('keydown', e => {
+  const onKey = e => {
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.composedPath()[0];
     if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|VIDEO|AUDIO)$/.test(t.tagName)) return;
@@ -84,7 +84,13 @@ public static class SmoothScroll
     if (!el) return;
     e.preventDefault();
     animate(el, 'y', dir * Math.min(el.clientHeight, innerHeight) * 0.875);
-  });
+  };
+  // キーもホイールと同じく、ページ側の window の処理より後に動くようにする
+  addEventListener('keydown', onKey);
+  addEventListener('keydown', () => {
+    removeEventListener('keydown', onKey);
+    addEventListener('keydown', onKey);
+  }, true);
 })();
 """;
 

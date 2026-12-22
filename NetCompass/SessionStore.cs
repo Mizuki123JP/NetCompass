@@ -24,6 +24,8 @@ public class SessionData
     public List<int> NavLocked { get; set; } = new();
     /// <summary>ピン留めしたタブの番号（Urls と同じ順。古い session.json には無い）。復元の設定に関わらず、必ず復元する</summary>
     public List<int> Pinned { get; set; } = new();
+    /// <summary>タブセットから開いたピン留めタブの、タブセット側のURL（キーは Urls の番号）。ページが移動しても、起動時に二重に開かないために使う</summary>
+    public Dictionary<int, string> PinSources { get; set; } = new();
     /// <summary>各タブのタイトル（Urls と同じ順。休止状態で復元するときの表示に使う。古い session.json には無い）</summary>
     public List<string> Titles { get; set; } = new();
 }

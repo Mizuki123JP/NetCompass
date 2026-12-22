@@ -105,8 +105,24 @@ public static class ReportService
         s = Regex.Replace(s, @"\b(data|blob):[^\s""'<>]+", "$1:[URL]", I);
         s = Regex.Replace(s, @"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[MAIL]");
         s = Regex.Replace(s, @"([A-Z]:[\\/]Users[\\/])[^\\/\r\n""']+", "$1[USER]", I);
+        // Users 以外のフォルダーやネットワーク上のパス。不具合を追えるように、.cs のファイル名だけは残す
+        s = Regex.Replace(s, @"(['""])(?:[A-Z]:[\\/]|\\\\)(?![^'""\r\n]*\.cs['""])[^\r\n]*?\1", "$1[PATH]$1", I);   // 引用符で囲まれたパス
+        s = Regex.Replace(s, @"(?<![A-Z])(?:[A-Z]:[\\/](?!Users[\\/]\[USER\])|\\\\)[^\r\n""<>|:]*", m =>
+        {
+            var file = m.Value[(m.Value.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+            return file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? @"[PATH]\" + file : "[PATH]";
+        }, I);
+        // Users の下は、ユーザー名だけでなく、その先のフォルダー名・ファイル名も伏せる
+        s = Regex.Replace(s, @"([A-Z]:[\\/]Users[\\/]\[USER\])[\\/][^\r\n""'<>|:]*", "$1\\[PATH]", I);
         s = Regex.Replace(s, @"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[IP]");
+        // IPv6（時刻などを巻き込まないよう、アドレスとして読めるものだけ）
+        s = Regex.Replace(s, @"(?<![\w:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?:%\w+)?(?![\w:])", m =>
+            m.Value.Length > 2 && System.Net.IPAddress.TryParse(m.Value, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[IP]" : m.Value, I);
         s = Regex.Replace(s, @"\b(?:[a-z0-9-]+\.)+(?:com|net|org|jp|io|dev|app|info)\b(?!\.[A-Z])", "[HOST]");
+        // そのほかの国別などのドメイン。クラス名（System.Windows.Shop など）を巻き込まないよう、小文字だけのものに限る
+        s = Regex.Replace(s, @"\b(?:[a-z0-9-]+\.)+(?:uk|de|fr|it|es|nl|ru|cn|kr|tw|hk|in|au|ca|br|us|eu|ch|se|tv|cc|me|co|ai|xyz|top|site|online|shop|store|blog|biz|tokyo|edu|gov|local|lan)\b(?!\.[A-Za-z])", "[HOST]");
+        // 上の一覧にないドメイン（.moe など）。ファイル名と、大文字を含む .NET の型名は残す
+        s = Regex.Replace(s, @"(?<![\w.\-\\/])(?:[\p{Ll}\p{Lo}\p{Lm}0-9\-]+\.)+(?:xn--[a-z0-9\-]+|(?!(?:cs|dll|exe|pdb|json|log|txt|js|mjs|css|htm|html|xaml|xml|config|png|jpg|jpeg|gif|webp|svg|ico|wav|tmp|dat|bak|key|csv|pdf|ncdownload)(?![\p{L}0-9]))[\p{Ll}\p{Lo}\p{Lm}]{2,})(?![\p{L}0-9_\-]|\.[\p{L}0-9])", "[HOST]");
         foreach (var (word, mark) in new[] { (Environment.UserName, "[USER]"), (Environment.MachineName, "[PC]") })
             if (word.Length >= 3) s = s.Replace(word, mark, StringComparison.OrdinalIgnoreCase);
         return s;

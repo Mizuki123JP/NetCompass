@@ -50,7 +50,8 @@ public static class FastDownloadProbe
                 && !uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;   // blob: や data: は、ページの中にあるので取りにいけない
             total = (long)(op.TotalBytesToReceive ?? 0);
             mime = op.MimeType ?? "";
-            return total <= 0 || total >= MinBytes;
+            // 大きさが分からないものは標準で受け取る。GET で取り直すと、別の内容（POST の結果でないもの）でも見分けられないため
+            return total >= MinBytes;
         }
         catch (Exception ex) { Program.LogIgnored("FastDownloadProbe.Eligible", ex); return false; }
     }
@@ -263,7 +264,8 @@ public sealed class FastDownloadItem : DownloadItem
 
     // ───────── 一覧に出す情報 ─────────
 
-    public override string FilePath => St == StDone ? _finalPath : _workPath;
+    public override string FilePath => St == StDone && !_renameFailed ? _finalPath : _workPath;
+    private volatile bool _renameFailed;
     public override string TargetPath => _finalPath;
     public override string FileName => Path.GetFileName(_finalPath);
     public override string From => UrlHelper.ToDisplay(SourceUri);
@@ -274,9 +276,9 @@ public sealed class FastDownloadItem : DownloadItem
     public override bool IsPaused => St == StPaused;
     public override bool IsResuming => false;
     public override bool CanPause => St == StRunning;
-    public override bool CanResume => St == StPaused;
+    public override bool CanResume => St == StPaused || (_renameFailed && St == StDone);
     public override bool CanCancel => St is StRunning or StPaused;
-    public override bool CanOpen => St == StDone;
+    public override bool CanOpen => St == StDone && !_renameFailed;
     public override long BytesReceived => Interlocked.Read(ref _received);
     public override long TotalBytes => _total;
     public override bool Indeterminate => false;
@@ -286,6 +288,7 @@ public sealed class FastDownloadItem : DownloadItem
     {
         get
         {
+            if (_renameFailed && St == StDone) return "名前を戻せませんでした（「再開」でやり直せます）";
             long rec = BytesReceived;
             switch (St)
             {
@@ -315,6 +318,13 @@ public sealed class FastDownloadItem : DownloadItem
     public override void Resume()
     {
         if (!CanResume) return;
+        if (_renameFailed)
+        {
+            _renameFailed = false;
+            Volatile.Write(ref _st, StRunning);
+            BeginFinalize();
+            return;
+        }
         Volatile.Write(ref _st, StRunning);
         ResetSpeed();
         Refresh();
@@ -425,11 +435,13 @@ public sealed class FastDownloadItem : DownloadItem
                 int fails = 0;
                 while (true)
                 {
+                    long before = c.Pos;
                     try { await DownloadChunkAsync(c, fh, buf, ct).ConfigureAwait(false); break; }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch (Exception ex) when (ex is ThrottledException or OperationCanceledException or IOException or HttpRequestException)
                     {
-                        if (++fails > 6) throw;   // 何度やり直してもだめなら、あきらめる
+                        if (c.Pos > before) fails = 0;   // 少しでも受け取れて前に進んだら、数え直す
+                        if (++fails > 6) throw;   // 進まないまま何度やり直してもだめなら、あきらめる
                         if (ex is ThrottledException)
                         {
                             int cur = Volatile.Read(ref _maxActive);
@@ -510,6 +522,8 @@ public sealed class FastDownloadItem : DownloadItem
         if (code == 429 || code == 503) throw new ThrottledException();
         if (code != 206) throw new IOException("HTTP " + code);
         if (resp.Content.Headers.ContentRange?.From != c.Pos) throw new IOException("サーバーの応答が想定と違います");
+        // 全体の大きさが変わっていたら、途中でファイルが差し替わっている（新旧が混ざらないように止める）
+        if (resp.Content.Headers.ContentRange.Length is long all && all != _total) throw new IOException("途中でファイルが変わりました");
 
         await using var stream = await resp.Content.ReadAsStreamAsync(rto.Token).ConfigureAwait(false);
         while (c.Pos <= c.End)
@@ -573,7 +587,8 @@ public sealed class FastDownloadItem : DownloadItem
                     _motwFailed = !await WriteMotwAsync(result).ConfigureAwait(false);
             }
             catch (Exception ex) { Program.LogIgnored("FastDownloadItem.Finalize", ex); }
-            _finalPath = result;
+            _renameFailed = string.Equals(result, _workPath, StringComparison.OrdinalIgnoreCase) && File.Exists(_workPath);
+            if (!_renameFailed) _finalPath = result;
             Volatile.Write(ref _st, StDone);
             DisposeHttp();
             _ = _ui.BeginInvoke(new Action(() => { Refresh(); OnChanged(nameof(FileName)); }));

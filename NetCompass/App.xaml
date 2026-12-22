@@ -113,8 +113,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_8EA3C4}"/>
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_B3FFFFFF}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcFlatHoverBorder}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcFlatHoverBg}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_66A9BEDB}"/>
@@ -141,38 +141,50 @@
 
         <!-- 丸い戻る/進むボタン（白〜薄グレーの円 + 縁取りの矢印。ホバーで青く、無効時は薄いグレー） -->
         <Style x:Key="RoundNavButton" TargetType="Button">
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
+            <Setter Property="Width" Value="{DynamicResource NcNavBackSize}"/>
+            <Setter Property="Height" Value="{DynamicResource NcNavBackSize}"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Ellipse x:Name="Body" Stroke="{DynamicResource C_7C8799}" StrokeThickness="1.2" Fill="{DynamicResource C_EDEFF3}">
+                            <Ellipse x:Name="Body" Visibility="{DynamicResource NcNonMetroVis}" Stroke="{DynamicResource C_7C8799}" StrokeThickness="1.2" Fill="{DynamicResource C_EDEFF3}">
                             </Ellipse>
                             <!-- 太めの縁取り矢印。進むボタンは左右反転 -->
-                            <Path x:Name="Arrow" Data="M1,6.5 L6.5,1 L6.5,4.2 L13,4.2 L13,8.8 L6.5,8.8 L6.5,12 Z"
+                            <Path x:Name="Arrow" Visibility="{DynamicResource NcNonMetroVis}" Data="M1,6.5 L6.5,1 L6.5,4.2 L13,4.2 L13,8.8 L6.5,8.8 L6.5,12 Z"
                                   Fill="White" Stroke="{DynamicResource C_4F5B6E}" StrokeThickness="1.3" StrokeLineJoin="Round"
                                   Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
                                   RenderTransformOrigin="0.5,0.5"/>
+                            <!-- MetroUI：Windows 8 の戻る・進む（太い輪と細い矢印。ホバーで色を塗る） -->
+                            <Grid x:Name="Metro" Visibility="{DynamicResource NcMetroVis}" Background="Transparent">
+                                <Ellipse x:Name="Ring" Stroke="{DynamicResource NcNavRing}" StrokeThickness="2" Fill="Transparent"/>
+                                <TextBlock x:Name="Glyph" Text="&#xE72B;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                           Foreground="{DynamicResource NcNavRing}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Tag" Value="Forward">
+                                <Setter TargetName="Glyph" Property="Text" Value="&#xE72A;"/>
                                 <Setter TargetName="Arrow" Property="RenderTransform">
                                     <Setter.Value><ScaleTransform ScaleX="-1"/></Setter.Value>
                                 </Setter>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource NcNavAccent}"/>
+                                <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource NcNavAccent}"/>
+                                <Setter TargetName="Glyph" Property="Foreground" Value="White"/>
                                 <Setter TargetName="Body" Property="Stroke" Value="{DynamicResource C_3C6FB4}"/>
                                 <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_DDEBFA}"/>
                                 <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource C_2A5090}"/>
                                 <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource C_F2F8FF}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Metro" Property="Opacity" Value="0.7"/>
                                 <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_A9C8EE}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Metro" Property="Opacity" Value="0.25"/>
                                 <Setter TargetName="Body" Property="Stroke" Value="{DynamicResource C_C3CAD6}"/>
                                 <Setter TargetName="Body" Property="Fill" Value="{DynamicResource C_F8F9FB}"/>
                                 <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource C_C3CAD6}"/>
@@ -182,6 +194,12 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="Forward">
+                    <Setter Property="Width" Value="{DynamicResource NcNavFwdSize}"/>
+                    <Setter Property="Height" Value="{DynamicResource NcNavFwdSize}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- ===== 小さな切り替えボタン（ページ内検索のオプションなど） ===== -->

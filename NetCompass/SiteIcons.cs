@@ -56,6 +56,20 @@ public static class SiteIcons
         return img;
     }
 
+    /// <summary>保存したアイコンをすべて消す（閲覧履歴の削除と一緒に。見たサイトの跡を残さない）</summary>
+    public static void Clear()
+    {
+        Cache.Clear();
+        try
+        {
+            if (!Directory.Exists(Dir)) return;
+            foreach (var file in Directory.GetFiles(Dir, "*.png"))
+                try { File.Delete(file); }
+                catch (Exception ex) { Program.LogIgnored("SiteIcons.Clear", ex); }   // 1つ消せなくても、残りは消す
+        }
+        catch (Exception ex) { Program.LogIgnored("SiteIcons.Clear", ex); }
+    }
+
     public static void Save(string? url, ImageSource? icon)
     {
         var host = HostOf(url);

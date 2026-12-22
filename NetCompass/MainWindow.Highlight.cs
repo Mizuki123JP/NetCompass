@@ -44,7 +44,7 @@ public partial class MainWindow
             // ただし「選択したとき色パレットを出す」がオンなら、全ページに入れる（パレットを出すのはページ側のため）
             if (!tab.HighlightLive && HighlightStore.Count(key) == 0 && !App.Settings.Data.HighlightPalette) return;
             tab.HighlightLive = true;
-            _ = core.ExecuteScriptAsync(HighlightScript.Apply(key, HighlightStore.Get(key)));
+            _ = IsoWorld.EvalAsync(core, HighlightScript.Apply(key, HighlightStore.Get(key)));
         }
         catch (Exception ignoredEx1) { Program.LogIgnored("MainWindow.Highlight.ApplyHighlights", ignoredEx1); }
     }
@@ -75,7 +75,7 @@ public partial class MainWindow
                 tab.HighlightLive = true;
                 // リーダーモード中に初めて仕組みを入れたときは、本文を知らせて引き直してもらう
                 var sync = tab.ReaderOn ? "window.__ncReader&&window.__ncReader.hl&&window.__ncReader.hl();" : "";
-                var r = await core.ExecuteScriptAsync(HighlightScript.Apply(key, HighlightStore.Get(key)) + sync + (toggle ? HighlightScript.Toggle(color, selectedText) : HighlightScript.Add(color, selectedText)));
+                var r = await IsoWorld.EvalAsync(core, HighlightScript.Apply(key, HighlightStore.Get(key)) + sync + (toggle ? HighlightScript.Toggle(color, selectedText) : HighlightScript.Add(color, selectedText)));
                 StatusText.Text = r switch
                 {
                     "\"ok\"" => "ハイライトしました",
@@ -93,7 +93,7 @@ public partial class MainWindow
     /// <summary>ハイライト1か所への操作（color：色を変える / del：削除）</summary>
     private static void HighlightCommand(CoreWebView2 core, string id, string name, string? value = null)
     {
-        try { _ = core.ExecuteScriptAsync(HighlightScript.Command(id, name, value)); }
+        try { _ = IsoWorld.EvalAsync(core, HighlightScript.Command(id, name, value)); }
         catch (Exception ignoredEx3) { Program.LogIgnored("MainWindow.Highlight.HighlightCommand", ignoredEx3); }
     }
 
@@ -103,14 +103,14 @@ public partial class MainWindow
         if (key == null || HighlightStore.Count(key) == 0) { StatusText.Text = "このページにハイライトはありません"; return; }
         if (!RetroMessage.Show(this, "このページのハイライトをすべて削除しますか？", "ハイライト", true)) return;
         HighlightStore.Clear(key);
-        _ = core.ExecuteScriptAsync(HighlightScript.Command(null, "delAll"));
+        _ = IsoWorld.EvalAsync(core, HighlightScript.Command(null, "delAll"));
         StatusText.Text = "このページのハイライトを削除しました";
     }
 
     /// <summary>右クリックした位置にあるハイライトを、ページに問い合わせる（無ければ null）。ページが応えないときは待たずに null</summary>
     private static async Task<(string? Id, string? Color)> QueryHighlightHit(CoreWebView2 core)
     {
-        var task = core.ExecuteScriptAsync(HighlightScript.Context);
+        var task = IsoWorld.EvalAsync(core, HighlightScript.Context);
         if (await Task.WhenAny(task, Task.Delay(400)) != task) return (null, null);
         var json = await task;
         if (string.IsNullOrEmpty(json) || json == "null") return (null, null);
@@ -150,7 +150,7 @@ public partial class MainWindow
                     var tcore = t.WebView.CoreWebView2;
                     if (tcore == null) continue;
                     if (on && !t.HighlightLive) w.ApplyHighlights(t, tcore);   // まだ仕組みを入れていないページには、ここで入れる
-                    else _ = tcore.ExecuteScriptAsync(HighlightScript.SetPalette(on));
+                    else _ = IsoWorld.EvalAsync(tcore, HighlightScript.SetPalette(on));
                 }
                 catch (Exception ex) { Program.LogIgnored("MainWindow.Highlight.HighlightPalette_Click", ex); }
             }
@@ -169,24 +169,6 @@ public partial class MainWindow
             root.Items.Add(mi);
         }
         return root;
-    }
-
-    /// <summary>Alt+H だけを受ける、ごく小さなスクリプトをページの読み込み時に入れる（ハイライトを1つも引いていないページでも Alt+H を使えるように）。
-    /// 受け取った側（HighlightShortcut）が、必要になった時点でハイライトの仕組みを入れる</summary>
-    private static async Task HookHighlightKeyAsync(CoreWebView2 core)
-    {
-        try
-        {
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                "(function(){if(window!==window.top)return;"
-                + "window.addEventListener('keydown',function(e){"
-                + "if(e.altKey&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey&&e.code==='KeyH'&&!e.repeat){"
-                + "var a=document.activeElement;"
-                + "if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName||'')))return;"
-                + "e.preventDefault();e.stopPropagation();"
-                + "try{window.chrome.webview.postMessage({t:'hlKey'});}catch(_){}}},true);})();");
-        }
-        catch (Exception ex) { Program.LogIgnored("MainWindow.Highlight.HookHighlightKeyAsync", ex); }
     }
 
     private long _hlKeyTick;

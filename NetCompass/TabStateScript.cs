@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace NetCompass;
 
@@ -54,6 +54,10 @@ public static class TabStateScript
         if(el.parentElement && el.parentElement.isContentEditable) continue;   // 入れ子の編集領域は外側だけ見る
         if((el.textContent || '').trim() !== '') return true;
       }
+    }
+    var all = doc.querySelectorAll('*');
+    for(var k = 0; k < all.length; k++){
+      if(all[k].shadowRoot && dirtyIn(all[k].shadowRoot, depth)) return true;
     }
     if(depth < 3){
       var frames = doc.querySelectorAll('iframe, frame');

@@ -18,6 +18,7 @@ public partial class MainWindow
     // ───────── セッション（開いていたタブの保存と復元） ─────────
 
     private static bool _sessionHandled;
+    private static bool _exiting;   // 終了処理中（全ウィンドウ分を保存したあと）。閉じていく途中の状態で上書きしない
     private readonly bool _empty;
     private bool _restoring;
     private bool _windowClosed;   // このウィンドウが閉じられたあと（待っていた処理が戻ってきたときの確認用）
@@ -31,6 +32,21 @@ public partial class MainWindow
         _sessionHandled = false;
         _startupClean = null;
     }
+
+    /// <summary>
+    /// アプリを終了する直前（Shutdown の前）に呼ぶ。全ウィンドウのタブをいちど保存し、そのあとの保存を止める。
+    /// Shutdown はウィンドウを1つずつ閉じるため、止めないと、最後に閉じたウィンドウのタブだけが残る
+    /// </summary>
+    internal static void SaveAllForExit()
+    {
+        if (_exiting) return;
+        try { Application.Current.Windows.OfType<MainWindow>().FirstOrDefault(w => !w.IsStealth && (MiniViewWindow.NormalTabs().Count > 0 || (!w.IsHiddenHost && w._tabs.Count > 0)))?.SaveSession(); }
+        catch (Exception ex) { Program.LogIgnored("MainWindow.SaveAllForExit", ex); }
+        _exiting = true;
+    }
+
+    /// <summary>終了が取り消されたので、ふだんの保存に戻す</summary>
+    internal static void CancelExit() => _exiting = false;
 
     private async Task StartupAsync()
     {
@@ -54,9 +70,8 @@ public partial class MainWindow
             var ss = App.Settings.Data.StartupTabSet;
             if (!string.IsNullOrEmpty(ss) && TabSetStore.Find(ss) is { Items.Count: > 0 } found) startupSet = found;
             // 「起動時に開くタブセット」を指定しているときは、前回のタブの復元の代わりに、そのタブセットで始める
-            if (startupSet != null) data = null;
-            // 「前回のタブを復元する」がオフでも、ピン留めしたタブだけは必ず復元する
-            else if (data != null && !App.Settings.Data.RestoreSession)
+            // タブセットで始めるときも、「前回のタブを復元する」がオフのときも、ピン留めしたタブだけは必ず復元する
+            if (data != null && (startupSet != null || !App.Settings.Data.RestoreSession))
             {
                 data = OnlyPinned(data);
                 onlyPinned = true;
@@ -97,6 +112,7 @@ public partial class MainWindow
                     if (rt.WebView.CoreWebView2 is { } lockCore) ApplyNavLock(rt, lockCore);
                     rt.IsProtected = data.Protected.Contains(i);
                     rt.IsPinned = data.Pinned.Contains(i);   // 保護の状態を入れたあとにピン留め（解除時に元へ戻せるように）
+                    rt.PinSetUrl = data.PinSources.GetValueOrDefault(i);
                 }
                 BrowserTab? selTab = null;
                 if (!onlyPinned && _tabs.Count > 0)
@@ -118,9 +134,14 @@ public partial class MainWindow
 
         // 渡されたものがあれば、それを新しいタブで開く（前回のタブがあれば、その後ろに足す）
         bool openedSet = false;
-        if (startupSet != null) { await OpenTabSetAsync(startupSet, false); openedSet = _tabs.Count > 0; }
+        if (startupSet != null)
+        {
+            int pinnedOnly = _tabs.Count;   // 先に復元したピン留めタブの数
+            openedSet = await OpenTabSetAsync(startupSet, false, skipOpenPinned: true) || _tabs.Count > pinnedOnly;
+        }
         if (targets.Count > 0) await OpenTargetsAsync(targets);
         else if (!restored && !openedSet) await AddTabAsync(App.Settings.Data.HomeUrl);
+        if (_current == null && _tabs.Count > 0 && !_windowClosed) Select(_tabs[0]);   // ピン留めだけが並んだときも、どれかを選ぶ
 
         // 読み込めなかったデータファイルがあれば、別名で取っておいたことを1回だけ知らせる（JsonFile.cs）
         var setAside = JsonFile.TakeQuarantined();
@@ -155,6 +176,7 @@ public partial class MainWindow
             if (src.Protected.Contains(i)) d.Protected.Add(d.Urls.Count);
             if (src.NavLocked.Contains(i)) d.NavLocked.Add(d.Urls.Count);
             d.Pinned.Add(d.Urls.Count);
+            if (src.PinSources.TryGetValue(i, out var from)) d.PinSources[d.Urls.Count] = from;
             d.Urls.Add(src.Urls[i]);
             d.Titles.Add(i < src.Titles.Count ? src.Titles[i] : "");
         }
@@ -183,7 +205,9 @@ public partial class MainWindow
     /// </summary>
     private void SaveSession()
     {
-        if (IsStealth || IsHiddenHost || _restoring || _tabs.Count == 0) return;
+        if (_exiting || IsStealth || _restoring) return;
+        var miniTabs = MiniViewWindow.NormalTabs();
+        if ((IsHiddenHost || _tabs.Count == 0) && miniTabs.Count == 0) return;
         var wins = Application.Current.Windows.OfType<MainWindow>().Where(w => !w.IsStealth && !w.IsHiddenHost && w._tabs.Count > 0).ToList();
         if (!wins.Contains(this)) wins.Add(this);
         if (wins.Any(w => w._restoring)) return;
@@ -191,6 +215,18 @@ public partial class MainWindow
         var selWin = _activationOrder.LastOrDefault(w => wins.Contains(w)) ?? this;
         var data = new SessionData();
         foreach (var w in wins) w.AppendTabsTo(data, w == selWin);
+        // MiniView に出しているタブも保存する（次回は普通のタブとして戻る）
+        foreach (var t in miniTabs)
+        {
+            var url = TabUrl(t);
+            if (string.IsNullOrEmpty(url) || url == "about:blank" || url.StartsWith("data:")) continue;
+            if (t.ProtectedBeforePin) data.Protected.Add(data.Urls.Count);
+            if (t.IsPinned) data.Pinned.Add(data.Urls.Count);
+            if (t.IsPinned && t.PinSetUrl != null) data.PinSources[data.Urls.Count] = t.PinSetUrl;
+            if (t.IsNavLocked) data.NavLocked.Add(data.Urls.Count);
+            data.Urls.Add(url);
+            data.Titles.Add(t.Title);
+        }
         SessionStore.Save(data);
     }
 
@@ -211,6 +247,7 @@ public partial class MainWindow
             lastSaved = data.Urls.Count;
             if (t.ProtectedBeforePin) data.Protected.Add(data.Urls.Count);
             if (t.IsPinned) data.Pinned.Add(data.Urls.Count);
+            if (t.IsPinned && t.PinSetUrl != null) data.PinSources[data.Urls.Count] = t.PinSetUrl;
             if (t.IsNavLocked) data.NavLocked.Add(data.Urls.Count);
             data.Urls.Add(url);
             data.Titles.Add(t.Title);

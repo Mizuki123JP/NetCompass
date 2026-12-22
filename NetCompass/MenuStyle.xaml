@@ -166,7 +166,7 @@
 
 <ControlTemplate x:Key="NcMenuBarItemTemplate" TargetType="MenuItem">
     <Grid SnapsToDevicePixels="True">
-        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="6,2">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" Padding="6,2">
             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
         </Border>
         <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False"

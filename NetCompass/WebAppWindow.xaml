@@ -24,7 +24,7 @@
                         FontSize="11" Content="&#xE73F;" ToolTip="MiniViewで表示" Click="Mini_Click"/>
                 <!-- アプリの範囲の外のページを開いているときだけ、接続先を知らせる（ログイン画面の偽装対策） -->
                 <StackPanel x:Name="OutOfScope" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed">
-                    <TextBlock Text="アプリの外のページ: " Foreground="{DynamicResource C_4B5A75}"/>
+                    <TextBlock x:Name="ScopeLabel" Text="アプリの外のページ: " Foreground="{DynamicResource C_4B5A75}"/>
                     <TextBlock x:Name="HostText" Foreground="{DynamicResource C_16233B}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </DockPanel>
