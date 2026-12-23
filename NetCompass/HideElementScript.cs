@@ -11,7 +11,8 @@ public static class HideElementScript
         + System.Text.Json.JsonSerializer.Serialize(rules) + ");";
 
     /// <summary>モード開始。save が true のときは、隠した要素を C# 側に通知して保存する</summary>
-    public static string Start(bool save) => "window.__ncHideSave=" + (save ? "true" : "false") + ";" + Js;
+    public static string Start(bool save) => "window.__ncHideSave=" + (save ? "true" : "false") + ";window.__ncHideAccent="
+        + System.Text.Json.JsonSerializer.Serialize(ThemeManager.CurrentAccent is { } a ? "#" + a : "") + ";" + Js;
 
     private const string Js = """
 (function(){
@@ -24,6 +25,11 @@ var box=document.createElement('div');
 box.style.cssText='position:fixed;z-index:2147483646;pointer-events:none;background:rgba(255,80,80,.25);outline:2px solid #D00;display:none;';
 var bar=document.createElement('div');
 bar.style.cssText='position:fixed;z-index:2147483647;left:50%;top:8px;transform:translateX(-50%);background:#ECE9D8;color:#000;border:2px outset #fff;padding:4px 12px;font:12px sans-serif;pointer-events:none;';
+var accent=window.__ncHideAccent;
+if(accent){   // MetroUI テーマ：上端いっぱいのアクセント色の帯。選択中の枠も同じ色
+bar.style.cssText='all:initial;position:fixed;z-index:2147483647;left:0;right:0;top:0;background:'+accent+';color:#fff;padding:10px 16px;font:14px "Segoe UI","Yu Gothic UI",sans-serif;text-align:center;pointer-events:none;';
+box.style.outline='2px solid '+accent;box.style.background=accent+'40';
+}
 bar.textContent='選択して要素を非表示'+(save?'（このサイトで保存）':'')+'： クリックで非表示 / Ctrl+Z で元に戻す / Esc で終了';
 var root=document.documentElement;
 root.appendChild(box);root.appendChild(bar);

@@ -34,6 +34,9 @@ public static class ThemeManager
 
     public static bool IsMetro => CurrentTheme?.Accent != null;
 
+    /// <summary>MetroUI のアクセント色（RRGGBB）。ほかのテーマでは null</summary>
+    public static string? CurrentAccent => CurrentTheme?.Accent;
+
     /// <summary>MetroUI のときは、内蔵ページの CSS を合わせる（グラデーションは先頭の色の単色に、フォントは Segoe UI が基本）</summary>
     public static string MetroCss(string html)
     {
@@ -41,6 +44,50 @@ public static class ThemeManager
         html = System.Text.RegularExpressions.Regex.Replace(html, @"linear-gradient\((#[0-9A-Fa-f]+),\s*#[0-9A-Fa-f]+\)", "$1");
         return System.Text.RegularExpressions.Regex.Replace(html, @"font-family:\s*Meiryo[^;}]*",
             "font-family: \"Segoe UI\", \"Yu Gothic UI\", Meiryo, sans-serif");
+    }
+
+    /// <summary>
+    /// 接続エラー画面と netcompass:// のページ用。MetroCss に加えて、CSS の青系の色をアクセント色と無彩色にし、
+    /// 影なし・単色の平らな見た目にする（ドット絵などの style の外の色は変えない）
+    /// </summary>
+    public static string MetroPageCss(string html)
+    {
+        if (CurrentTheme?.Accent is not { } accent) return html;
+        html = System.Text.RegularExpressions.Regex.Replace(MetroCss(html), @"<style>.*?</style>",
+            style => System.Text.RegularExpressions.Regex.Replace(style.Value, @"#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![\w-])", m =>
+            {
+                var hex = m.Groups[1].Value;
+                if (hex.Length == 3) hex = string.Concat(hex.Select(c => new string(c, 2)));
+                return "#" + MapHex(hex);
+            }), System.Text.RegularExpressions.RegexOptions.Singleline);
+
+        var a = "#" + accent;
+        var css = "<style>"
+            + "html,body{background:#fff}"
+            + "h1,h2{font-family:'Segoe UI Light','Segoe UI','Yu Gothic UI Light',sans-serif;font-weight:300}"
+            + "h1,h2,.panel h2{color:" + a + "}"
+            + "button,a.btn,form button{border:2px solid #333;background:#fff;color:#333;border-radius:0}"
+            + "button:hover,a.btn:hover,a.btn.main,form button,form button:hover{border-color:" + a + ";background:" + a + ";color:#fff}"
+            + "a.btn.main:hover,form button:hover{opacity:.85}"
+            + "input:focus{outline:0;border-color:" + a + "}"
+            + "form,form:focus-within,#sug{box-shadow:none}"
+            + "form{border:2px solid #ABABAB}form:focus-within{border-color:" + a + "}"
+            + "table,.box,.panel{border-color:#D4D4D4}"
+            // ここからポータル（netcompass://newtab）：白地・枠なし。見出しは細字、項目は平らなタイル
+            + "body,button,input,select{font-family:'Segoe UI','Meiryo UI',sans-serif}"
+            + "#top,#bar{background:#fff;border:0}"
+            + "#top .in{width:calc(100% - 48px);max-width:912px;padding:36px 0 12px;border-bottom:2px solid " + a + "}"
+            + "#top h1{color:#222;font-family:'Segoe UI Light','Yu Gothic UI Light',sans-serif;font-weight:300;font-size:42px}"
+            + "#top .hato{margin-bottom:-12px}"   // Noa の足を、見出しの下の線の上にそろえる
+            + "#bar .in{padding-top:24px;padding-bottom:8px}"
+            + "form button{font-weight:normal;border-width:0}"
+            + ".panel{border:0}.panel h2{background:none;border:0;padding:0 0 8px;font-size:24px;font-weight:300}"
+            + ".panel ul,.panel ul.chips{padding:0;gap:8px}"
+            + ".panel li a,.tiles li a,.chips li a{background:#F2F2F2;border:2px solid transparent;padding:10px 12px}"
+            + ".panel li a:hover,.panel li a:focus-visible{background:#E5E5E5;border-color:" + a + "}"
+            + ".empty{padding-left:0}"
+            + "</style>";
+        return html.Replace("</head>", css + "</head>");
     }
 
     /// <summary>テーマを切り替えたあと（画面側で、コードから設定したアイコンなどを更新するため）</summary>
@@ -199,7 +246,7 @@ public static class ThemeManager
         "TitleBarActive", "TitleBarInactive", "W2kCloseFg",
         "NcTitleFg", "NcTitleFgInactive", "NcCapFg", "NcCapRadius", "NcCapBorder", "NcCapHoverBorder", "NcCapPressBorder", "NcFrameBrush",
         "NcCloseBorder", "NcCloseHoverBorder", "NcClosePressBorder",
-        "NcFileBg", "NcFileFg", "NcStatusBg", "NcTabFill", "NcTabFillFg", "NcTabMultiBg", "NcTabEdge", "NcTabLine", "NcFlatHoverBg", "NcFlatHoverBorder", "NcNavRing", "NcNavAccent", "NcMetroVis", "NcNonMetroVis", "NcTitleAlign", "NcTitleMargin", "NcTabLineH", "NcTabH", "NcTabSelH", "NcTabMargin", "NcTabEdgeT", "NcTabSelEdgeT", "NcNewTabMargin", "NcNavBackSize", "NcNavFwdSize", "NcShadowBlur", "NcShadowDepth", "NcShadowOpacity",
+        "NcFileBg", "NcFileFg", "NcStatusBg", "NcMenuOpenEdge", "NcMenuOpenPad", "NcMenuBg", "NcMenuBorder", "NcMenuHoverBg", "NcMenuHoverBorder", "NcMenuOpenBg", "NcMenuOpenBorder", "NcMenuGesture", "NcMenuSep", "NcContextSep", "NcTabFill", "NcTabFillFg", "NcTabMultiBg", "NcTabEdge", "NcTabLine", "NcFlatHoverBg", "NcFlatHoverBorder", "NcNavRing", "NcNavAccent", "NcMetroVis", "NcNonMetroVis", "NcWin8Vis", "NcNotWin8Vis", "NcTitleAlign", "NcTitleMargin", "NcTabLineH", "NcTabH", "NcTabSelH", "NcTabMargin", "NcTabEdgeT", "NcTabSelEdgeT", "NcNewTabMargin", "NcNavBackSize", "NcNavFwdSize", "NcShadowBlur", "NcShadowDepth", "NcShadowOpacity",
         "CapBtnNormal", "CapBtnHover", "CapBtnPressed", "CapCloseNormal", "CapCloseHover", "CapClosePressed",
     }.Concat(MetroIcons.Keys).ToArray();   // MetroUI のアイコンも、外れたら取り除く
 
@@ -337,6 +384,19 @@ public static class ThemeManager
         foreach (var k in new[] { "NcTabFill", "NcTabLine", "NcNavAccent" }) Paint(k, accent);
         Paint("NcTabFillFg", Colors.White);
         Paint("NcStatusBg", Parse("F3F3F3"));
+        // メニュー（Office 2013 風）：白地に薄い灰色の 1px の枠。選んでいる項目は、枠なしの淡いアクセント色
+        var menuHover = Mix(accent, Colors.White, 0.78);
+        res["NcMenuOpenEdge"] = new Thickness(1, 1, 1, 0);   // 下の線は、一覧の上の枠 1 本だけにする
+        res["NcMenuOpenPad"] = new Thickness(6, 2, 6, 3);    // 消した線の分を足して、大きさは変えない
+        Paint("NcMenuBg", Colors.White);
+        Paint("NcMenuBorder", Parse("C6C6C6"));
+        Paint("NcMenuHoverBg", menuHover);
+        Paint("NcMenuHoverBorder", menuHover);
+        Paint("NcMenuOpenBg", Colors.White);          // 開いているメニューの見出しは、一覧とつながって見える白
+        Paint("NcMenuOpenBorder", Parse("C6C6C6"));
+        Paint("NcMenuGesture", Parse("777777"));
+        Paint("NcMenuSep", Parse("E1E1E1"));
+        Paint("NcContextSep", Parse("E1E1E1"));
         Paint("NcTabEdge", Parse("9A9A9A"));
         Paint("NcTabMultiBg", Mix(accent, Colors.White, 0.80));   // まとめて選択したタブは淡い色
         Paint("NcFlatHoverBg", Color.FromArgb(0x26, 0x00, 0x00, 0x00));
@@ -379,18 +439,21 @@ public static class ThemeManager
         }
         else
         {
-            // 高さ 30 のタイトルバーの中で上下の中央に置き、右端も少し空ける（右上の角に張り付かないように）
-            res["NcCapW"] = 30.0;
-            res["NcCapH"] = 21.0;
-            res["NcCapCloseW"] = 48.0;
-            res["NcCapPanelMargin"] = new Thickness(0, 4, 6, 0);
-            res["NcCapPanelMaxMargin"] = new Thickness(0, 4, 6, 0);   // 最大化中は閉じるの当たり判定（画面の角まで）
-            res["NcCapMaxBtnMargin"] = new Thickness(0, 4, 0, 0);
+            // Windows 8.1 型の形と大きさ（幅は最小化・最大化が 27、閉じるが 45、高さは 20）。
+            // 高さ 30 のタイトルバーの上下中央に置き、記号の高さをタイトルの文字にそろえる
+            res["NcCapW"] = 27.0;
+            res["NcCapH"] = 20.0;
+            res["NcCapCloseW"] = 45.0;
+            res["NcCapPanelMargin"] = new Thickness(0, 5, 0, 0);
+            res["NcCapPanelMaxMargin"] = new Thickness(0, 5, 5, 0);   // 最大化中も右は通常の枠と同じ 5 空ける（当たり判定は画面の角まで）
+            res["NcCapMaxBtnMargin"] = new Thickness(0, 5, 0, 0);
+            res["NcWin8Vis"] = Visibility.Visible;
+            res["NcNotWin8Vis"] = Visibility.Collapsed;
         }
         res["NcMiniCapW"] = 26.0;
-        res["NcMiniCapH"] = 23.0;
+        res["NcMiniCapH"] = 20.0;
         res["NcMiniCloseW"] = 34.0;
-        res["NcMiniPanelMargin"] = new Thickness(0);
+        res["NcMiniPanelMargin"] = new Thickness(0, 2, 0, 0);
     }
 
     /// <summary>独自タイトルバーのウィンドウに付ける WindowChrome（キャプションの高さ・リサイズ枠をテーマに合わせる）</summary>

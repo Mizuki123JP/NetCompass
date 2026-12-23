@@ -139,7 +139,12 @@ public class SettingsData
     public bool DisableQuic { get; set; } = false;   // QUIC（HTTP/3）を使わない（一部のサイトにつながりにくいとき用）
     public bool NavigationClickSound { get; set; } = false;   // ページを移動するときにクリック音を鳴らす
     public bool HighlightDomain { get; set; } = true;   // アドレスバーのドメインを濃く表示する
+    public string StatusBarMode { get; set; } = "Show";   // ステータスバー：Show / Auto（必要な時だけ）/ Hide
     public bool SystemTitleBar { get; set; } = false;   // タイトルバーを Windows 標準のデザインにする
+    public bool HideMenuBar { get; set; } = false;          // メニューバーを隠す（MetroUI 以外のテーマ）
+    public bool HideMenuBarMetro { get; set; } = true;      // メニューバーを隠す（MetroUI テーマ）
+    public bool ShowMenuMoreButton { get; set; } = true;   // メニューバーを隠している間、ツールバーの右端に「…」を出す
+    public bool MetroMenuStagger { get; set; } = false;     // MetroUI で、隠したメニューバーを項目が順に現れる動きにする（オフはアプリバー風）
     public bool MetroFilledFileMenu { get; set; } = true;   // MetroUI テーマで「ファイル」メニューを色で塗る
     public bool MetroWin10Caption { get; set; } = false;    // MetroUI テーマの適用中は、最小化・最大化・閉じるを Windows 10 型にする
     public bool DisableSmoothScroll { get; set; } = false;   // なめらかスクロールを使わない
@@ -217,6 +222,7 @@ public class SettingsData
         if (WatchEmailTo.Length > 1000) WatchEmailTo = WatchEmailTo[..1000];
         WatchEmailPort = Math.Clamp(WatchEmailPort, 1, 65535);
         if (WatchWebhookKind is not ("Discord" or "Slack")) WatchWebhookKind = "Discord";
+        if (StatusBarMode is not ("Show" or "Auto" or "Hide")) StatusBarMode = "Show";
         if (!ReaderScript.Themes.Any(t => t.Key == ReaderTheme)) ReaderTheme = "Sepia";
         if (!ReaderScript.Fonts.Any(f => f.Key == ReaderFont)) ReaderFont = "Mincho";
         if (ReaderAlign is not ("Justify" or "Left")) ReaderAlign = "Justify";

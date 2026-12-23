@@ -87,7 +87,7 @@ public partial class PopupWindow : Window
     }
 
     private bool HasActiveDownload()
-        => App.Downloads.Any(d => d.InProgress && ReferenceEquals(d.OwnerTab, _dlTab));
+        => App.Downloads.Any(d => d.InProgress && (ReferenceEquals(d.OwnerTab, _dlTab) || (d is FastDownloadItem && ReferenceEquals(d.StartedFrom, _dlTab))));
 
     private async Task CloseWhenDownloadDoneAsync()
     {

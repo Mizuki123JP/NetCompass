@@ -589,10 +589,14 @@ public partial class MiniViewWindow : Window
                 if (!_watchFocused) { _watchFocused = true; Tab.WebView.Visibility = Visibility.Visible; }
                 if (!_watchCycleReported)
                 {
+                    // 見ている（前面で、最小化されていない）ときは記録だけ。見ていないときは、背景の確認と同じ方法で
+                    // 確かめ直し、読み込めない・見つからないが続けば通知する。確認中で頼めなかったときは、次の回にやり直す
+                    bool looking = IsActive && WindowState != WindowState.Minimized;
+                    if (looking) WatchService.ApplyResult(_watchId, "notfound", null, silent: true);
+                    else if (!WatchService.CheckFromLiveView(_watchId, false)) return;
                     _watchCycleReported = true;
                     _watchLost = true;
                     _watchNote = "（場所が見つかりません）";
-                    WatchService.ApplyResult(_watchId, "notfound", null, silent: true);
                     RefreshAll();
                 }
             }

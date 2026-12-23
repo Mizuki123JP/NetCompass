@@ -111,7 +111,21 @@ internal static class PdfViewerHost
         // スクロールバーの CSS は取り除く（テーマ色を入れたものを ScrollBarScript が付ける）
         string html = Encoding.UTF8.GetString(Resource("viewer.html"));
         int a = html.IndexOf(ScrollBarMark, StringComparison.Ordinal);
-        return html.Remove(a, html.IndexOf("</style>", a, StringComparison.Ordinal) - a).Replace("__TOKEN__", token);
+        return html.Remove(a, html.IndexOf("</style>", a, StringComparison.Ordinal) - a).Replace("__TOKEN__", token).Replace("</style>", MetroCss() + "</style>");
+    }
+
+    /// <summary>MetroUI テーマのときのビューワーの見た目（白と薄いグレーの平らな面に、アクセント色）</summary>
+    private static string MetroCss()
+    {
+        if (ThemeManager.CurrentAccent is not { } accent) return "";
+        var a = "#" + accent;
+        return "\nbody{background:#e6e6e6;font-family:'Segoe UI','Yu Gothic UI',sans-serif}"
+            + "#bar,#side{background:#f2f2f2;border-color:#dadada;color:#222}"
+            + "button,input{border-color:transparent;color:#222}input{border-color:#ababab}input:focus{outline:0;border-color:" + a + "}"
+            + "button:hover{background:#d4d4d4}button:active{background:" + a + ";color:#fff}"
+            + ".sep{background:#c6c6c6}"
+            + "#imgMenu,#pdfsearch{background:#fff;border-color:#c6c6c6;color:#222}#imgMenu button{border-color:#e1e1e1}"
+            + ".th{color:#444}.th div{border-color:#c6c6c6}.th.on{background:" + a + ";color:#fff}\n";
     }
 
     private static async Task OnPaused(CoreWebView2 core, State state, string json)

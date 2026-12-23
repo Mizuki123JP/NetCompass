@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         TabBarGrid.PreviewMouseWheel += TabBar_MouseWheel;
         InitTabGroups();
         InitTheme();
+        InitMenuBar();   // 「メニューバーを隠す」（テーマの適用に合わせる）
         InitCaptionHover();
         FavBar.ItemsSource = App.Favorites.BarItems;
         App.Favorites.BarItems.CollectionChanged += FavBarItems_Changed;
@@ -155,7 +156,7 @@ public partial class MainWindow : Window
     /// <summary>このウィンドウのタイマーをすべて止める（ウィンドウが閉じられたとき）</summary>
     private void StopAllTimers()
     {
-        foreach (var t in new DispatcherTimer?[] { _fsTimer, _sleepTimer, _progressTimer, _suggestTimer, _addrSearchTimer, _findTimer, _capShowTimer, _capWatchTimer, _ctrlWPoll })
+        foreach (var t in new DispatcherTimer?[] { _fsTimer, _sleepTimer, _progressTimer, _suggestTimer, _addrSearchTimer, _findTimer, _capShowTimer, _capWatchTimer, _ctrlWPoll, _menuKeyTimer })
         {
             try { t?.Stop(); } catch (Exception ex) { Program.LogIgnored("MainWindow.StopAllTimers", ex); }
         }
@@ -565,7 +566,8 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         => HasActiveDownload(tab) && Application.Current.Windows.OfType<MainWindow>().Any(x => x.IsLoaded && x.IsStealth == tab.IsStealth);
 
     private static bool HasActiveDownload(BrowserTab tab)
-        => App.Downloads.Any(d => d.InProgress && ReferenceEquals(d.OwnerTab, tab));
+        // 高速ダウンロードは OwnerTab を持たないが、Cookie を取り直すためにタブの WebView2 が要るので StartedFrom も見る
+        => App.Downloads.Any(d => d.InProgress && (ReferenceEquals(d.OwnerTab, tab) || (d is FastDownloadItem && ReferenceEquals(d.StartedFrom, tab))));
 
     private async Task DisposeWhenDownloadsDoneAsync(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv)
     {
@@ -734,7 +736,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         if (url == StealthPage.Marker)
         {
             tab.ShowingStealthStart = true;
-            core.NavigateToString(ThemeManager.MetroCss(StealthPage.Html));
+            core.NavigateToString(StealthPage.Html);
             return;
         }
 
@@ -758,7 +760,9 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
     {
         try
         {
-            if (tab.WebView.CoreWebView2 is { } core) core.Settings.IsStatusBarEnabled = !StatusBarBorder.IsVisible;
+            // 「必要な時だけ」は独自の表示を使う。全画面中は、どの設定でも WebView2 標準の表示
+            if (tab.WebView.CoreWebView2 is { } core) core.Settings.IsStatusBarEnabled = !StatusBarBorder.IsVisible
+                && !(StatusBarMode == "Auto" && WindowStyle != WindowStyle.None);
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.SyncWebStatusBar", ex); }
     }
@@ -781,6 +785,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         EventHandler changed = (_, _) => { timer.Stop(); timer.Start(); };
         property.AddValueChanged(StatusText, changed);
         Closed += (_, _) => { timer.Stop(); property.RemoveValueChanged(StatusText, changed); };
+        InitStatusBarMode();
     }
 
     private void WireCore(BrowserTab tab, CoreWebView2 core, Microsoft.Web.WebView2.Wpf.WebView2 wv)
@@ -1199,7 +1204,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (tab == _current)
                 StatusText.Text = string.IsNullOrEmpty(core.StatusBarText) ? "完了" : core.StatusBarText;
         };
-        wv.ZoomFactorChanged += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || tab.WebView != wv) return; OnZoomChanged(tab, wv); if (tab == _current) { UpdateZoomText(); Dispatcher.BeginInvoke(new Action(() => { if (tab == _current) UpdateZoomText(); }), System.Windows.Threading.DispatcherPriority.ContextIdle); } };
+        wv.ZoomFactorChanged += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || tab.WebView != wv) return; bool byUser = tab.ProgrammaticZoom is not { } own || Math.Abs(own - Math.Round(wv.ZoomFactor, 3)) >= 0.001; OnZoomChanged(tab, wv); if (tab == _current) { if (byUser) ShowZoomStatus(wv.ZoomFactor); UpdateZoomText(); Dispatcher.BeginInvoke(new Action(() => { if (tab == _current) UpdateZoomText(); }), System.Windows.Threading.DispatcherPriority.ContextIdle); } };
     }
 
     /// <summary>自作ポータル（netcompass://newtab）を表示する。毎回その場で組み立てるので、いつも最新の内容になる</summary>

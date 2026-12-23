@@ -12,7 +12,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" Padding="2">
+                    <Border Background="{DynamicResource NcMenuBg}" BorderBrush="{DynamicResource NcMenuBorder}" BorderThickness="1" Padding="2">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     </Border>
                 </ControlTemplate>
@@ -43,7 +43,7 @@
                                         <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}"
-                                                   Foreground="{DynamicResource C_6B7A94}" VerticalAlignment="Center" Margin="24,0,10,0"/>
+                                                   Foreground="{DynamicResource NcMenuGesture}" VerticalAlignment="Center" Margin="24,0,10,0"/>
                                         <!-- サブメニューの矢印（子項目があるときだけ表示） -->
                                         <Path x:Name="SubmenuArrow" Grid.Column="2" Data="M0,0 L4,4 L0,8 Z"
                                               Fill="{DynamicResource C_26364F}" Visibility="Collapsed"
@@ -55,7 +55,7 @@
                                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                                        Placement="Right" HorizontalOffset="-2" VerticalOffset="-2"
                                        PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
-                                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" Padding="2"
+                                    <Border Background="{DynamicResource NcMenuBg}" BorderBrush="{DynamicResource NcMenuBorder}" BorderThickness="1" Padding="2"
                                             SnapsToDevicePixels="True">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
                                                         SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
@@ -71,12 +71,12 @@
                                     <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuHoverBg}"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuHoverBorder}"/>
                                 </Trigger>
                                 <Trigger Property="IsSubmenuOpen" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuHoverBg}"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuHoverBorder}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource C_A3ADBF}"/>
@@ -95,7 +95,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Separator">
-                            <Rectangle Height="1" Fill="{DynamicResource C_D5DCE8}" Margin="26,3,4,3" SnapsToDevicePixels="True"/>
+                            <Rectangle Height="1" Fill="{DynamicResource NcContextSep}" Margin="26,3,4,3" SnapsToDevicePixels="True"/>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -120,7 +120,7 @@
                                         <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
                                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
                                         <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}"
-                                                   Foreground="{DynamicResource C_6B7A94}" VerticalAlignment="Center" Margin="24,0,10,0"/>
+                                                   Foreground="{DynamicResource NcMenuGesture}" VerticalAlignment="Center" Margin="24,0,10,0"/>
                                         <!-- サブメニューの矢印（子項目があるときだけ表示） -->
                                         <Path x:Name="SubmenuArrow" Grid.Column="2" Data="M0,0 L4,4 L0,8 Z"
                                               Fill="{DynamicResource C_26364F}" Visibility="Collapsed"
@@ -132,7 +132,7 @@
                                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                                        Placement="Right" HorizontalOffset="-2" VerticalOffset="-2"
                                        PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
-                                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" Padding="2"
+                                    <Border Background="{DynamicResource NcMenuBg}" BorderBrush="{DynamicResource NcMenuBorder}" BorderThickness="1" Padding="2"
                                             SnapsToDevicePixels="True">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
                                                         SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
@@ -148,12 +148,12 @@
                                     <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuHoverBg}"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuHoverBorder}"/>
                                 </Trigger>
                                 <Trigger Property="IsSubmenuOpen" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuHoverBg}"/>
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuHoverBorder}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Foreground" Value="{DynamicResource C_A3ADBF}"/>
@@ -173,7 +173,7 @@
                IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                Placement="Bottom"
                PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
-            <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_7F8FA9}" BorderThickness="1" Padding="2"
+            <Border Background="{DynamicResource NcMenuBg}" BorderBrush="{DynamicResource NcMenuBorder}" BorderThickness="1" Padding="2"
                     SnapsToDevicePixels="True">
                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
                                 SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
@@ -182,12 +182,14 @@
     </Grid>
     <ControlTemplate.Triggers>
         <Trigger Property="IsHighlighted" Value="True">
-            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuHoverBg}"/>
+            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuHoverBorder}"/>
         </Trigger>
         <Trigger Property="IsSubmenuOpen" Value="True">
-            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
-            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_A9C3E8}"/>
+            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NcMenuOpenBg}"/>
+            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcMenuOpenBorder}"/>
+            <Setter TargetName="Bd" Property="BorderThickness" Value="{DynamicResource NcMenuOpenEdge}"/>
+            <Setter TargetName="Bd" Property="Padding" Value="{DynamicResource NcMenuOpenPad}"/>
         </Trigger>
         <Trigger Property="IsEnabled" Value="False">
             <Setter Property="Foreground" Value="{DynamicResource C_A3ADBF}"/>

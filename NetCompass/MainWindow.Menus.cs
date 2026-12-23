@@ -149,7 +149,7 @@ public partial class MainWindow
         AnchorTicksMenu.IsChecked = App.Settings.Data.AnchorTicks;
         UpdateSearchTip();
         // 多段タブの設定は、開いているすべてのウィンドウに反映する
-        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) { w.ApplyTabSettings(); w.ApplyReaderSettings(); w.UpdateDomainHighlight(); }
+        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) { w.ApplyTabSettings(); w.ApplyReaderSettings(); w.UpdateDomainHighlight(); w.ApplyMenuBarVisibility(); w.ApplyStatusBarMode(); }
         ThemeManager.ApplyTitleBarStyle();
         ThemeManager.RefreshChromeResources();   // MetroUI の「ファイル」の塗り方
     }
@@ -190,6 +190,7 @@ public partial class MainWindow
     private void Window_PreviewKeyDown(object s, KeyEventArgs e)
     {
         // ショートカット キーのカスタマイズで割り当てたキーを、もとの操作より先に見る（MainWindow.KeyBindings.cs）
+        if (HandleMenuBarKey(e)) return;   // Alt の単体押し（MainWindow.MenuBar.cs）
         if (HandleCustomKeyBinding(e)) return;
 
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
@@ -286,5 +287,6 @@ public partial class MainWindow
         else if (e.Key == Key.F11) { FullScreen_Click(s, e); e.Handled = true; }
         else if (e.Key == Key.F9 && !ctrl && !shift) { Reader_Click(s, e); e.Handled = true; }
         else if (e.Key == Key.F12) { DevTools_Click(s, e); e.Handled = true; }
+        else if (TryOpenMenuByKey(e)) e.Handled = true;   // Alt+F などでメニューを開く
     }
 }

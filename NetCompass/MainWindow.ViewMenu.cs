@@ -19,8 +19,6 @@ public partial class MainWindow
 
     private void ViewLinkBar_Click(object s, RoutedEventArgs e)
         => LinkBarBorder.Visibility = ((MenuItem)s).IsChecked ? Visibility.Visible : Visibility.Collapsed;
-    private void ViewStatusBar_Click(object s, RoutedEventArgs e)
-        => StatusBarBorder.Visibility = ((MenuItem)s).IsChecked ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>ユーザー操作で拡大率を変える。ZoomFactorChanged の通知に頼らず、右下の倍率表示もここで更新する</summary>
     private void SetZoomByUser(double zoom)
@@ -33,6 +31,7 @@ public partial class MainWindow
         if (tab.IsSleeping) tab.SavedZoom = zoom;   // 休止中のタブは、再開したときにこの拡大率で開く
         OnZoomChanged(tab, tab.WebView);   // ZoomFactorChanged が届かなくても、サイトごとの拡大率をここで記憶する（届いて二重に呼ばれても結果は同じ）
         UpdateZoomText();
+        ShowZoomStatus(zoom);
         // 反映が遅れて届く場合に備えて、少し後にもう一度表示を合わせる
         Dispatcher.BeginInvoke(new Action(UpdateZoomText), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }

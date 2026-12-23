@@ -69,9 +69,15 @@
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
                         <Button Style="{StaticResource CaptionCloseButton}" Width="{DynamicResource NcMiniCloseW}" Height="{DynamicResource NcMiniCapH}" ToolTip="閉じる" Click="Close_Click">
-                            <Path Width="8" Height="8" Data="M0.5,0.5 L7.5,7.5 M7.5,0.5 L0.5,7.5"
-                                  StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Grid>
+                                <Path Width="10" Height="8" Visibility="{DynamicResource NcWin8Vis}"
+                                      Data="M0,0 H2 L5,3 L8,0 H10 L6,4 L10,8 H8 L5,5 L2,8 H0 L4,4 Z"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                <Path Width="8" Height="8" Data="M0.5,0.5 L7.5,7.5 M7.5,0.5 L0.5,7.5"
+                                      Visibility="{DynamicResource NcNotWin8Vis}"
+                                      StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            </Grid>
                         </Button>
                     </StackPanel>
 

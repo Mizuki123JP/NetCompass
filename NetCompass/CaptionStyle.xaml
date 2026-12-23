@@ -51,6 +51,18 @@
     <SolidColorBrush x:Key="NcFileBg" Color="#00FFFFFF"/>
     <SolidColorBrush x:Key="NcFileFg" Color="#000000"/>
     <SolidColorBrush x:Key="NcStatusBg" Color="#EEF2F8"/>
+    <!-- メニューの色。MetroUI では ThemeManager が Office 2013 風に上書きする -->
+    <Thickness x:Key="NcMenuOpenEdge">1</Thickness>
+    <Thickness x:Key="NcMenuOpenPad">6,2</Thickness>
+    <SolidColorBrush x:Key="NcMenuBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="NcMenuBorder" Color="#7F8FA9"/>
+    <SolidColorBrush x:Key="NcMenuHoverBg" Color="#DCE8F8"/>
+    <SolidColorBrush x:Key="NcMenuHoverBorder" Color="#A9C3E8"/>
+    <SolidColorBrush x:Key="NcMenuOpenBg" Color="#DCE8F8"/>
+    <SolidColorBrush x:Key="NcMenuOpenBorder" Color="#A9C3E8"/>
+    <SolidColorBrush x:Key="NcMenuGesture" Color="#6B7A94"/>
+    <SolidColorBrush x:Key="NcMenuSep" Color="#D5D5D5"/>
+    <SolidColorBrush x:Key="NcContextSep" Color="#D5DCE8"/>
     <SolidColorBrush x:Key="NcTabMultiBg" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="NcTabFill" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="NcTabFillFg" Color="#000000"/>
@@ -76,6 +88,9 @@
     <sys:Double x:Key="NcShadowOpacity">0.35</sys:Double>
     <sys:Double x:Key="NcNavBackSize">28</sys:Double>
     <sys:Double x:Key="NcNavFwdSize">28</sys:Double>
+    <!-- Windows 8.1 型のキャプションボタン（MetroUI で、Windows 10 型にしていないとき）の記号と非アクティブ色 -->
+    <Visibility x:Key="NcWin8Vis">Collapsed</Visibility>
+    <Visibility x:Key="NcNotWin8Vis">Visible</Visibility>
     <!-- MiniView 用 -->
     <sys:Double x:Key="NcMiniTitleHeight">24</sys:Double>
     <sys:Double x:Key="NcMiniCapW">24</sys:Double>
@@ -161,6 +176,10 @@
                                 Visibility="{DynamicResource NcModernVis}"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"/>
+                        <!-- Windows 8.1：非アクティブなウィンドウの閉じるボタンは灰色 -->
+                        <Grid x:Name="Off" Visibility="Collapsed">
+                            <Border Background="#BCBCBC" Visibility="{DynamicResource NcWin8Vis}"/>
+                        </Grid>
                         <Grid x:Name="W2k" Visibility="{DynamicResource NcClassicVis}" SnapsToDevicePixels="True">
                             <Border Background="{StaticResource W2kFace}"/>
                             <Border x:Name="O1" BorderThickness="1,1,0,0" BorderBrush="{StaticResource W2kLight}"/>
@@ -172,7 +191,12 @@
                     </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- ホバー・押下より先に書く（後のトリガーが優先され、赤に戻る） -->
+                        <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                            <Setter TargetName="Off" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Off" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapCloseHover}"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource NcCloseHoverBorder}"/>
                             <Setter Property="Foreground" Value="{DynamicResource W2kCloseFg}"/>
@@ -254,10 +278,17 @@
                                                     ToolTip="最小化"
                                                     Command="{x:Static SystemCommands.MinimizeWindowCommand}">
                                                 <Grid>
+                                                    <!-- Windows 8.1：最大化の記号と下端がそろう太い横線 -->
+                                                    <Rectangle Width="9" Height="3" Margin="0,5,0,0" VerticalAlignment="Bottom"
+                                                               Visibility="{DynamicResource NcWin8Vis}"
+                                                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                               SnapsToDevicePixels="True"/>
+                                                    <Grid Visibility="{DynamicResource NcNotWin8Vis}">
                                                     <Rectangle Width="8" Height="3" VerticalAlignment="Bottom" Margin="0,0,0,1"
                                                                Visibility="{DynamicResource NcModernVis}"
                                                                Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                                SnapsToDevicePixels="True"/>
+                                                    </Grid>
                                                     <Rectangle Width="6" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,1"
                                                                Visibility="{DynamicResource NcClassicVis}"
                                                                Fill="{StaticResource W2kBlack}" SnapsToDevicePixels="True"/>
@@ -289,10 +320,16 @@
                                                     ToolTip="閉じる"
                                                     Command="{x:Static SystemCommands.CloseWindowCommand}">
                                                 <Grid>
+                                                    <!-- Windows 8.1：端が水平に切れた塗りの × -->
+                                                    <Path Width="10" Height="8" Visibility="{DynamicResource NcWin8Vis}"
+                                                          Data="M0,0 H2 L5,3 L8,0 H10 L6,4 L10,8 H8 L5,5 L2,8 H0 L4,4 Z"
+                                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                    <Grid Visibility="{DynamicResource NcNotWin8Vis}">
                                                     <Path Width="9" Height="9" Data="M0.5,0.5 L8.5,8.5 M8.5,0.5 L0.5,8.5"
                                                           Visibility="{DynamicResource NcModernVis}"
                                                           StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                    </Grid>
                                                     <!-- Win2000 の × はドット絵（8x7、太さ2px） -->
                                                     <Path Width="8" Height="7" SnapsToDevicePixels="True"
                                                           Visibility="{DynamicResource NcClassicVis}"

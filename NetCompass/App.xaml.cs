@@ -57,11 +57,13 @@ public partial class App : Application
             {
                 if (s is not Window w) return;
                 // 通知以外のウィンドウが開いたら、通知領域のアイコンは要らない。閉じたときは、終了するか通知領域に残るかを決める
-                if (w is not WatchToast) LeaveResident();
+                // 終了の確認の画面は数えない（開閉で、通知領域のアイコンが消えたり、終了の判定が走ったりしないように）
+                bool exitConfirm = ReferenceEquals(w.Tag, RetroMessage.ExitConfirmTag);
+                if (w is not WatchToast && !exitConfirm) LeaveResident();
                 w.Closed -= OnWindowClosed;
-                w.Closed += OnWindowClosed;
+                if (!exitConfirm) w.Closed += OnWindowClosed;
                 w.Closing -= OnWindowClosing;
-                w.Closing += OnWindowClosing;
+                if (!exitConfirm) w.Closing += OnWindowClosing;
                 RefitToContent(w);
                 // ウィンドウ自身の Resources にある色・アイコンも、テーマの対象にする
                 try { ThemeManager.Register(w.Resources); } catch (Exception ignoredEx2) { Program.LogIgnored("App.App", ignoredEx2); }
@@ -188,6 +190,8 @@ public partial class App : Application
         // 高速ダウンロードの途中のファイル（作業用の大きなファイル）を、残さず片付ける
         foreach (var d in Downloads.OfType<FastDownloadItem>().ToList())
             try { d.AbortForExit(); } catch (Exception ignoredExD1) { Program.LogIgnored("App.OnExit", ignoredExD1); }
+        foreach (var d in Downloads.OfType<WebViewDownloadItem>().ToList())
+            try { d.WaitForFinalize(); } catch (Exception ignoredExD2) { Program.LogIgnored("App.OnExit", ignoredExD2); }
         FlushStores();
         base.OnExit(e);
     }
@@ -228,7 +232,7 @@ public partial class App : Application
 
     /// <summary>
     /// 進行中のダウンロードがあれば「中止して終了しますか？」と確かめる。終了してよければ true。
-    /// MessageBox を使う（NetCompass の画面だと、閉じたときに CheckExit が働いてしまうため）
+    /// MetroUI では NetCompass の画面（終了の判定の対象外の印を付ける）、そのほかのテーマでは MessageBox を使う
     /// </summary>
     internal static bool ConfirmAbortDownloads()
     {
@@ -238,9 +242,12 @@ public partial class App : Application
         _confirmingExit = true;
         try
         {
-            var answer = MessageBox.Show($"ダウンロード中の項目が {active.Count} 件あります。\n中止して終了しますか？",
-                "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (answer != MessageBoxResult.Yes) return false;
+            var message = $"ダウンロード中の項目が {active.Count} 件あります。\n中止して終了しますか？";
+            bool yes = ThemeManager.IsMetro
+                ? RetroMessage.Show(Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w is not WatchToast),
+                    message, confirm: true, defaultNo: true, exitConfirm: true)
+                : MessageBox.Show(message, "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            if (!yes) return false;
             _abortAccepted.UnionWith(active);
             return true;
         }

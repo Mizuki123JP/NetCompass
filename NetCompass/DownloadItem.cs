@@ -109,10 +109,10 @@ public class WebViewDownloadItem : DownloadItem
     // 自分で一時停止した（_paused）ものは、失敗ではなく「一時停止中」として扱う
     public override bool InProgress => !_assumedDone && (StateNow == CoreWebView2DownloadState.InProgress || IsPaused || IsResuming);
     // 受信は終わっても、作業用ファイルを本来の名前に戻すまでは「完了」にしない（開く・フォルダーを開く、が空振りしないように）
-    public override bool IsCompleted => (_assumedDone || StateNow == CoreWebView2DownloadState.Completed) && _finalized;
+    public override bool IsCompleted => (_assumedDone || StateNow == CoreWebView2DownloadState.Completed) && _finalized && !_workLost;
     /// <summary>受信は終わり、本来の名前に戻しているところ</summary>
     public override bool IsFinalizing => !_finalized && (_assumedDone || StateNow == CoreWebView2DownloadState.Completed);
-    public override bool IsInterrupted => !_assumedDone && StateNow == CoreWebView2DownloadState.Interrupted && !IsPaused && !IsResuming;
+    public override bool IsInterrupted => _workLost || !_assumedDone && StateNow == CoreWebView2DownloadState.Interrupted && !IsPaused && !IsResuming;
 
     /// <summary>「中止」ボタンを押せるか（進行中で、まだ中止を要求していないとき）</summary>
     public override bool IsPaused
@@ -135,6 +135,8 @@ public class WebViewDownloadItem : DownloadItem
     public override bool CanPause => InProgress && !IsPaused && !IsResuming && !_cancelRequested;
     public override bool CanResume => _renameFailed || (IsPaused && !_cancelRequested);
     private bool _renameFailed;
+    private bool _workLost;                  // 仕上げの時点で、作業用ファイルがなくなっていた
+    private volatile bool _moveEnded = true; // 名前を戻す作業（別スレッド）が終わっているか
     public override bool CanCancel => InProgress && !_cancelRequested;
     /// <summary>「開く」ボタンを押せるか</summary>
     public override bool CanOpen => IsCompleted && !_renameFailed;
@@ -160,6 +162,7 @@ public class WebViewDownloadItem : DownloadItem
         get
         {
             if (IsFinalizing) return "仕上げています...";
+            if (_workLost) return "失敗しました（作業用ファイルがなくなりました）";
             if (_renameFailed) return "名前を戻せませんでした（「再開」でやり直せます）";
             if (_assumedDone) return "完了 - " + FormatSize(_assumedSize);
             if (IsPaused) return "一時停止中 - " + FormatSize(BytesNow);
@@ -254,6 +257,12 @@ public class WebViewDownloadItem : DownloadItem
         catch (Exception ignoredEx7) { Program.LogIgnored("DownloadItem.LooksFinishedOnDisk", ignoredEx7); return false; }
     }
 
+    /// <summary>アプリの終了時に呼ぶ。名前を戻している途中なら、終わるまで待つ（最長8秒）</summary>
+    public void WaitForFinalize()
+    {
+        for (int i = 0; i < 160 && !_moveEnded; i++) Thread.Sleep(50);
+    }
+
     /// <summary>
     /// 受信が終わったら、作業用ファイル（名前.ncdownload）を本来の名前に戻す。
     /// ウイルス対策ソフトなどがファイルを掴んでいて失敗することがあるので、少し待って何度かやり直す。
@@ -263,6 +272,7 @@ public class WebViewDownloadItem : DownloadItem
     {
         if (_finalized || _finalizing) return;
         _finalizing = true;
+        _moveEnded = false;
         string work = "";
         try { work = Op.ResultFilePath ?? ""; } catch (Exception ex) { Program.LogIgnored("DownloadItem.Finalize.Path", ex); }
         if (string.IsNullOrEmpty(work)) work = _filePath;
@@ -278,7 +288,7 @@ public class WebViewDownloadItem : DownloadItem
                 {
                     try
                     {
-                        if (!File.Exists(work)) { result = File.Exists(target) ? target : work; break; }   // すでに戻っている（または消えた）
+                        if (!File.Exists(work)) break;   // 消された。同じ名前の古いファイルを、完成品とはみなさない
                         var dest = target;
                         if (File.Exists(dest) && !overwriteOk) dest = UniqueBeside(dest);   // 待っている間に同じ名前ができていたら、別の名前にする
                         File.Move(work, dest, overwriteOk);
@@ -291,8 +301,11 @@ public class WebViewDownloadItem : DownloadItem
                 }
             }
             catch (Exception ex) { Program.LogIgnored("DownloadItem.Finalize", ex); }
+            bool lost = string.Equals(result, work, StringComparison.OrdinalIgnoreCase) && !File.Exists(work);
+            _moveEnded = true;
             void done()
             {
+                _workLost = lost;
                 _renameFailed = string.Equals(result, work, StringComparison.OrdinalIgnoreCase) && File.Exists(work);
                 if (!_renameFailed) _finalPath = result;
                 _finalized = true;

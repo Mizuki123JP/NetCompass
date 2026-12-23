@@ -6,7 +6,19 @@ public static class StealthPage
     /// <summary>新しいタブの行き先として渡す目印（実際のURLではない。開くとこの案内ページになる）</summary>
     public const string Marker = "netcompass:stealth";
 
-    public static string Html => Template.Replace("/*__MASCOT_CSS__*/", Mascot.Css).Replace("<!--__MASCOT__-->", Mascot.Html);
+    public static string Html => Metro(Template.Replace("/*__MASCOT_CSS__*/", Mascot.Css).Replace("<!--__MASCOT__-->", Mascot.Html));
+
+    /// <summary>MetroUI テーマでは、新しいタブのポータルと同じく、アクセント色の帯に白い見出し、本文は白地にする</summary>
+    private static string Metro(string html)
+    {
+        if (ThemeManager.CurrentAccent is not { } accent) return html;
+        var a = "#" + accent;
+        var css = "<style>body{background:#fff;color:#222;font-family:'Segoe UI','Yu Gothic UI',Meiryo,sans-serif}"
+            + ".wrap{padding-top:0}.hd{background:" + a + ";border:0;color:#fff;padding:32px 20px 0;margin-bottom:20px}"
+            + ".hd h1{color:#fff;margin-bottom:12px}h1,h2{font-family:'Segoe UI Light','Segoe UI','Yu Gothic UI Light',sans-serif;font-weight:300}"
+            + "h2{font-size:20px;color:" + a + ";border-color:#d4d4d4}.lead,.note{color:#666}</style>";
+        return html.Replace("</head>", css + "</head>");
+    }
 
     private const string Template = """
 <!DOCTYPE html>

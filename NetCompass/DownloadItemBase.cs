@@ -19,7 +19,7 @@ public abstract class DownloadItem : INotifyPropertyChanged
     public bool IsStealth { get; init; }
     /// <summary>このダウンロードを始めたタブ（BrowserTab）。持ち主の WebView2 を、ダウンロード中に破棄しないために使う</summary>
     public object? OwnerTab { get; init; }
-    /// <summary>このダウンロードを始めたタブ。OwnerTab と違い、WebView2 を引き止めない（同じタブからの重複した通知を見分けるためだけに使う）</summary>
+    /// <summary>このダウンロードを始めたタブ。同じタブからの重複した通知を見分けるのに使う。高速ダウンロードでは、受信中にタブの WebView2 を残すかの判定にも使う</summary>
     public object? StartedFrom { get; init; }
 
     public abstract string FilePath { get; }

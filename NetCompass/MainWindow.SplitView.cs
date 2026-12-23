@@ -380,8 +380,22 @@ public partial class MainWindow
         int newIndex = from < insertBefore ? insertBefore - 1 : insertBefore;
         if (newIndex != from) _tabs.Move(from, newIndex);
         AdoptTargetGroup(moving, target);
+        KeepSplitAdjacent(moving);
         e.Handled = true;
         SaveSession();
+    }
+
+    /// <summary>並べ替えのあと、分割表示の組を隣り合わせに戻す（動かしたのが組の片方なら、相手がついていく）</summary>
+    private void KeepSplitAdjacent(BrowserTab moved)
+    {
+        if (_splitA == null || _splitB == null || _splitA.IsPinned != _splitB.IsPinned) return;
+        int ia = _tabs.IndexOf(_splitA), ib = _tabs.IndexOf(_splitB);
+        if (ia < 0 || ib < 0 || ib == ia + 1) return;
+        if (moved == _splitB) _tabs.Move(ia, ia < ib ? ib - 1 : ib);
+        else _tabs.Move(ib, ib < ia ? ia : ia + 1);
+        NormalizePinnedOrder();
+        NormalizeGroupOrder();
+        RefreshGroups();
     }
 
     // タブの無い所（右側の余白など）に落としたときは、列の末尾へ
@@ -400,6 +414,7 @@ public partial class MainWindow
         int to = moving.IsPinned ? PinnedCount - 1 : _tabs.Count - 1;
         if (from != to) _tabs.Move(from, to);
         if (!moving.IsPinned) { moving.Group = null; RefreshGroups(); }
+        KeepSplitAdjacent(moving);
         SaveSession();
     }
 

@@ -293,6 +293,16 @@ blockquote.hl{margin:6px 0;padding:6px 12px;border-left:5px solid var(--e);backg
 @media print{body{background:#fff;color:#000}a{color:inherit}}
 """;
 
+    /// <summary>MetroUI テーマで書き出すときの追加 CSS（角丸なし・アクセント色・Segoe UI の細い見出し）</summary>
+    private static string MetroHtmlCss()
+    {
+        if (ThemeManager.CurrentAccent is not { } accent) return "";
+        return "\n@media screen and (prefers-color-scheme:light){:root{--line:#d4d4d4;--card:#f2f2f2;--sub:#666;--fg:#222;--link:#" + accent + "}h1,h2,h2 a{color:#" + accent + "}}"
+            + "\nh1,h2{font-family:\"Segoe UI Light\",\"Segoe UI\",\"Yu Gothic UI Light\",sans-serif;font-weight:300}"
+            + "\nnav.toc,blockquote.hl,.memo{border-radius:0}"
+            + "\nnav.toc{border:0;border-top:4px solid #" + accent + "}";
+    }
+
     private static string H(string? s) => WebUtility.HtmlEncode(s ?? "");
 
     /// <summary>1つのファイルで完結する HTML にする（外部の読み込みなし。ダーク／ライトはブラウザの設定に合わせる）</summary>
@@ -303,7 +313,7 @@ blockquote.hl{margin:6px 0;padding:6px 12px;border-left:5px solid var(--e);backg
         sb.Append("<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n");
         sb.Append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n");
         sb.Append("<meta name=\"color-scheme\" content=\"light dark\">\n");
-        sb.Append("<title>スクラップブック</title>\n<style>\n").Append(HtmlCss).Append("\n</style>\n</head>\n<body>\n<main>\n");
+        sb.Append("<title>スクラップブック</title>\n<style>\n").Append(HtmlCss).Append(MetroHtmlCss()).Append("\n</style>\n</head>\n<body>\n<main>\n");
         sb.Append("<h1>スクラップブック</h1>\n");
         sb.Append("<p class=\"sum\">書き出し日時: ").Append(H(now.ToString("yyyy/MM/dd HH:mm")))
           .Append(" ・ ").Append(H(Summary(list, o))).Append("</p>\n");

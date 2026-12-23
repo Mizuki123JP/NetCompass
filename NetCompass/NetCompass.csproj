@@ -12,9 +12,9 @@
     <RootNamespace>NetCompass</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.10.4</Version>
-    <AssemblyVersion>1.10.4.0</AssemblyVersion>
-    <FileVersion>1.10.4.0</FileVersion>
+    <Version>1.10.5</Version>
+    <AssemblyVersion>1.10.5.0</AssemblyVersion>
+    <FileVersion>1.10.5.0</FileVersion>
     <Product>NetCompass</Product>
     <AssemblyTitle>NetCompass</AssemblyTitle>
     <Description>NetCompass:個性的な独自機能が沢山搭載されたWindows向けブラウザ</Description>

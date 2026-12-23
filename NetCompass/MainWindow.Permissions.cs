@@ -163,7 +163,7 @@ public partial class MainWindow
             if (plan != null && finalPath.Length > 0)
             {
                 // WebView2 の受信は止めて（Cancel）、同じ内容を NetCompass が複数の接続に分けて受け取る。
-                // WebView2 は使わないので、タブを引き止めない（OwnerTab なし）
+                // 受信は WebView2 を使わないが、Cookie の取り直しに要るので、終わるまでタブの WebView2 は残す（StartedFrom で判定）
                 string srcUri = "";
                 try { srcUri = op.Uri ?? ""; } catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.FastUri", ex); }
                 e.Cancel = true;

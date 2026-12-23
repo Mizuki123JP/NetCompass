@@ -32,6 +32,10 @@ public partial class SettingsWindow
         NewTabPortal.IsChecked = portalNewTab;
         NewTabCustom.IsChecked = d.NewTabMode == "Custom" && !portalNewTab;
         if (portalNewTab) NewTabBox.Text = "";
+        HideMenuBarCheck.IsChecked = ThemeManager.IsMetro ? d.HideMenuBarMetro : d.HideMenuBar;
+        MenuMoreCheck.IsChecked = d.ShowMenuMoreButton;
+        MetroMenuAppBar.IsChecked = !d.MetroMenuStagger;
+        MetroMenuStaggerRadio.IsChecked = d.MetroMenuStagger;
         RestoreCheck.IsChecked = d.RestoreSession;
         LazyRestoreCheck.IsChecked = d.LazyRestore;
         WatchTrayTipCheck.IsChecked = d.WatchTrayTip;
@@ -144,6 +148,7 @@ public partial class SettingsWindow
         QuicCheck.IsChecked = d.DisableQuic;
         ClickSoundCheck.IsChecked = d.NavigationClickSound;
         DomainCheck.IsChecked = d.HighlightDomain;
+        StatusBarModeBox.SelectedValue = d.StatusBarMode;
         SystemTitleBarCheck.IsChecked = d.SystemTitleBar;
         MetroFileCheck.IsChecked = d.MetroFilledFileMenu;
         MetroCaptionCheck.IsChecked = d.MetroWin10Caption;

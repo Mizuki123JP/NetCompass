@@ -318,6 +318,10 @@ public partial class SettingsWindow : Window
         else d.NewTabMode = NewTabBlank.IsChecked == true ? "Blank"
                      : NewTabCustom.IsChecked == true && d.NewTabUrl.Length > 0 ? "Custom" : "Home";
         d.SearchEngine = EngineBox.SelectedItem as string ?? "Bing";
+        if (ThemeManager.IsMetro) d.HideMenuBarMetro = HideMenuBarCheck.IsChecked == true;
+        else d.HideMenuBar = HideMenuBarCheck.IsChecked == true;
+        d.ShowMenuMoreButton = MenuMoreCheck.IsChecked == true;
+        d.MetroMenuStagger = MetroMenuStaggerRadio.IsChecked == true;
         d.RestoreSession = RestoreCheck.IsChecked == true;
         d.LazyRestore = LazyRestoreCheck.IsChecked == true;
         d.WatchTrayTip = WatchTrayTipCheck.IsChecked == true;
@@ -385,6 +389,7 @@ public partial class SettingsWindow : Window
         d.DisableQuic = QuicCheck.IsChecked == true;
         d.NavigationClickSound = ClickSoundCheck.IsChecked == true;
         d.HighlightDomain = DomainCheck.IsChecked == true;
+        d.StatusBarMode = StatusBarModeBox.SelectedValue as string ?? "Show";
         d.SystemTitleBar = SystemTitleBarCheck.IsChecked == true;
         d.MetroFilledFileMenu = MetroFileCheck.IsChecked == true;
         d.MetroWin10Caption = MetroCaptionCheck.IsChecked == true;

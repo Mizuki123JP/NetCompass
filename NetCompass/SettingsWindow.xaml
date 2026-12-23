@@ -113,6 +113,15 @@
                 </Border>
             </DockPanel>
 
+            <CheckBox x:Name="HideMenuBarCheck" Content="メニューバーを隠す（Alt キーだけを押すと表示）" Margin="0,0,0,2"/>
+            <TextBlock TextWrapping="Wrap" Text="MetroUI テーマ（初期値はオン）と、そのほかのテーマ（初期値はオフ）で、別々に覚えます。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,8"/>
+            <CheckBox x:Name="MenuMoreCheck" Content="隠している間は、ツールバーの右端に「…」ボタンを表示する" Margin="20,0,0,8"/>
+            <StackPanel Margin="20,0,0,12">
+                <TextBlock Text="MetroUI テーマで、隠したメニューバーを出すときの動き" Margin="0,0,0,4"/>
+                <RadioButton x:Name="MetroMenuAppBar" Content="アプリバー風（帯全体がまとめて出る）" GroupName="MetroMenuAnim" Margin="0,0,0,4"/>
+                <RadioButton x:Name="MetroMenuStaggerRadio" Content="項目が右から順にすべり込む" GroupName="MetroMenuAnim"/>
+            </StackPanel>
+
             <CheckBox x:Name="RestoreCheck" Content="起動時に前回開いていたタブを復元する" Margin="0,0,0,6"/>
             <CheckBox x:Name="LazyRestoreCheck" Content="復元したタブは、選ぶまで読み込まない（起動が速く、メモリも節約できます）"
                       Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=RestoreCheck}"/>
@@ -533,6 +542,14 @@
             <TextBlock Text="動作" FontWeight="Bold" Margin="0,6,0,6"/>
             <CheckBox x:Name="ClickSoundCheck" Content="ページを移動するときにクリック音を鳴らす" Margin="0,0,0,6"/>
             <CheckBox x:Name="DomainCheck" Content="アドレスバーのドメインを強調して表示する" Margin="0,0,0,6"/>
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="ステータスバー" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="StatusBarModeBox" Width="160" HorizontalAlignment="Left" SelectedValuePath="Tag">
+                    <ComboBoxItem Content="常に表示" Tag="Show"/>
+                    <ComboBoxItem Content="必要な時だけ表示" Tag="Auto"/>
+                    <ComboBoxItem Content="隠す" Tag="Hide"/>
+                </ComboBox>
+            </DockPanel>
             <CheckBox x:Name="SystemTitleBarCheck" Content="タイトルバーを Windows 標準のデザインにする" Margin="0,0,0,6"/>
             <CheckBox x:Name="MetroFileCheck" Content="MetroUI テーマで「ファイル」メニューを色で塗る" Margin="0,0,0,6"/>
             <CheckBox x:Name="MetroCaptionCheck" Content="MetroUI テーマの適用中に、最小化・元に戻す・閉じるボタンを Windows 10 型にする" Margin="0,0,0,6"/>

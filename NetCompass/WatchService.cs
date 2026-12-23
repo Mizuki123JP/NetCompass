@@ -519,14 +519,14 @@ public static class WatchService
                     w.ErrorCount++;
                     // 続けて読み込めないとき、1回だけ知らせる。MiniView の小窓が見ていて通知できなかった（silent）ときは、
                     // 通知済みにせず、あとの確認で知らせる（回数がちょうど5のときだけ、という条件だと、通り過ぎると二度と知らせられないため）
-                    if (w.ErrorCount >= ErrorNotifyAfter && !w.ErrorNotified && !silent) { failed = true; w.ErrorNotified = true; }
+                    if (w.ErrorCount >= ErrorNotifyAfter && !w.ErrorNotified && !silent && CanNotify(w)) { failed = true; w.ErrorNotified = true; }
                 }
                 else { w.ErrorCount = 0; w.ErrorNotified = false; }   // 読み込めてはいる（要素が見つからないだけ）
                 if (status == "notfound")
                 {
                     // 取り直しの途中（まだ再試行が残っている）では数えない。取り直しても見つからなかった確認を、1回として数える
                     if (!willRetry) w.FailCount++;
-                    if (!willRetry && w.FailCount >= 3 && !w.LostNotified && !silent) { lost = true; w.LostNotified = true; }   // 3回続けて見つからなかったときに、1回だけ知らせる
+                    if (!willRetry && w.FailCount >= 3 && !w.LostNotified && !silent && CanNotify(w)) { lost = true; w.LostNotified = true; }   // 3回続けて見つからなかったときに、1回だけ知らせる
                 }
             }
         });
@@ -551,6 +551,9 @@ public static class WatchService
     };
 
     /// <summary>個別スヌーズ・おやすみ時間・ウォッチ全体の停止中は通知だけを抑える。取得値と履歴は通常どおり更新する</summary>
+    /// <summary>いま通知できるか。できないときに「通知済み」の印を付けると、二度と知らせられなくなる</summary>
+    private static bool CanNotify(WatchItem item) => App.Settings.Data.WatchNotify && !IsNotificationSuppressed(item);
+
     private static bool IsNotificationSuppressed(WatchItem item)
     {
         if (!item.Enabled || item.SnoozeUntil > WatchStore.Now()) return true;

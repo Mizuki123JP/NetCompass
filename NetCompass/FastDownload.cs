@@ -23,6 +23,27 @@ public sealed class FastPlan
     public int Connections = 8;
     /// <summary>取得のたびに、その宛先の最新の Cookie をブラウザーから受け取る（UI スレッドで呼ぶこと。無ければ Cookie の控えを使う）</summary>
     public Func<Uri, Task<string>>? CookieProvider;
+    /// <summary>取得できた Cookie の控え（元のタブが閉じられる・休止すると取り直せないため）</summary>
+    public FastCookieCache Cookies = new();
+}
+
+/// <summary>
+/// 宛先ごとの Cookie の控え。同じ宛先（パスまで）を優先し、無ければ同じオリジン（スキーム・ホスト・ポート）のものを使う。
+/// 別のサイトや、https から http へは持ち出さない。メモリの中だけで持つ
+/// </summary>
+public sealed class FastCookieCache
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _map = new(StringComparer.Ordinal);
+
+    public void Remember(Uri u, string cookie)
+    {
+        if (cookie.Length == 0) return;
+        _map[u.GetLeftPart(UriPartial.Path)] = cookie;
+        _map[u.GetLeftPart(UriPartial.Authority)] = cookie;
+    }
+
+    public string Recall(Uri u)
+        => _map.TryGetValue(u.GetLeftPart(UriPartial.Path), out var c) || _map.TryGetValue(u.GetLeftPart(UriPartial.Authority), out c) ? c : "";
 }
 
 /// <summary>
@@ -121,10 +142,12 @@ public static class FastDownloadProbe
 
             int conns = Math.Clamp(App.Settings.Data.FastDownloadConnections, 2, 16);
             using var http = CreateClient(1);
+            var cookies = new FastCookieCache();   // 転送の途中の宛先の分も控えておく
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             for (int hop = 0; hop < 8; hop++)
             {
                 string cookie = await CookieHeaderAsync(core, cur);
+                cookies.Remember(cur, cookie);
                 using var req = BuildRequest(cur.AbsoluteUri, ua, referer, cookie);
                 req.Headers.Range = new RangeHeaderValue(0, 0);
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
@@ -158,6 +181,7 @@ public static class FastDownloadProbe
                     LastModified = resp.Content.Headers.LastModified?.ToString("R") ?? "",
                     Connections = conns,
                     CookieProvider = u => CookieHeaderAsync(core, u),
+                    Cookies = cookies,
                 };
             }
             return null;
@@ -296,7 +320,10 @@ public sealed class FastDownloadItem : DownloadItem
                 case StDone:
                     return "完了 - " + Fmt(_total)
                         + (_motwFailed ? "（この保存先では「ネットから入手」の印を付けられませんでした。開く前にご注意ください）" : "");
-                case StPaused: return "一時停止中 - " + Fmt(rec);
+                case StPaused:
+                    return _failMessage.Length > 0
+                        ? $"中断しました（{_failMessage}）「再開」で続けられます - {Fmt(rec)}"
+                        : "一時停止中 - " + Fmt(rec);
                 case StCanceled: return "中止しました";
                 case StFailed: return "失敗しました" + (_failMessage.Length > 0 ? "（" + _failMessage + "）" : "");
                 default: return $"{Fmt(rec)} / {Fmt(_total)}" + SpeedText(rec) + $" - {Math.Max(_maxActive, 1)}接続";
@@ -325,6 +352,7 @@ public sealed class FastDownloadItem : DownloadItem
             BeginFinalize();
             return;
         }
+        _failMessage = "";
         Volatile.Write(ref _st, StRunning);
         ResetSpeed();
         Refresh();
@@ -344,6 +372,8 @@ public sealed class FastDownloadItem : DownloadItem
     /// </summary>
     public void AbortForExit()
     {
+        // 仕上げ中は中止せず、名前を戻して「ネットから入手」の印を付け終えるまで待つ（最長8秒）
+        for (int i = 0; i < 160 && St == StFinalizing; i++) Thread.Sleep(50);
         if (!(St is StRunning or StPaused)) return;
         Volatile.Write(ref _st, StCanceled);
         try { _cts.Cancel(); } catch (Exception ex) { Program.LogIgnored("FastDownloadItem.AbortForExit", ex); }
@@ -403,8 +433,13 @@ public sealed class FastDownloadItem : DownloadItem
         finally { fh?.Dispose(); }
 
         if (ct.IsCancellationRequested) return;   // 一時停止・中止は、操作した側が後始末をする
-        if (_fatal != null) { Fail(Describe(_fatal)); return; }
-        if (!_chunks.All(c => c.Pos > c.End)) { Fail("最後まで届きませんでした"); return; }
+        if (_fatal != null)
+        {
+            if (CanRetryLater(_fatal)) Interrupt(Describe(_fatal));
+            else Fail(Describe(_fatal));
+            return;
+        }
+        if (!_chunks.All(c => c.Pos > c.End)) { Interrupt("最後まで届きませんでした"); return; }
         BeginFinalize();
     }
 
@@ -477,7 +512,7 @@ public sealed class FastDownloadItem : DownloadItem
         var cur = new Uri(_plan.Url);
         for (int hop = 0; hop < 6; hop++)
         {
-            string cookie = await FreshCookieAsync(cur, hop == 0 ? _plan.Cookie : "", ct).ConfigureAwait(false);
+            string cookie = await FreshCookieAsync(cur, ct).ConfigureAwait(false);
             using var req = FastDownloadProbe.BuildRequest(cur.AbsoluteUri, _plan.UserAgent, _plan.Referer, cookie);
             req.Headers.Range = new RangeHeaderValue(c.Pos, c.End);
             if (_plan.ETag.Length > 0) req.Headers.TryAddWithoutValidation("If-Range", _plan.ETag);
@@ -497,18 +532,21 @@ public sealed class FastDownloadItem : DownloadItem
         throw new IOException("転送が多すぎます");
     }
 
-    /// <summary>その宛先の最新の Cookie。取れなかった（タブが閉じられたなど）ときは、控え（fallback）を使う</summary>
-    private async Task<string> FreshCookieAsync(Uri u, string fallback, CancellationToken ct)
+    /// <summary>その宛先の最新の Cookie。取れなかった（タブが閉じられたなど）ときは、その宛先の控えを使う</summary>
+    private async Task<string> FreshCookieAsync(Uri u, CancellationToken ct)
     {
         var provider = _plan.CookieProvider;
-        if (provider == null) return fallback;
-        try
+        if (provider != null)
         {
-            var fresh = await _ui.InvokeAsync(() => provider(u)).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
-            return string.IsNullOrEmpty(fresh) ? fallback : fresh;
+            try
+            {
+                var fresh = await _ui.InvokeAsync(() => provider(u)).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(fresh)) { _plan.Cookies.Remember(u, fresh); return fresh; }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { Program.LogIgnored("FastDownloadItem.FreshCookie", ex); }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { Program.LogIgnored("FastDownloadItem.FreshCookie", ex); return fallback; }
+        return _plan.Cookies.Recall(u);
     }
 
     /// <summary>1つの区間を、いまの位置から最後まで受け取ってファイルに書く</summary>
@@ -547,6 +585,23 @@ public sealed class FastDownloadItem : DownloadItem
         _ => "受信できませんでした",
     };
 
+    /// <summary>混雑や通信の切断など、時間をおけば続きから受け取れる見込みのある失敗か（保存先の問題・ファイルの差し替わりは含めない）</summary>
+    private static bool CanRetryLater(Exception ex) => ex switch
+    {
+        ThrottledException or HttpRequestException or HttpIOException or OperationCanceledException => true,
+        IOException io => io.InnerException is System.Net.Sockets.SocketException
+            || io.Message == "接続が途中で切れました" || io.Message.StartsWith("HTTP 5"),
+        _ => false,
+    };
+
+    /// <summary>受信済みの分を残して一時停止にする（「再開」で続きから受け取れる）</summary>
+    private void Interrupt(string message)
+    {
+        _failMessage = message;   // 一時停止の表示に理由を出すため、状態を変える前に入れる
+        if (Interlocked.CompareExchange(ref _st, StPaused, StRunning) != StRunning) return;
+        _ui.BeginInvoke(new Action(() => { ResetSpeed(); Refresh(); }));
+    }
+
     private void Fail(string message)
     {
         if (Interlocked.CompareExchange(ref _st, StFailed, StRunning) != StRunning) return;
@@ -572,7 +627,7 @@ public sealed class FastDownloadItem : DownloadItem
                 {
                     try
                     {
-                        if (!File.Exists(_workPath)) { result = File.Exists(_finalPath) ? _finalPath : _workPath; break; }
+                        if (!File.Exists(_workPath)) break;   // 消された。同じ名前の古いファイルを、完成品とはみなさない
                         var dest = _finalPath;
                         if (File.Exists(dest) && !_overwriteOk) dest = UniqueBeside(dest);
                         File.Move(_workPath, dest, _overwriteOk);
@@ -587,6 +642,14 @@ public sealed class FastDownloadItem : DownloadItem
                     _motwFailed = !await WriteMotwAsync(result).ConfigureAwait(false);
             }
             catch (Exception ex) { Program.LogIgnored("FastDownloadItem.Finalize", ex); }
+            if (string.Equals(result, _workPath, StringComparison.OrdinalIgnoreCase) && !File.Exists(_workPath))
+            {
+                _failMessage = "作業用ファイルがなくなりました";
+                Volatile.Write(ref _st, StFailed);
+                DisposeHttp();
+                _ = _ui.BeginInvoke(new Action(Refresh));
+                return;
+            }
             _renameFailed = string.Equals(result, _workPath, StringComparison.OrdinalIgnoreCase) && File.Exists(_workPath);
             if (!_renameFailed) _finalPath = result;
             Volatile.Write(ref _st, StDone);

@@ -17,9 +17,17 @@ public partial class MainWindow
         var d = App.Settings.Data;
         if (IsStealth || d.ReportsAsked) return;
         d.ReportsAsked = true;
-        var r = MessageBox.Show(this, ReportExplain + "\n\n送信を許可しますか？", "匿名レポートの送信",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-        SetReports(r == MessageBoxResult.Yes);
+        SetReports(ConfirmReports());
+    }
+
+    /// <summary>送信してよいかを聞く（MetroUI では NetCompass の画面を使う。初期の選択は「いいえ」）</summary>
+    private bool ConfirmReports()
+    {
+        var message = ReportExplain + "\n\n送信を許可しますか？";
+        return ThemeManager.IsMetro
+            ? RetroMessage.Show(this, message, "匿名レポートの送信", confirm: true, defaultNo: true)
+            : MessageBox.Show(this, message, "匿名レポートの送信",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
     private void SetReports(bool on)
@@ -33,8 +41,7 @@ public partial class MainWindow
     private void Reports_Click(object s, RoutedEventArgs e)
     {
         if (App.Settings.Data.ReportsEnabled) { SetReports(false); StatusText.Text = "匿名レポートの送信を停止しました"; return; }
-        if (MessageBox.Show(this, ReportExplain + "\n\n送信を許可しますか？", "匿名レポートの送信",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!ConfirmReports()) return;
         SetReports(true);
         StatusText.Text = "匿名レポートの送信を許可しました";
     }

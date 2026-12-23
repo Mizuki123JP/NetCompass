@@ -213,7 +213,7 @@ public static class ErrorPage
         return _iconUri;
     }
 
-    public static string Build(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null) => ThemeManager.MetroCss(BuildRaw(url, status, homeUrl, netError, testKey));
+    public static string Build(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null) => ThemeManager.MetroPageCss(BuildRaw(url, status, homeUrl, netError, testKey));
 
     private static string BuildRaw(string url, CoreWebView2WebErrorStatus status, string homeUrl, string? netError = null, string? testKey = null)
     {

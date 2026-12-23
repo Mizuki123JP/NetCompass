@@ -236,6 +236,12 @@ public static class KeyBindingsWindow
         }
         var edge = custom ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3B, 0x6E, 0xA8))
                           : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xB4, 0xBB, 0xC6));
+        // MetroUI では角を丸めず、均一な太さの枠にする（変更したキーはアクセント色）
+        bool metro = ThemeManager.IsMetro;
+        if (ThemeManager.CurrentAccent is { } accent)
+            edge = new System.Windows.Media.SolidColorBrush(custom
+                ? (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#" + accent)
+                : System.Windows.Media.Color.FromRgb(0xAB, 0xAB, 0xAB));
         for (int i = 0; i < list.Count; i++)
         {
             if (i > 0) row.Children.Add(new TextBlock { Text = "/", Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
@@ -245,8 +251,8 @@ public static class KeyBindingsWindow
                 {
                     Background = System.Windows.Media.Brushes.White,
                     BorderBrush = edge,
-                    BorderThickness = new Thickness(1, 1, 1, 2),
-                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = metro ? new Thickness(1) : new Thickness(1, 1, 1, 2),
+                    CornerRadius = new CornerRadius(metro ? 0 : 3),
                     Padding = new Thickness(5, 0, 5, 0),
                     Margin = new Thickness(1.5, 0, 1.5, 0),
                     MinWidth = 22,

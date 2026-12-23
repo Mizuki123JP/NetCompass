@@ -132,6 +132,7 @@ public static class ReaderScript
             allowAuto,
             auto = autoOn,
             later,   // このページが「あとで読む」リストに入っているか
+            metro = ThemeManager.IsMetro,
             chrome = ChromeColors(),   // バー・パネルの色（NetCompass のテーマに合わせる）
         });
     }
@@ -226,6 +227,14 @@ label.ck{display:flex;align-items:center;gap:8px;cursor:default;accent-color:var
 .more:hover{border:0;background:none;color:var(--che)}
 .toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--cw);color:var(--ct);border:1px solid var(--cl);box-shadow:2px 2px 0 rgba(0,0,0,.25);padding:4px 10px;font:12px Meiryo,"Meiryo UI","Yu Gothic UI",sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.metro .bar,.metro .panel,.metro .toast{font-family:"Segoe UI","Yu Gothic UI",Meiryo,sans-serif}
+.metro .panel,.metro .toast{box-shadow:none}
+.metro button{border-color:transparent;background:transparent}
+.metro button:hover{background:var(--ch)}
+.metro button:active,.metro button[aria-pressed="true"]{background:var(--ca);color:#fff}
+.metro .sw button{border-color:var(--cl)}
+.metro .sw button[aria-pressed="true"],.metro .sw button:active{background:transparent;color:inherit}
+.metro .c img,.metro .c pre,.metro .c code,.metro .speak{border-radius:0}
 """;
 
     private static readonly string Js = "window.__ncReaderCss=" + JsonSerializer.Serialize(Css) + ";" + """
@@ -368,6 +377,7 @@ function applyStyle(){
   var st=wrap.style;
   st.setProperty('--bg',pal[0]);st.setProperty('--fg',pal[1]);st.setProperty('--link',pal[2]);st.setProperty('--muted',pal[3]);st.setProperty('--line',pal[4]);
   st.setProperty('--font',font||'serif');
+  wrap.classList.toggle('metro',!!prefs.metro);
   var ch=prefs.chrome;if(ch){[['--cb','band'],['--ce','edge'],['--cl','line'],['--cf','face'],['--ch','hover'],['--che','hoverEdge'],['--cp','press'],['--ca','accent'],['--ct','text'],['--cm','muted'],['--cw','white']].forEach(function(p){if(ch[p[1]])st.setProperty(p[0],ch[p[1]]);});}
   st.setProperty('--size',(prefs.size||18)+'px');
   st.setProperty('--lh',String((prefs.lh||180)/100));

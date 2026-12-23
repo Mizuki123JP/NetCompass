@@ -285,6 +285,7 @@ public static class DataBackup
     {
         public int Format { get; set; }
         public List<string> Keys { get; set; } = new();
+        public int Attempts { get; set; }   // これまでに反映を試みた回数
     }
 
     private static string? _applyResult;
@@ -350,6 +351,7 @@ public static class DataBackup
 
         int applied = 0;
         var failed = new List<string>();
+        var failedKeys = new List<string>();
         foreach (var cat in Categories.Where(c => info.Keys.Contains(c.Key)))
         {
             try
@@ -373,14 +375,30 @@ public static class DataBackup
             {
                 Program.LogIgnored("DataBackup.ApplyPending", ex);
                 failed.Add(cat.Label);
+                failedKeys.Add(cat.Key);
             }
         }
-        TryDeleteDir(dir);
+        // 失敗した項目があれば、その項目だけを反映待ちに残して、次の起動でやり直す（合わせて3回まで）。
+        // 反映できた項目は外すので、そのあと変えた内容を上書きしない
+        bool retry = false;
+        bool userScripts = info.Keys.Contains("userscripts");
+        if (failedKeys.Count > 0 && ++info.Attempts < 3)
+        {
+            try
+            {
+                info.Keys = failedKeys;
+                JsonFile.WriteAtomic(marker, JsonSerializer.Serialize(info));
+                retry = true;
+            }
+            catch (Exception ex) { Program.LogIgnored("DataBackup.ApplyPending.Retry", ex); }
+        }
+        if (!retry) TryDeleteDir(dir);
 
         var sb = new StringBuilder();
         sb.Append($"データの復元を反映しました（{applied} 個のファイル）。");
-        if (info.Keys.Contains("userscripts")) sb.Append("\n\nユーザースクリプトはすべてオフにしています。中身を確かめてから、必要なものだけオンにしてください。");
+        if (userScripts) sb.Append("\n\nユーザースクリプトはすべてオフにしています。中身を確かめてから、必要なものだけオンにしてください。");
         if (failed.Count > 0) sb.Append("\n\n次の項目は反映できませんでした: " + string.Join("、", failed));
+        if (retry) sb.Append("\n次に NetCompass を起動したとき、もう一度反映します。");
         if (undoPath != null) sb.Append("\n\n反映前の状態は、次のバックアップに残してあります（インポートで元に戻せます）。\n" + undoPath);
         _applyResult = sb.ToString();
     }

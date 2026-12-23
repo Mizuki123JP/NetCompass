@@ -76,6 +76,7 @@ public partial class MainWindow
         }
 
         tab.Sleeping = true;
+        var lastActive = tab.LastActive;   // 待っている間に選ばれた（入力したかもしれない）かを、あとで確かめる
         string? capturedState = null;
         List<SavedHistoryEntry>? capturedBack = null;   // 休止前の「戻る」側の履歴（MainWindow.SleepHistory.cs）
         var urlAtCapture = url;   // 状態を取得し始めた時点の URL（取得の間に別ページへ移っていないかを確かめるため）
@@ -111,6 +112,15 @@ public partial class MainWindow
             if (!_tabs.Contains(tab) || tab.IsSleeping || tab.Initializing) return false;
             if (tab == _current || tab == _htmlFsTab || tab.OpenedByScript || InSplit(tab)) return false;
             if (tab.WebView.CoreWebView2 != core) return false;
+            // 待っている間にダウンロード・読み込み・再生が始まった、保護されたなどの場合も中止する
+            if (tab.LastActive != lastActive || HasActiveDownload(tab)) return false;
+            if (auto)
+            {
+                if (tab.IsProtected || tab.IsLoading || tab.AutoRefreshSeconds > 0) return false;
+                if (SiteStore.PreventsAutoSleep(SiteStore.OriginOf(TabUrl(tab) ?? ""))) return false;
+                try { if (core.IsDocumentPlayingAudio || core.CanGoForward) return false; }
+                catch (Exception ex) { Program.LogIgnored("MainWindow.Sleep.TrySleepAsync.Recheck", ex); return false; }
+            }
             url = TabUrl(tab);
             if (string.IsNullOrEmpty(url) || url == "about:blank" || url.StartsWith("data:")) return false;
             // 状態を取得している間にページが移っていたら、取得した状態は前のページのもの。今の URL と組にして保存すると、

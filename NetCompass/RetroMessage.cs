@@ -44,7 +44,10 @@ public static class RetroMessage
         return result;
     }
 
-    public static bool Show(Window? owner, string message, string title = "NetCompass", bool confirm = false, bool defaultNo = false)
+    /// <summary>終了の確認の画面に付ける印。開閉しても、終了の判定（App の CheckExit など）の対象にしない</summary>
+    public static readonly object ExitConfirmTag = new();
+
+    public static bool Show(Window? owner, string message, string title = "NetCompass", bool confirm = false, bool defaultNo = false, bool exitConfirm = false)
     {
         if (owner is { IsLoaded: false }) owner = null;   // 閉じた（まだ開いていない）ウィンドウは持ち主にできない
         var app = Application.Current;
@@ -63,6 +66,12 @@ public static class RetroMessage
         };
 
         win.SetResourceReference(Window.BackgroundProperty, "C_EEF2F8");
+        if (exitConfirm)
+        {
+            win.Tag = ExitConfirmTag;
+            // 持ち主が無いとき（通知領域から終了するときなど）は、ほかの画面の後ろに隠れないようにする
+            if (owner == null) { win.ShowInTaskbar = true; win.Topmost = true; win.Loaded += (_, _) => win.Activate(); }
+        }
         win.SetResourceReference(Window.FontFamilyProperty, "MainFont");   // フォントもテーマに追従   // テーマに追従させる（固定色にしない）
         bool result = false;
         var buttonStyle = (Style)app.FindResource("DialogButton");

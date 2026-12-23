@@ -77,7 +77,7 @@ public partial class MainWindow : Window
 
     private static string H(string s) => WebUtility.HtmlEncode(s);
 
-    private static string InternalHtml(string title, string body) => ThemeManager.MetroCss(InternalHtmlRaw(title, body));
+    private static string InternalHtml(string title, string body) => ThemeManager.MetroPageCss(InternalHtmlRaw(title, body));
 
     private static string InternalHtmlRaw(string title, string body) => $@"<!DOCTYPE html>
 <html lang=""ja""><head><meta charset=""utf-8""><title>{H(title)}</title><style>

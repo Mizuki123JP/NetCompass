@@ -57,7 +57,7 @@ public static class PortalPage
         || url.Contains("/login", StringComparison.OrdinalIgnoreCase) || url.Contains("/signin", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="stealth">Stealth ウィンドウのとき true（履歴は載せない）</param>
-    public static string Build(bool stealth) => ThemeManager.MetroCss(BuildRaw(stealth));
+    public static string Build(bool stealth) => ThemeManager.MetroPageCss(BuildRaw(stealth));
 
     private static string BuildRaw(bool stealth)
     {
@@ -229,6 +229,9 @@ public static class PortalPage
   function safe(u) { return /^(https?|file):/i.test(u || ''); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+  // タブセットのアイコン：タブが2つ付いたフォルダー。色は欄の見出しに合わせる
+  var setColor = getComputedStyle(document.querySelector('#setpanel h2')).color;
+  var TABS_ICON = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='" + setColor + "'><path d='M1 2h5v3H1z'/><path d='M7 2h5v3H7z' opacity='.45'/><path d='M1 5h14v9H1z'/></svg>");
   if (D.icon) { $('logo').src = D.icon; $('logo').style.display = ''; $('fallback').style.display = 'none'; }
 
   var sel = $('engine'), found = false;
@@ -323,7 +326,8 @@ public static class PortalPage
   if (D.stealth) $('setpanel').style.display = 'none';
   else fill('sets', (D.sets || []).map(function (s) {
     var li = el('li'), a = el('a'); a.href = '#'; a.title = 'このタブセットを開く';
-    a.appendChild(el('span', 'ic blank')); a.appendChild(el('span', 't', s.n)); a.appendChild(el('span', 'm', s.c + ' 個'));
+    var ic = el('span', 'ic'), im = el('img'); im.alt = ''; im.src = TABS_ICON; ic.appendChild(im);
+    a.appendChild(ic); a.appendChild(el('span', 't', s.n)); a.appendChild(el('span', 'm', s.c + ' 個'));
     a.addEventListener('click', function (ev) { ev.preventDefault(); if (hasHost) window.chrome.webview.postMessage({ t: 'openset', name: s.n }); });
     li.appendChild(a); return li;
   }), '「ツール」→「タブセット」で、開いているタブを保存できます', 'chips');

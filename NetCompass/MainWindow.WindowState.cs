@@ -100,6 +100,9 @@ public partial class MainWindow
 
     private void ApplyFullScreenUi()
     {
+        _menuPeek = false;
+        _menuPeekOpenedFsBars = false;
+        StopMenuAnim();
         if (WindowStyle == WindowStyle.None)
         {
             _fsSaved.Clear();
@@ -114,7 +117,10 @@ public partial class MainWindow
             foreach (var b in FsBars) if (_fsSaved.TryGetValue(b, out var v)) b.Visibility = v;
             _fsBarsShown = false;
             _fsAnimUntil = 0;
+            ApplyMenuBarVisibility();   // 全画面の間に変えた設定も反映する
         }
+        foreach (var t in _tabs) SyncWebStatusBar(t);
+        UpdateStatusBubble();
     }
 
     private const int FsSlideMs = 180;   // バーがスッと出入りするアニメーションの長さ（MiniView を戻すときと同じ、10ms ごとの時間ベース・だんだんゆっくり）
@@ -135,11 +141,15 @@ public partial class MainWindow
         _fsBarsShown = show;
         _fsOutside = 0;
         StopFsSlide();
+        StopMenuAnim();
+        if (!show) { _menuPeek = false; _menuPeekOpenedFsBars = false; }
         bool slide = animate && SystemParameters.ClientAreaAnimation;   // Windows の「アニメーションで表示する」がオフのときは、アニメーションしない
         foreach (var b in FsBars)
         {
             if (ReferenceEquals(b, StatusBarBorder)) { b.Visibility = Visibility.Collapsed; continue; }
-            if (show) b.Visibility = _fsSaved.TryGetValue(b, out var v) ? v : Visibility.Visible;
+            // メニューバーを隠す設定のときは、Alt で出したときだけ含める
+            if (show && ReferenceEquals(b, MenuBarBorder)) b.Visibility = !MenuBarHidden || _menuPeek ? Visibility.Visible : Visibility.Collapsed;
+            else if (show) b.Visibility = _fsSaved.TryGetValue(b, out var v) ? v : Visibility.Visible;
             else if (!slide) b.Visibility = Visibility.Collapsed;   // 隠すアニメーションのときは、引っ込み終わってから隠す
         }
         if (slide) StartFsSlide(show, from);

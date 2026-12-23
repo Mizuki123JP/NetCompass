@@ -84,8 +84,13 @@
                         <MenuItem Header="(読み込み中)" IsEnabled="False"/>
                     </MenuItem>
                     <MenuItem Header="バーの表示(_B)">
+                        <MenuItem x:Name="HideMenuBarMenu" Header="メニューバーを隠す(_H)" IsCheckable="True" Click="HideMenuBar_Click"/>
                         <MenuItem Header="リンクバー(_L)" IsCheckable="True" IsChecked="True" Click="ViewLinkBar_Click"/>
-                        <MenuItem Header="ステータスバー(_S)" IsCheckable="True" IsChecked="True" Click="ViewStatusBar_Click"/>
+                        <MenuItem x:Name="StatusBarMenu" Header="ステータスバー(_S)">
+                            <MenuItem Header="常に表示(_A)" Tag="Show" IsCheckable="True" Click="StatusBarMode_Click"/>
+                            <MenuItem Header="必要な時だけ表示(_N)" Tag="Auto" IsCheckable="True" Click="StatusBarMode_Click"/>
+                            <MenuItem Header="隠す(_H)" Tag="Hide" IsCheckable="True" Click="StatusBarMode_Click"/>
+                        </MenuItem>
                     </MenuItem>
                     <Separator/>
                     <MenuItem Header="中止(_P)" InputGestureText="Esc" Click="Stop_Click"/>
@@ -545,6 +550,10 @@
                     </Button>
                     <Button Style="{StaticResource ToolbarButton}" Click="Print_Click" ToolTip="印刷">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconPrint}"/>
+                    </Button>
+                    <Button x:Name="MenuMoreBtn" Style="{StaticResource ToolbarButton}" Visibility="Collapsed"
+                            Click="MenuMore_Click" ToolTip="メニューバーを表示" AutomationProperties.Name="メニューバーを表示">
+                        <TextBlock Text="…" FontFamily="Segoe UI" FontSize="17" Foreground="{DynamicResource C_26364F}" Margin="0,-6,0,0"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -1058,6 +1067,14 @@
             <TextBlock x:Name="SplitDropText" Text="ここにドロップして分割表示（左・右・上・下の端に近い側に並びます）" IsHitTestVisible="False"
                        HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource C_4A5568}" FontSize="14"/>
         </Grid>
+
+        <!-- 「必要な時だけ表示」のときの、ページ左下の表示 -->
+        <Popup x:Name="StatusBubble" Grid.Row="5" PlacementTarget="{Binding ElementName=ContentHost}" Placement="Relative">
+            <Border x:Name="StatusBubbleBorder" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="1" Padding="8,3" MouseEnter="StatusBubble_MouseEnter">
+                <TextBlock x:Name="StatusBubbleText" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource NcTextBrush}"/>
+            </Border>
+        </Popup>
 
         <!-- ⑦ ステータスバー -->
         <Border x:Name="StatusBarBorder" Grid.Row="6" Style="{StaticResource Band}" BorderThickness="0,1,0,0"
