@@ -213,7 +213,7 @@ public partial class MainWindow
         if (h == null || !h.IsHiddenHost) return;
         Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (h.IsHiddenHost && h._tabs.Count == 0 && h._parkedWebViews == 0 && MiniViewWindow.OpenCount == 0) h.Close();   // ダウンロード待ちで預かっている WebView2 があるうちは閉じない
+            if (h.IsHiddenHost && h._tabs.Count == 0 && h._parked.Count == 0 && MiniViewWindow.OpenCount == 0) h.Close();   // ダウンロード待ちで預かっている WebView2 があるうちは閉じない
         }), System.Windows.Threading.DispatcherPriority.Background);
     }
 

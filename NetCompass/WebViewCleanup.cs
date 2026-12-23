@@ -47,6 +47,7 @@ internal static class WebViewCleanup
         if (core == null || kinds == 0) return;
         try
         {
+            if ((kinds & CoreWebView2BrowsingDataKinds.Cookies) != 0) LoginDiag.Note("予約されていた削除で、Cookie を削除します");
             await core.Profile.ClearBrowsingDataAsync(kinds);
             Write(Pending() & ~kinds);   // 消している間に足されたものは残す
         }

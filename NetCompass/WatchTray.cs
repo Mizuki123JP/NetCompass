@@ -78,6 +78,13 @@ public static class WatchTray
         var exit = menu.Items.Add("終了(&X)");
         exit.Click += (_, _) => App.QuitFromTray();
 
+        // 開くたびに、いまのテーマに合わせる（MetroUI は白地に角のないメニュー）
+        menu.Opening += (_, _) =>
+        {
+            if (ThemeManager.IsMetro) menu.Renderer = new System.Windows.Forms.ToolStripProfessionalRenderer(new MetroColors(ThemeManager.CurrentAccent!)) { RoundedEdges = false };
+            else menu.RenderMode = System.Windows.Forms.ToolStripRenderMode.ManagerRenderMode;
+        };
+
         var icon = new System.Windows.Forms.NotifyIcon
         {
             Text = "NetCompass（バックグラウンド処理中）",
@@ -89,6 +96,33 @@ public static class WatchTray
             if (e.Button == System.Windows.Forms.MouseButtons.Left) App.OpenFromTray();
         };
         return icon;
+    }
+
+    /// <summary>MetroUI の通知領域メニューの色（ほかの MetroUI のメニューと同じ、白地・薄い灰色の枠・淡いアクセント色）</summary>
+    private sealed class MetroColors : System.Windows.Forms.ProfessionalColorTable
+    {
+        private static readonly System.Drawing.Color White = System.Drawing.Color.White;
+        private static readonly System.Drawing.Color Line = System.Drawing.Color.FromArgb(0xC6, 0xC6, 0xC6);
+        private readonly System.Drawing.Color _hover;
+
+        public MetroColors(string accent)
+        {
+            var a = System.Drawing.ColorTranslator.FromHtml("#" + accent.TrimStart('#'));
+            int Pale(int v) => v + (int)((255 - v) * 0.78);
+            _hover = System.Drawing.Color.FromArgb(Pale(a.R), Pale(a.G), Pale(a.B));
+        }
+
+        public override System.Drawing.Color ToolStripDropDownBackground => White;
+        public override System.Drawing.Color ImageMarginGradientBegin => White;
+        public override System.Drawing.Color ImageMarginGradientMiddle => White;
+        public override System.Drawing.Color ImageMarginGradientEnd => White;
+        public override System.Drawing.Color MenuBorder => Line;
+        public override System.Drawing.Color MenuItemBorder => _hover;
+        public override System.Drawing.Color MenuItemSelected => _hover;
+        public override System.Drawing.Color MenuItemSelectedGradientBegin => _hover;
+        public override System.Drawing.Color MenuItemSelectedGradientEnd => _hover;
+        public override System.Drawing.Color SeparatorDark => Line;
+        public override System.Drawing.Color SeparatorLight => White;
     }
 
     private static void CheckAll()

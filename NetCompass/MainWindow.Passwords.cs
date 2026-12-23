@@ -176,7 +176,7 @@ public partial class MainWindow
             }
             switch (PwStr(root, "t"))
             {
-                case "pwReady": SendPasswordList(core, frame, origin, PwStr(root, "user")); break;
+                case "pwReady": SendPasswordList(core, frame, origin, PwStr(root, "user"), root.TryGetProperty("pk", out var pk) && pk.ValueKind == JsonValueKind.True); break;
                 case "pwPick": SendPasswordFill(core, frame, origin, PwStr(root, "user"), root.TryGetProperty("only", out var only) && only.ValueKind == JsonValueKind.True); break;
                 case "pwSubmit": _ = ConfirmPasswordSaveAsync(tab, core, origin, PwStr(root, "user"), PwStr(root, "pass"), frame); break;
             }
@@ -185,10 +185,10 @@ public partial class MainWindow
     }
 
     /// <summary>保存済みのユーザー名の一覧だけをページへ返す（パスワードは、選ばれてから渡す）。いまのユーザー名と一致するものを先頭にする</summary>
-    private static void SendPasswordList(CoreWebView2 core, CoreWebView2Frame? frame, string origin, string user)
+    private static void SendPasswordList(CoreWebView2 core, CoreWebView2Frame? frame, string origin, string user, bool passkey)
     {
         var users = PasswordStore.Find(origin).Select(x => x.User).ToList();
-        if (users.Count == 0) return;
+        if (users.Count == 0 && !passkey) return;   // パスキーが使えるページでは、保存が無くてもパネルを出す
         if (frame == null && PwOrigin(core.PageUrl()) != origin) return;   // 返す前にほかのサイトへ移っていたら、渡さない（iframe は、受け取る側のページが送信元 o を確かめる）
         int i = users.IndexOf(user);
         if (i > 0) { users.RemoveAt(i); users.Insert(0, user); }

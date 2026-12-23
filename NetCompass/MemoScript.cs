@@ -15,7 +15,7 @@ public static class MemoScript
     public static string Apply(string key, IReadOnlyList<MemoData> memos)
     {
         var colors = MemoStore.Colors.ToDictionary(c => c.Key, c => new[] { c.Back, c.Edge });
-        return "window.__ncMemoCfg=" + JsonSerializer.Serialize(new { colors, css = Css }) + ";"
+        return "window.__ncMemoCfg=" + JsonSerializer.Serialize(new { colors, css = ThemeManager.IsMetro ? Css + "\n.m{font-family:'Segoe UI','Yu Gothic UI',sans-serif}" : Css }) + ";"
             + Js
             + "window.__ncMemo&&window.__ncMemo.load(" + JsonSerializer.Serialize(key) + "," + JsonSerializer.Serialize(memos) + ");";
     }

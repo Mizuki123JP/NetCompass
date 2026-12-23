@@ -82,6 +82,7 @@ public partial class MainWindow
             FinishDownloadStart(tab, core, e, op, other, owner, ask, null);   // 保留できないときは、従来どおりその場で処理する（高速にはしない）
             return;
         }
+        tab.StartingDownloads++;   // 一覧に入るまでの間に、タブが閉じられても WebView2 を残す
         Dispatcher.BeginInvoke(new Action(() => AsyncHandler.Run(async () =>
         {
             try
@@ -92,6 +93,7 @@ public partial class MainWindow
             catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.OnDownloadStarting.Deferred", ex); }
             finally
             {
+                tab.StartingDownloads--;
                 try { deferral.Complete(); } catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.OnDownloadStarting.Complete", ex); }
             }
         }, "MainWindow.Permissions.OnDownloadStarting.Deferred")), System.Windows.Threading.DispatcherPriority.Normal);
@@ -119,7 +121,7 @@ public partial class MainWindow
                         FileName = name,
                         InitialDirectory = folderOk ? cfg.DownloadFolder : (Path.GetDirectoryName(e.ResultFilePath) ?? ""),
                     };
-                    if (owner.IsLoaded ? dlg.ShowDialog(owner) != true : dlg.ShowDialog() != true) { e.Cancel = true; return; }
+                    if (owner.IsVisible ? dlg.ShowDialog(owner) != true : dlg.ShowDialog() != true) { e.Cancel = true; return; }
                     e.ResultFilePath = dlg.FileName;
                 }
                 else if (folderOk)
@@ -150,9 +152,9 @@ public partial class MainWindow
                 var target = e.ResultFilePath;
                 if (!string.IsNullOrEmpty(target))
                 {
+                    // 同じ名前の作業用ファイルが残っていても消さない（名前を戻せなかっただけで、中身は完成していることがある）。別の名前にする
+                    if (File.Exists(target + DownloadItem.WorkExt)) target = UniquePath(target);
                     var work = target + DownloadItem.WorkExt;
-                    // 前に失敗して残った作業用ファイルがあれば片付ける（進行中の別のダウンロードが使っているものは除く）
-                    if (File.Exists(work) && !App.Downloads.Any(d => (d.InProgress || d.IsFinalizing) && string.Equals(d.FilePath, work, StringComparison.OrdinalIgnoreCase))) { try { File.Delete(work); } catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.StaleWork", ex); } }
                     if (plan == null) e.ResultFilePath = work;   // 高速ダウンロードでは、WebView2 には書かせない（こちらで受け取る）
                     finalPath = target;
                 }

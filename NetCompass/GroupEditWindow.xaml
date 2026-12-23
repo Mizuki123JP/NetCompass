@@ -24,7 +24,7 @@
                 <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Width="90">
                     <TextBox x:Name="HexBox" BorderThickness="0" Margin="3,3" TextChanged="HexBox_TextChanged"/>
                 </Border>
-                <Border x:Name="Preview" Width="40" Height="20" Margin="10,0,0,0" CornerRadius="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"/>
+                <Border x:Name="Preview" Width="40" Height="20" Margin="10,0,0,0" CornerRadius="{DynamicResource NcChipRadius}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"/>
             </StackPanel>
         </StackPanel>
     </DockPanel>

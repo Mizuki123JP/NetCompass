@@ -16,12 +16,13 @@
             <!-- タイトルバー -->
             <Border x:Name="TitleBar" DockPanel.Dock="Top" Height="{DynamicResource NcMiniTitleHeight}" Background="{DynamicResource TitleBarActive}">
                 <Grid>
-                    <StackPanel Orientation="Horizontal" Margin="6,0,152,0" VerticalAlignment="Center">
-                        <Image x:Name="FavIcon" Width="14" Height="14" Margin="0,0,5,0"/>
+                    <!-- タイトル（位置と幅は UpdateTitleLayout が決める。MetroUI では中央寄せ） -->
+                    <DockPanel x:Name="TitlePanel" Margin="6,0,152,0" VerticalAlignment="Center">
+                        <Image x:Name="FavIcon" DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,5,0"/>
                         <TextBlock x:Name="TitleText" Foreground="{DynamicResource NcTitleFg}" FontSize="11"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    </DockPanel>
+                    <StackPanel x:Name="CapPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 Margin="{DynamicResource NcMiniPanelMargin}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <!-- 【廃止】透過表示・クリック透過のボタン（うまく動作しないため無効化。コードは残してある）
                         <!- - 透明度（スライダーの小窓を開く） - ->
@@ -60,15 +61,22 @@
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="最小化" Click="Min_Click">
-                            <Rectangle Width="8" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,1"
-                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Grid>
+                                <!-- MetroUI（Windows 8.1 型）は、本体のウィンドウと同じ太い横線 -->
+                                <Rectangle Width="9" Height="3" Margin="0,5,0,0" VerticalAlignment="Bottom"
+                                           Visibility="{DynamicResource NcWin8Vis}"
+                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                <Rectangle Width="8" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,1"
+                                           Visibility="{DynamicResource NcNotWin8Vis}"
+                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            </Grid>
                         </Button>
                         <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="元に戻す（NetCompass のタブに戻す）" Click="Restore_Click">
                             <Path Width="10" Height="9" StrokeThickness="1" SnapsToDevicePixels="True"
                                   Data="M0.5,0.5 H9.5 V8.5 H0.5 Z M0.5,2.5 H9.5 M7,7 L3,3.5 M3,6 V3.5 H5.5"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
-                        <Button Style="{StaticResource CaptionCloseButton}" Width="{DynamicResource NcMiniCloseW}" Height="{DynamicResource NcMiniCapH}" ToolTip="閉じる" Click="Close_Click">
+                        <Button x:Name="MiniCloseBtn" Style="{StaticResource CaptionCloseButton}" Width="{DynamicResource NcMiniCloseW}" Height="{DynamicResource NcMiniCapH}" ToolTip="閉じる" Click="Close_Click">
                             <Grid>
                                 <Path Width="10" Height="8" Visibility="{DynamicResource NcWin8Vis}"
                                       Data="M0,0 H2 L5,3 L8,0 H10 L6,4 L10,8 H8 L5,5 L2,8 H0 L4,4 Z"

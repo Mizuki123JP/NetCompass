@@ -192,6 +192,9 @@ public partial class App : Application
             try { d.AbortForExit(); } catch (Exception ignoredExD1) { Program.LogIgnored("App.OnExit", ignoredExD1); }
         foreach (var d in Downloads.OfType<WebViewDownloadItem>().ToList())
             try { d.WaitForFinalize(); } catch (Exception ignoredExD2) { Program.LogIgnored("App.OnExit", ignoredExD2); }
+        // メディアの保存の途中のファイルも、残さず片付ける
+        foreach (var d in Downloads.OfType<MediaDownloadItem>().ToList())
+            try { d.AbortForExit(); } catch (Exception ignoredExD3) { Program.LogIgnored("App.OnExit", ignoredExD3); }
         FlushStores();
         base.OnExit(e);
     }
@@ -284,8 +287,18 @@ public partial class App : Application
 
     private static void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!e.Cancel && sender is Window w && !ConfirmClose(w)) e.Cancel = true;
+        if (e.Cancel || sender is not Window w) return;
+        if (!ConfirmClose(w)) { e.Cancel = true; return; }
+        if (w is NetCompass.MainWindow main)
+            try { main.ParkDownloadsBeforeClose(); }
+            catch (Exception ex) { Program.LogIgnored("App.OnWindowClosing", ex); }
     }
+
+    /// <summary>アプリの終了処理に入っている</summary>
+    internal static bool IsExiting => _shuttingDown || Current == null || Current.Dispatcher.HasShutdownStarted;
+
+    /// <summary>「中止して終了」と答えたダウンロードか</summary>
+    internal static bool IsAbortAccepted(DownloadItem d) => _abortAccepted.Contains(d);
 
     /// <summary>「ファイル→終了」を選んだ直後で、バックグラウンド実行がオフ</summary>
     private static bool IsExplicitExit()
@@ -303,6 +316,13 @@ public partial class App : Application
         {
             if (_shuttingDown || _confirmingExit || Current == null) return;
             bool explicitExit = IsExplicitExit();
+            // 残っているのがダウンロード用の入れ物だけなら、見えないまま動かないよう、通知領域にアイコンを出す
+            var open = Current.Windows.OfType<Window>().Where(w => w is not WatchToast).ToList();
+            if (open.Count > 0 && open.All(w => w is NetCompass.MainWindow { IsDownloadKeeperOnly: true }))
+            {
+                EnterResident(quiet: !ShouldStayResident());
+                return;
+            }
             if (Current.Windows.OfType<Window>().Any(w => w is not WatchToast)) { _abortAccepted.Clear(); return; }   // まだ開いているウィンドウがある
             // 終了を取りやめたのにウィンドウが無いときは、見えないまま残らないように開き直す
             if (explicitExit || !ShouldStayResident()) { if (!QuitNow()) new NetCompass.MainWindow().Show(); return; }
@@ -372,6 +392,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        AppProxy.Install(Settings.Data.ProxyServer);   // どの通信よりも先に
         // 最後のウィンドウを閉じても、すぐには終了しない（ウォッチの確認を続けるため、通知領域に残ることがある）。
         // 終了するかどうかは、ウィンドウが閉じるたびに CheckExit で決める
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -389,12 +410,14 @@ public partial class App : Application
             if (SingleInstance.SendToPrimary(commands.Concat(targets))) { Shutdown(); return; }
             // 渡せなかったとき（相手が固まっているなど）。そのまま別に起動すると、2つのプロセスが同じデータファイルへ
             // 書き込み、あとから書いた方で上書きされてしまう。そのため、確認してから起動する（標準は起動しない）
-            var answer = MessageBox.Show(
+            // この時点ではまだテーマを読み込んでいないので、先に反映する
+            try { ThemeManager.SetCustom(Settings.Data.CustomThemeHue, Settings.Data.CustomThemeSat); ThemeManager.Apply(Settings.Data.Theme); } catch (Exception ignoredExTheme) { Program.LogIgnored("App.OnStartup.SecondTheme", ignoredExTheme); }
+            bool start = RetroMessage.Ask(
                 "NetCompass はすでに起動していますが、そちらに接続できませんでした（応答していない可能性があります）。\r\n\r\n"
                 + "固まっているときは、タスクマネージャーで終了してから、もう一度起動してください。\r\n\r\n"
                 + "このまま別に起動しますか？\r\n（履歴・お気に入りなどの保存が、先に動いている方と重なり、あとから書いた方が残ります）",
-                "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (answer != MessageBoxResult.Yes) { Shutdown(); return; }
+                defaultNo: true);
+            if (!start) { Shutdown(); return; }
         }
         else
         {

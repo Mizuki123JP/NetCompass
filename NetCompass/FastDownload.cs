@@ -14,6 +14,7 @@ namespace NetCompass;
 public sealed class FastPlan
 {
     public string Url = "";          // 転送先をたどった、実際の取得先
+    public string SourceUrl = "";    // 転送をたどる前の URL（取得先の期限が切れたとき、ここからたどり直す）
     public string Referer = "";
     public string UserAgent = "";
     public string Cookie = "";       // 取得先に送る Cookie（ログイン中のサイトでも受け取れるように、ブラウザーのものを引き継ぐ）
@@ -88,14 +89,7 @@ public static class FastDownloadProbe
             ConnectTimeout = TimeSpan.FromSeconds(15),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
-        string proxy = "";
-        try { proxy = App.Settings.Data.ProxyServer?.Trim() ?? ""; }
-        catch (Exception ex) { Program.LogIgnored("FastDownloadProbe.Proxy", ex); }
-        if (proxy.Length > 0)
-        {
-            try { h.Proxy = new WebProxy(proxy); h.UseProxy = true; }   // ブラウザーと同じプロキシ設定を使う（空ならWindowsの設定）
-            catch (Exception ex) { Program.LogIgnored("FastDownloadProbe.ProxySet", ex); }
-        }
+        // プロキシは AppProxy（HttpClient.DefaultProxy）を使う。指定が無ければ Windows の設定
         return new HttpClient(h, true) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
@@ -173,6 +167,7 @@ public static class FastDownloadProbe
                 return new FastPlan
                 {
                     Url = cur.AbsoluteUri,
+                    SourceUrl = uri,
                     Referer = referer,
                     UserAgent = ua,
                     Cookie = cookie,
@@ -509,7 +504,32 @@ public sealed class FastDownloadItem : DownloadItem
     /// </summary>
     private async Task<HttpResponseMessage> SendRangeAsync(HttpClient http, Chunk c, CancellationToken ct)
     {
-        var cur = new Uri(_plan.Url);
+        var url = _plan.Url;
+        var (resp, final) = await FollowRangeAsync(http, url, c, ct).ConfigureAwait(false);
+        if (!IsExpired((int)resp.StatusCode) || _plan.SourceUrl.Length == 0 || _plan.SourceUrl == url) return resp;
+
+        // 署名付き URL などは期限が切れるので、最初の URL から転送をたどり直して、新しい取得先をもらう
+        try
+        {
+            var (fresh, freshUrl) = await FollowRangeAsync(http, _plan.SourceUrl, c, ct).ConfigureAwait(false);
+            // 同じファイルの続きが返ってきたときだけ、取得先を入れ替える（案内のページなどは使わない）
+            if ((int)fresh.StatusCode == 206 && fresh.Content.Headers.ContentRange?.Length == _total)
+            {
+                _plan.Url = freshUrl.AbsoluteUri;
+                resp.Dispose();
+                return fresh;
+            }
+            fresh.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException) { Program.LogIgnored("FastDownloadItem.Refresh", ex); }
+        return resp;   // 取り直せないときは、元の応答のまま返す（受信済みの分を残して中断になる）
+    }
+
+    private static bool IsExpired(int code) => code is 401 or 403 or 410;
+
+    private async Task<(HttpResponseMessage, Uri)> FollowRangeAsync(HttpClient http, string url, Chunk c, CancellationToken ct)
+    {
+        var cur = new Uri(url);
         for (int hop = 0; hop < 6; hop++)
         {
             string cookie = await FreshCookieAsync(cur, ct).ConfigureAwait(false);
@@ -520,7 +540,7 @@ public sealed class FastDownloadItem : DownloadItem
 
             var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             int code = (int)resp.StatusCode;
-            if (code is not (301 or 302 or 303 or 307 or 308)) return resp;
+            if (code is not (301 or 302 or 303 or 307 or 308)) return (resp, cur);
 
             var loc = resp.Headers.Location;
             resp.Dispose();
@@ -590,7 +610,8 @@ public sealed class FastDownloadItem : DownloadItem
     {
         ThrottledException or HttpRequestException or HttpIOException or OperationCanceledException => true,
         IOException io => io.InnerException is System.Net.Sockets.SocketException
-            || io.Message == "接続が途中で切れました" || io.Message.StartsWith("HTTP 5"),
+            || io.Message == "接続が途中で切れました" || io.Message.StartsWith("HTTP 5")
+            || io.Message is "HTTP 401" or "HTTP 403" or "HTTP 410",   // 期限切れ・ログイン切れは、受信済みの分を消さない
         _ => false,
     };
 

@@ -61,6 +61,8 @@ internal sealed class MediaDownloadItem : DownloadItem
     private int _state;   // 0=待機・受信中 1=完了 2=失敗 3=中止
     private bool _finishing;   // 受信が終わって、名前を戻している最中（この間は中止できない）
     private long _received, _total;
+    private Task? _io;     // 作業用ファイルへの書き込み
+    private Task? _move;   // 名前を戻す処理
 
     public MediaDownloadItem(MediaSource src, string url, string finalPath)
     {
@@ -106,6 +108,25 @@ internal sealed class MediaDownloadItem : DownloadItem
         Refresh();
     }
 
+    /// <summary>
+    /// アプリの終了時に呼ぶ。受信中なら止めて、書きかけのファイルを消す。名前を戻している途中なら、終わるまで待つ（最長8秒）。
+    /// UI スレッドを止めて待つので、ここで待つのは UI スレッドに戻らない処理（_io・_move）だけにする
+    /// </summary>
+    public void AbortForExit()
+    {
+        if (_state != 0) return;
+        if (_finishing)
+        {
+            try { _move?.Wait(TimeSpan.FromSeconds(8)); } catch (Exception ex) { Program.LogIgnored("MediaDownloadItem.AbortForExit", ex); }
+            return;
+        }
+        _state = 3;
+        try { _cts.Cancel(); } catch (Exception ex) { Program.LogIgnored("MediaDownloadItem.AbortForExit", ex); }
+        if (_io == null) return;   // まだファイルを作っていない
+        try { _io.Wait(TimeSpan.FromSeconds(2)); } catch (Exception ex) { Program.LogIgnored("MediaDownloadItem.AbortForExit", ex); }
+        try { File.Delete(_work); } catch (Exception ex) { Program.LogIgnored("MediaDownloadItem.AbortForExit", ex); }
+    }
+
     public async Task RunAsync()
     {
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -120,7 +141,8 @@ internal sealed class MediaDownloadItem : DownloadItem
             if (_url.StartsWith("data:", StringComparison.Ordinal))
             {
                 var bytes = MediaSource.DecodeData(_url);
-                await File.WriteAllBytesAsync(_work, bytes, _cts.Token);
+                _io = File.WriteAllBytesAsync(_work, bytes, _cts.Token);
+                await _io;
                 _received = _total = bytes.Length;
             }
             else
@@ -135,7 +157,7 @@ internal sealed class MediaDownloadItem : DownloadItem
                 if (type == "text/html" && !Path.GetExtension(_final).StartsWith(".htm", StringComparison.OrdinalIgnoreCase))
                     throw new IOException("ファイルではなくWebページが返されました");
                 _total = resp.Content.Headers.ContentLength ?? 0;
-                await Task.Run(async () =>
+                _io = Task.Run(async () =>
                 {
                     await using var input = await resp.Content.ReadAsStreamAsync(idle.Token);
                     await using var output = File.Create(_work);
@@ -148,6 +170,7 @@ internal sealed class MediaDownloadItem : DownloadItem
                         Interlocked.Add(ref _received, n);
                     }
                 });
+                await _io;
                 if (_total > 0 && BytesReceived != _total) throw new IOException("接続が途中で切れました");
             }
             _cts.Token.ThrowIfCancellationRequested();
@@ -196,7 +219,7 @@ internal sealed class MediaDownloadItem : DownloadItem
             string work = _work;
             string zone = "[ZoneTransfer]\r\nZoneId=3\r\n" + (!IsStealth && SourceUri.Length > 0 ? "HostUrl=" + SourceUri + "\r\n" : "");
 
-            string? moved = await Task.Run<string?>(async () =>
+            var move = Task.Run<string?>(async () =>
             {
                 for (int i = 0; i < 20; i++)
                 {
@@ -219,6 +242,8 @@ internal sealed class MediaDownloadItem : DownloadItem
                 }
                 return null;
             });
+            _move = move;
+            string? moved = await move;
 
             _final = moved ?? _work;   // 戻せなかったときは、作業用の名前のまま
         }

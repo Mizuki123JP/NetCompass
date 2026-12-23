@@ -47,6 +47,26 @@ public static class RetroMessage
     /// <summary>終了の確認の画面に付ける印。開閉しても、終了の判定（App の CheckExit など）の対象にしない</summary>
     public static readonly object ExitConfirmTag = new();
 
+    /// <summary>
+    /// 「はい／いいえ」または OK の確認。MetroUI では NetCompass の画面、それ以外や画面を作れないときは Windows 標準の画面
+    /// </summary>
+    public static bool Ask(string message, bool confirm = true, bool defaultNo = false, MessageBoxImage image = MessageBoxImage.Warning)
+    {
+        var app = Application.Current;
+        if (app != null && app.Dispatcher.CheckAccess() && ThemeManager.IsMetro)
+        {
+            try
+            {
+                var owner = app.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w is not WatchToast);
+                return Show(owner, message, confirm: confirm, defaultNo: defaultNo);
+            }
+            catch (Exception ex) { Program.LogOnly("RetroMessage.Ask", ex); }
+        }
+        var r = MessageBox.Show(message, "NetCompass", confirm ? MessageBoxButton.YesNo : MessageBoxButton.OK,
+            image, !confirm ? MessageBoxResult.OK : defaultNo ? MessageBoxResult.No : MessageBoxResult.Yes);
+        return r is MessageBoxResult.Yes or MessageBoxResult.OK;
+    }
+
     public static bool Show(Window? owner, string message, string title = "NetCompass", bool confirm = false, bool defaultNo = false, bool exitConfirm = false)
     {
         if (owner is { IsLoaded: false }) owner = null;   // 閉じた（まだ開いていない）ウィンドウは持ち主にできない

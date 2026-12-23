@@ -26,6 +26,7 @@ public partial class ClearDataWindow : Window
         {
             if (kinds != 0)
             {
+                if ((kinds & CoreWebView2BrowsingDataKinds.Cookies) != 0) LoginDiag.Note("「閲覧データの削除」で、Cookie の削除が実行されました");
                 // Stealth ウィンドウから開いたときは、そのプロファイルと、ディスクに残っている通常のプロファイルの両方を消す
                 if (_core != null && _core.Profile.IsInPrivateModeEnabled)
                     await _core.Profile.ClearBrowsingDataAsync(kinds);

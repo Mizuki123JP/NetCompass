@@ -28,14 +28,8 @@ public sealed class MicrosoftTranslator : ITranslator
 
     private static HttpClient CreateClient()
     {
-        var handler = new HttpClientHandler();
-        var proxy = App.Settings.Data.ProxyServer?.Trim();   // ブラウザーと同じプロキシ設定を使う（空ならWindowsの設定）
-        if (!string.IsNullOrEmpty(proxy))
-        {
-            try { handler.Proxy = new WebProxy(proxy); handler.UseProxy = true; }
-            catch (Exception ex) { Program.LogIgnored("MicrosoftTranslator.CreateClient", ex); }
-        }
-        return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };   // 時間切れは CancellationToken で自前で管理する
+        // プロキシは AppProxy（HttpClient.DefaultProxy）を使う
+        return new HttpClient { Timeout = Timeout.InfiniteTimeSpan };   // 時間切れは CancellationToken で自前で管理する
     }
 
     public string Name => "Microsoft Translator";

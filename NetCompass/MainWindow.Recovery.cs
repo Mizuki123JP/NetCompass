@@ -28,10 +28,9 @@ public partial class MainWindow
             {
                 if (_browserExitNotified) return;   // 全タブから通知が来るので、案内は1回だけ
                 _browserExitNotified = true;
-                if (MessageBox.Show("ブラウザーの部品（WebView2）が異常終了し、開いているタブが使えなくなりました。\nNetCompass を再起動しますか？",
-                        "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes
+                if (RetroMessage.Ask("ブラウザーの部品（WebView2）が異常終了し、開いているタブが使えなくなりました。\nNetCompass を再起動しますか？")
                     && !App.RestartApp())
-                    MessageBox.Show("再起動できませんでした。NetCompass を終了して、起動し直してください。", "NetCompass");
+                    RetroMessage.Ask("再起動できませんでした。NetCompass を終了して、起動し直してください。", confirm: false);
                 return;
             }
             bool hung = kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
@@ -40,7 +39,7 @@ public partial class MainWindow
             try
             {
                 var msg = (hung ? "ページが応答していません。" : "ページの表示が異常終了しました。") + "再読み込みしますか？\n\n" + tab.Title;
-                if (MessageBox.Show(msg, "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                if (RetroMessage.Ask(msg))
                     core.Reload();
             }
             finally { _failureDialogs.Remove(tab); }

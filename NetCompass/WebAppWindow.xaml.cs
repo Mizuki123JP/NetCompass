@@ -174,7 +174,7 @@ public partial class WebAppWindow : Window
     private bool _forceClose;
 
     private bool HasActiveDownload()
-        => NetCompass.App.Downloads.Any(d => d.InProgress && ReferenceEquals(d.StartedFrom, _tab));
+        => _tab?.StartingDownloads > 0 || NetCompass.App.Downloads.Any(d => d.InProgress && ReferenceEquals(d.StartedFrom, _tab));
 
     private async Task CloseAfterDownloadAsync()
     {

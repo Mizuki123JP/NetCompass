@@ -152,11 +152,11 @@ public static class Program
         try
         {
             var msg = ex?.GetBaseException().Message ?? "不明なエラー";
-            var r = MessageBox.Show(
+            bool save = RetroMessage.Ask(
                 $"{where}\r\n\r\n{msg}\r\n\r\nこのまま続けると、画面の状態が中途半端になり、動作が不安定になることがあります。\r\n"
                 + $"保存して終了しますか？\r\n\r\n「はい」: 保存して終了\r\n「いいえ」: このまま続ける\r\n\r\n詳細は次のファイルに保存しました:\r\n{LogPath}",
-                "NetCompass", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.Yes);
-            if (r == MessageBoxResult.Yes) return true;
+                image: MessageBoxImage.Error);
+            if (save) return true;
             lock (Gate) ContinuedAt[sig] = DateTime.UtcNow;
             return false;
         }

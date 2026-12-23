@@ -91,6 +91,9 @@
     <!-- Windows 8.1 型のキャプションボタン（MetroUI で、Windows 10 型にしていないとき）の記号と非アクティブ色 -->
     <Visibility x:Key="NcWin8Vis">Collapsed</Visibility>
     <Visibility x:Key="NcNotWin8Vis">Visible</Visibility>
+    <!-- タブグループの名札・色選びの角（MetroUI では ThemeManager が 0 にする） -->
+    <CornerRadius x:Key="NcChipRadius">3</CornerRadius>
+    <CornerRadius x:Key="NcSwatchRadius">12</CornerRadius>
     <!-- MiniView 用 -->
     <sys:Double x:Key="NcMiniTitleHeight">24</sys:Double>
     <sys:Double x:Key="NcMiniCapW">24</sys:Double>
@@ -263,12 +266,14 @@
                                                        TextOptions.TextRenderingMode="Aliased"/>
                                         </StackPanel>
                                         <!-- モダン -->
-                                        <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}"
-                                                   Margin="{DynamicResource NcTitleMargin}" VerticalAlignment="Center"
-                                                   HorizontalAlignment="{DynamicResource NcTitleAlign}"
-                                                   Visibility="{DynamicResource NcModernVis}"
-                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource NcTitleFg}"
-                                                   FontFamily="{DynamicResource MainFont}" FontSize="12"/>
+                                        <nc:TitleHost ReserveRight="{Binding ActualWidth, ElementName=CaptionButtons}">
+                                            <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}"
+                                                       Margin="{DynamicResource NcTitleMargin}" VerticalAlignment="Center"
+                                                       HorizontalAlignment="{DynamicResource NcTitleAlign}"
+                                                       Visibility="{DynamicResource NcModernVis}"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource NcTitleFg}"
+                                                       FontFamily="{DynamicResource MainFont}" FontSize="12"/>
+                                        </nc:TitleHost>
 
                                         <!-- 3つの独立ボタン：右上 -->
                                         <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right"

@@ -67,6 +67,7 @@ public partial class MainWindow
         {
             var origin = SiteStore.OriginOf(url);
             if (SiteStore.PreventsAutoSleep(origin)) return false;   // サイト単位で自動休止を除外（手動休止は対象外）
+            if (AllowsNotifications(origin)) return false;   // 休止すると通知が届かなくなる
             if (tab.IsProtected || tab.IsLoading || tab.AutoRefreshSeconds > 0) return false;   // 自動更新中のタブは、自動では休止しない
             // 休止すると WebView2 の「戻る・進む」の履歴は失われる。「戻る」側は URL とタイトルの一覧として控える（MainWindow.SleepHistory.cs）が、
             // 「進む」側は控えられないので、進む履歴のあるタブは自動では休止しない（手動の休止は従来どおり）。
@@ -117,7 +118,8 @@ public partial class MainWindow
             if (auto)
             {
                 if (tab.IsProtected || tab.IsLoading || tab.AutoRefreshSeconds > 0) return false;
-                if (SiteStore.PreventsAutoSleep(SiteStore.OriginOf(TabUrl(tab) ?? ""))) return false;
+                var originNow = SiteStore.OriginOf(TabUrl(tab) ?? "");
+                if (SiteStore.PreventsAutoSleep(originNow) || AllowsNotifications(originNow)) return false;
                 try { if (core.IsDocumentPlayingAudio || core.CanGoForward) return false; }
                 catch (Exception ex) { Program.LogIgnored("MainWindow.Sleep.TrySleepAsync.Recheck", ex); return false; }
             }

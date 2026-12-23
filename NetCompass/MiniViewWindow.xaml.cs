@@ -83,6 +83,14 @@ public partial class MiniViewWindow : Window
     {
         InitializeComponent();
         ThemeManager.ApplyChrome(this);   // 表示する前に、タイトルバーの掴める範囲をテーマに合わせる
+        // 閉じるボタンの中身は本体用の寸法で描かれるので、MiniView の寸法に合わせる（合わせないと×が右にずれる）
+        MiniCloseBtn.SizeChanged += (_, e) =>
+        {
+            MiniCloseBtn.Resources["NcCapCloseW"] = e.NewSize.Width;
+            MiniCloseBtn.Resources["NcCapH"] = e.NewSize.Height;
+        };
+        TitleBar.SizeChanged += (_, _) => UpdateTitleLayout();
+        CapPanel.SizeChanged += (_, _) => UpdateTitleLayout();   // テーマの切り替えでボタンの大きさが変わったとき
         Tab = tab;
         // FindResource で「そのときの色」を取り込むと、テーマを切り替えても変わらない。リソース参照のまま付ける
         TitleBar.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "TitleBarActive");
@@ -188,6 +196,27 @@ public partial class MiniViewWindow : Window
 
     // ───────── 表示の更新 ─────────
 
+    /// <summary>タイトルの位置と幅を決める。MetroUI ではウィンドウの中央（ボタンに重なるときは左へ寄せる）</summary>
+    private void UpdateTitleLayout()
+    {
+        double bar = TitleBar.ActualWidth, side = CapPanel.ActualWidth + 4;
+        if (bar <= 0) return;
+        bool metro = ThemeManager.IsMetro;
+        TitleText.FontSize = metro ? 12 : 11;
+        double max = Math.Max(0, bar - side - 6), left = 6;
+        if (metro)
+        {
+            TitlePanel.MaxWidth = double.PositiveInfinity;
+            TitlePanel.HorizontalAlignment = HorizontalAlignment.Left;
+            TitlePanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = Math.Min(TitlePanel.DesiredSize.Width - TitlePanel.Margin.Left - TitlePanel.Margin.Right, max);
+            left = Math.Max(6, Math.Min((bar - w) / 2, bar - side - w));
+        }
+        else TitlePanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+        TitlePanel.Margin = new Thickness(left, 0, metro ? 0 : side, 0);
+        TitlePanel.MaxWidth = metro ? max : double.PositiveInfinity;
+    }
+
     private void RefreshAll()
     {
         if (!AddressBox.IsKeyboardFocusWithin) AddressBox.Text = CurrentUrl();
@@ -195,6 +224,7 @@ public partial class MiniViewWindow : Window
         // 【廃止】TitleText.Text = _clickThrough ? "【クリック透過】" + title : title;
         if (_watchId != null) title = "ウォッチ: " + _watchLabel + _watchNote;
         TitleText.Text = title;
+        UpdateTitleLayout();
         Title = $"{title} - MiniView";
         FavIcon.Source = Tab.Favicon;
         BackBtn.IsEnabled = _core?.CanGoBack == true;
@@ -239,7 +269,7 @@ public partial class MiniViewWindow : Window
     // window.close()：スクリプトで開かれたタブだけ閉じる
     private void Core_WindowCloseRequested(object? s, object e)
     {
-        if (Tab.OpenedByScript) Dispatcher.BeginInvoke(new Action(Close));
+        if (Tab.OpenedByScript) Dispatcher.BeginInvoke(new Action(() => { if (!_closed && !Tab.IsProtected) Close(); }));   // 保護中のタブは、ページから閉じさせない
     }
 
     // ───────── 操作 ─────────

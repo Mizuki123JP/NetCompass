@@ -43,6 +43,7 @@ if(!/^https?:$/.test(location.protocol))return;
 var wv=window.chrome&&window.chrome.webview;
 if(!wv)return;
 window.__ncPw=true;
+var pk=window.__ncPasskey;   /* パスキーの要求の預かり（MainWindow の PasskeyHookScript） */
 /* 送信用の関数と秘密の文字列は、ここで控えて閉じ込める（あとからページが chrome.webview.postMessage を差し替えても、盗み見られない） */
 var NONCE='__NC_NONCE__',pm0=wv.postMessage,apply=Reflect.apply,keys=Object.keys,listen0=EventTarget.prototype.addEventListener;
 /* 送る入れ物はプロトタイプなしで作る（ページが Object.prototype に仕込んだ setter や toJSON を通らないように） */
@@ -160,7 +161,7 @@ var place=function(){
   panel.host.style.left=left+'px';
   panel.host.style.top=top+'px'};
 var col=function(v,d){return typeof v==='string'&&matches(/^#[0-9a-fA-F]{6}$/,v)?v:d};
-var fam=function(v){var n=typeof v==='string'&&matches(/^[\w \-\u3000-\u9fff]{1,60}$/,v)?v:'Meiryo';return '"'+n+'","Meiryo","Yu Gothic UI",sans-serif'};
+var fam=function(v){if(typeof v==='string'&&v.indexOf('Segoe UI,')===0)return '"Segoe UI","Yu Gothic UI",sans-serif';var n=typeof v==='string'&&matches(/^[\w \-\u3000-\u9fff]{1,60}$/,v)?v:'Meiryo';return '"'+n+'","Meiryo","Yu Gothic UI",sans-serif'};
 var showPanel=function(field,users,th,kind){
   removePanel();
   th=th||{};
@@ -198,6 +199,15 @@ var showPanel=function(field,users,th,kind){
       post({t:'pwPick',user:name,only:kind==='user'&&!pws().length})});
     add(l,r)};
   for(var i=0;i<users.length;i++)row(users[i]);
+  if(pk&&pk.has()){
+    var k=make('button','r');apply(typeSet,k,['button']);
+    var kt=make('span','u');text(kt,'パスキーでログイン');add(k,kt);
+    listen(k,'mousedown',function(e){e.preventDefault()});
+    listen(k,'click',function(e){
+      if(!e.isTrusted)return;
+      if(!g.ok()){text(ht,'もう一度クリックしてください');return}
+      removePanel();pk.run()});
+    add(l,k)}
   add(box,l);
   add(root,st);add(root,box);
   document.documentElement.appendChild(host);
@@ -221,7 +231,7 @@ var isUserField=function(el){
   var ty=(el.type||'text').toLowerCase();
   if(ty!=='text'&&ty!=='email'&&ty!=='tel')return false;
   var ac=(el.getAttribute('autocomplete')||'').toLowerCase();
-  if(/username|email/.test(ac)||ty==='email')return true;
+  if(/username|email|webauthn/.test(ac)||ty==='email')return true;
   if(/search|query/i.test((el.name||'')+' '+(el.id||'')))return false;
   if(/user|login|e-?mail|account|identifier|apple|phone/i.test((el.name||'')+' '+(el.id||'')))return true;
   return !!(el.form&&el.form.querySelector('input[type=password]'))};
@@ -233,7 +243,7 @@ var ask=function(e){
   if(!isPw&&!isUserField(t))return;
   if(panel&&panel.field===t)return;
   req={el:t,kind:isPw?'pw':'user'};
-  post({t:'pwReady',user:isPw?userName(t):''})};
+  post({t:'pwReady',user:isPw?userName(t):'',pk:!!(pk&&pk.has())})};
 listen(document,'pointerdown',ask);
 listen(document,'keyup',function(e){if(e.key==='Tab')ask(e)});
 document.addEventListener('focusout',function(e){
@@ -249,7 +259,7 @@ wv.addEventListener('message',function(ev){
   if(d.o&&/^[\x00-\x7f]*$/.test(d.o)&&d.o!==location.origin)return;   /* 返信の宛先と違うページになっていたら、受け取らない */
   if(d.t==='pwList'){
     var r=req;
-    if(!r||!r.el.isConnected||!vis(r.el)||!d.users||!d.users.length||dismissed.has(r.el)||r.el.value)return;
+    if(!r||!r.el.isConnected||!vis(r.el)||!d.users||(!d.users.length&&!(pk&&pk.has()))||dismissed.has(r.el)||r.el.value)return;
     showPanel(r.el,d.users,d.theme,r.kind);
     return}
   if(d.t==='pwFill'){

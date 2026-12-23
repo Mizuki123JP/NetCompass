@@ -54,6 +54,10 @@ public partial class MainWindow
     {
         const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
         if (msg == WM_SYSCOMMAND && (wParam.ToInt64() & 0xFFF0) == SC_KEYMENU && lParam == IntPtr.Zero) handled = true;
+        // タブを閉じた直後など、どこにもフォーカスが無い間のキー入力は、Alt なしでも WM_SYSCHAR として届き、
+        // そのままだと Windows の警告音が鳴る。Alt を押していないもの（lParam の 29 ビット目が 0）は、ここで捨てる
+        const int WM_SYSCHAR = 0x0106;
+        if (msg == WM_SYSCHAR && (lParam.ToInt64() & (1L << 29)) == 0) handled = true;
         return IntPtr.Zero;
     }
 

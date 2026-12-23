@@ -86,8 +86,10 @@ public partial class PopupWindow : Window
         UpdateHost(core.PageUrl());
     }
 
-    private bool HasActiveDownload()
-        => App.Downloads.Any(d => d.InProgress && (ReferenceEquals(d.OwnerTab, _dlTab) || (d is FastDownloadItem && ReferenceEquals(d.StartedFrom, _dlTab))));
+    private bool HasActiveDownload() => _dlTab != null && MainWindow.HasActiveDownload(_dlTab);
+
+    /// <summary>持ち主のウィンドウが閉じても、残す必要があるか</summary>
+    internal bool HasDownloadToKeep => _dlTab != null && MainWindow.NeedsKeeping(_dlTab);
 
     private async Task CloseWhenDownloadDoneAsync()
     {

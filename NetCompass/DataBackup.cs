@@ -286,6 +286,8 @@ public static class DataBackup
         public int Format { get; set; }
         public List<string> Keys { get; set; } = new();
         public int Attempts { get; set; }   // これまでに反映を試みた回数
+        public bool UndoSaved { get; set; }     // 反映前の状態を残し終えたか（やり直しのときは作り直さない）
+        public string? UndoPath { get; set; }   // 残したバックアップ（残すものが無かったときは null）
     }
 
     private static string? _applyResult;
@@ -336,8 +338,21 @@ public static class DataBackup
         if (info == null || info.Format > FormatVersion || info.Keys.Count == 0) { TryDeleteDir(dir); return; }   // 途中で止まったもの・読めないものは捨てる
 
         // 反映前の状態を残す。残せないときは、データを失わないように、復元をやめる
+        // やり直しのときは、最初に残したものを使う（一部だけ反映された状態で作り直さない）
         string? undoPath;
-        try { undoPath = WriteUndoBackup(); }
+        try
+        {
+            if (info.UndoSaved) undoPath = info.UndoPath;
+            else
+            {
+                undoPath = WriteUndoBackup();
+                info.UndoSaved = true;
+                info.UndoPath = undoPath;
+                // 反映の途中で終了しても作り直さないよう、すぐに控える
+                try { JsonFile.WriteAtomic(marker, JsonSerializer.Serialize(info)); }
+                catch (Exception ex) { Program.LogIgnored("DataBackup.ApplyPending.Undo", ex); }
+            }
+        }
         catch (Exception ex)
         {
             Program.LogIgnored("DataBackup.ApplyPending", ex);
@@ -369,6 +384,8 @@ public static class DataBackup
                     if (!File.Exists(src)) continue;   // バックアップに無かったファイルは、いまのものを残す
                     JsonFile.WriteAtomic(Path.Combine(JsonFile.Dir, f), File.ReadAllBytes(src));
                     applied++;
+                    // 反映できたファイルは待ちから外す（同じ項目の別のファイルが失敗しても、次の起動で上書きし直さない）
+                    try { File.Delete(src); } catch (Exception ex) { Program.LogIgnored("DataBackup.ApplyPending.Done", ex); }
                 }
             }
             catch (Exception ex)

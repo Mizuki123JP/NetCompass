@@ -57,6 +57,8 @@ public class BrowserTab : INotifyPropertyChanged
     public (string Code, DateTime At) LastNetError { get; set; }
     /// <summary>最後にダウンロードが始まった時刻（ダウンロード開始に伴う読み込み中断をエラー扱いにしないため）</summary>
     public DateTime LastDownloadStarted { get; set; } = DateTime.MinValue;
+    /// <summary>開始の準備中（高速ダウンロードの確認・保存先の指定）のダウンロードの数。0 より大きい間は WebView2 を残す</summary>
+    public int StartingDownloads { get; set; }
     /// <summary>最後に外部アプリを開く確認が出た時刻</summary>
     public DateTime LastExternalLaunch { get; set; } = DateTime.MinValue;
     /// <summary>最後にページ移動が始まった時刻</summary>

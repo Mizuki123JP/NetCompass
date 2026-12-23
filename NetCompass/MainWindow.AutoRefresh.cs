@@ -28,6 +28,8 @@ public partial class MainWindow : Window
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
         timer.Tick += (_, _) =>
         {
+            // MiniView に出している間は、タブ一覧に無くても解除せず、再読み込みだけ見送る（戻すと再開する）
+            if (tab.InMiniView) return;
             // タブが閉じられた（どのウィンドウにも無い）ら止める
             var owner = tab.HostWindow;
             if (owner == null || !owner.IsLoaded || !owner._tabs.Contains(tab)) { SetAutoRefresh(tab, 0); return; }

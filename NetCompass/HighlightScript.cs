@@ -16,7 +16,7 @@ public static class HighlightScript
     {
         var colors = HighlightStore.Colors.ToDictionary(c => c.Key, c => new[] { c.Back, c.Edge });
         var names = HighlightStore.Colors.ToDictionary(c => c.Key, c => c.Name);
-        return "window.__ncHlCfg=" + JsonSerializer.Serialize(new { colors, names }) + ";"
+        return "window.__ncHlCfg=" + JsonSerializer.Serialize(new { colors, names, metro = ThemeManager.IsMetro }) + ";"
             + Js
             + "window.__ncHl&&window.__ncHl.load(" + JsonSerializer.Serialize(key) + "," + JsonSerializer.Serialize(items) + ");"
             + SetPalette(App.Settings.Data.HighlightPalette);
@@ -401,6 +401,7 @@ function pBuild(){
   s.position='fixed';s.zIndex='2147483647';s.display='none';s.padding='4px';s.margin='0';
   s.background='#ffffff';s.border='1px solid #8a93a6';s.borderRadius='6px';s.boxShadow='0 2px 8px rgba(0,0,0,0.3)';
   s.userSelect='none';s.lineHeight='0';
+  if(C.metro){s.border='1px solid #c6c6c6';s.borderRadius='0';s.boxShadow='none';}
   d.addEventListener('mousedown',function(e){e.preventDefault();},true);
   var names=C.names||{};
   Object.keys(COLORS).forEach(function(k){
@@ -408,7 +409,7 @@ function pBuild(){
     b.type='button';b.title=(names[k]||k)+'でハイライト';b.setAttribute('aria-label',b.title);
     var q=b.style;
     q.width='22px';q.height='22px';q.margin='0 2px';q.padding='0';q.cursor='pointer';
-    q.background=COLORS[k][0];q.border='2px solid '+COLORS[k][1];q.borderRadius='4px';
+    q.background=COLORS[k][0];q.border='2px solid '+COLORS[k][1];q.borderRadius=C.metro?'0':'4px';
     b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pHide();H.add(k);});
     d.appendChild(b);
   });

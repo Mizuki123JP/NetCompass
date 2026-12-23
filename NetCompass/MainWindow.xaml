@@ -810,7 +810,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal">
                                         <!-- タブグループの見出し（グループの先頭のタブにだけ出る。クリックで折りたたみ、右クリックでメニュー） -->
-                                        <Border x:Name="GroupChip" Visibility="Collapsed" Height="16" MinWidth="14" CornerRadius="3"
+                                        <Border x:Name="GroupChip" Visibility="Collapsed" Height="16" MinWidth="14" CornerRadius="{DynamicResource NcChipRadius}"
                                                 Margin="0,0,5,0" Padding="5,0" Cursor="Hand" VerticalAlignment="Center"
                                                 Background="{Binding Group.Brush}" ToolTip="{Binding Group.ToolTipText}"
                                                 PreviewMouseDown="GroupChip_PreviewMouseDown"
@@ -837,6 +837,11 @@
                                                Margin="-6,-1,-2,0" Visibility="Collapsed" IsHitTestVisible="False"/>
                                     <Rectangle x:Name="SplitMark" Grid.ColumnSpan="4" Height="3" Fill="{DynamicResource C_3B82F6}" VerticalAlignment="Bottom"
                                                Margin="-6,0,-2,0" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    <!-- MetroUI の選択タブは背景がアクセント色なので、目印を白で重ねる（ほかのテーマでは中の線を出さない） -->
+                                    <Grid x:Name="SplitMarkSel" Grid.ColumnSpan="4" VerticalAlignment="Bottom"
+                                          Margin="-6,0,-2,0" Visibility="Collapsed" IsHitTestVisible="False">
+                                        <Rectangle Height="3" Fill="White" Visibility="{DynamicResource NcMetroVis}"/>
+                                    </Grid>
                                     <TextBlock x:Name="LockIcon" Grid.Column="3" Text="&#xE72E;" FontFamily="{StaticResource IconFont}"
                                                FontSize="11" Foreground="{DynamicResource C_4F5B6E}" VerticalAlignment="Center" Margin="5,0,5,0"
                                                Visibility="Collapsed" ToolTip="保護されたタブ（閉じられません）"/>
@@ -897,6 +902,13 @@
                                     </MultiDataTrigger.Conditions>
                                     <Setter TargetName="CloseBtn" Property="Visibility" Value="Visible"/>
                                 </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSelected}" Value="True"/>
+                                        <Condition Binding="{Binding IsInSplit}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="SplitMarkSel" Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
                                 <!-- 折りたたまれたグループは、スピーカー・保護アイコンなどより優先して見出しだけにする -->
                                 <DataTrigger Binding="{Binding IsGroupHeaderCollapsed}" Value="True">
                                     <Setter TargetName="TabBorder" Property="MinWidth" Value="0"/>
@@ -908,6 +920,7 @@
                                     <Setter TargetName="LockIcon" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="NavLockIcon" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="SplitMark" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="SplitMarkSel" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="GroupChip" Property="Margin" Value="0"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsGroupHidden}" Value="True">

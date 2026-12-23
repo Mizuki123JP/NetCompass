@@ -23,10 +23,11 @@ public partial class GroupEditWindow : Window
         {
             var sw = new Border
             {
-                Width = 24, Height = 24, Margin = new Thickness(0, 0, 6, 4), CornerRadius = new CornerRadius(12),
+                Width = 24, Height = 24, Margin = new Thickness(0, 0, 6, 4),
                 Background = TabGroup.MakeBrush(hex), Cursor = Cursors.Hand, ToolTip = n, Tag = hex,
                 BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
             };
+            sw.SetResourceReference(Border.CornerRadiusProperty, "NcSwatchRadius");
             sw.MouseLeftButtonDown += (_, _) => SetColor(hex);
             Swatches.Children.Add(sw);
         }

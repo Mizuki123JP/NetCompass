@@ -74,7 +74,7 @@ public static class ThemeManager
             + "form{border:2px solid #ABABAB}form:focus-within{border-color:" + a + "}"
             + "table,.box,.panel{border-color:#D4D4D4}"
             // ここからポータル（netcompass://newtab）：白地・枠なし。見出しは細字、項目は平らなタイル
-            + "body,button,input,select{font-family:'Segoe UI','Meiryo UI',sans-serif}"
+            + "body,button,input,select{font-family:'Segoe UI','Yu Gothic UI',sans-serif}"
             + "#top,#bar{background:#fff;border:0}"
             + "#top .in{width:calc(100% - 48px);max-width:912px;padding:36px 0 12px;border-bottom:2px solid " + a + "}"
             + "#top h1{color:#222;font-family:'Segoe UI Light','Yu Gothic UI Light',sans-serif;font-weight:300;font-size:42px}"
@@ -242,7 +242,7 @@ public static class ThemeManager
 {
         "NcModernVis", "NcClassicVis", "NcTitleHeight", "NcCapW", "NcCapH", "NcCapCloseW", "NcCapMargin",
         "NcCapPanelMargin", "NcCapPanelMaxMargin", "NcCapMaxBtnMargin", "NcFrameThickness", "NcFramePad", "NcMaxPad",
-        "NcMiniTitleHeight", "NcMiniCapW", "NcMiniCapH", "NcMiniCloseW", "NcMiniPanelMargin",
+        "NcMiniTitleHeight", "NcMiniCapW", "NcMiniCapH", "NcMiniCloseW", "NcMiniPanelMargin", "NcChipRadius", "NcSwatchRadius",
         "TitleBarActive", "TitleBarInactive", "W2kCloseFg",
         "NcTitleFg", "NcTitleFgInactive", "NcCapFg", "NcCapRadius", "NcCapBorder", "NcCapHoverBorder", "NcCapPressBorder", "NcFrameBrush",
         "NcCloseBorder", "NcCloseHoverBorder", "NcClosePressBorder",
@@ -272,6 +272,9 @@ public static class ThemeManager
             w.StateChanged += (_, _) => FixMaximizedPadding(w);
             w.SizeChanged += (_, _) => FixMaximizedPadding(w);
             w.Loaded += (_, _) => FixMaximizedPadding(w);
+            RoutedEventHandler? snap = null;
+            snap = (_, _) => { w.Loaded -= snap; SnapFlyout.Attach(w); };
+            w.Loaded += snap;
         }
     }
 
@@ -319,6 +322,8 @@ public static class ThemeManager
     private static void ApplyChromeResources(ResourceDictionary res)
     {
         foreach (var k in ChromeKeys) res.Remove(k);
+        res.Remove(typeof(System.Windows.Controls.ProgressBar));
+        res.Remove(typeof(System.Windows.Controls.GroupBox));
         // フォント（MainFont は各ウィンドウが DynamicResource で参照している）
         // MainFont は App.xaml が Application.Resources の直下で定義しているので、Remove せず、毎回値を入れ直す
         // （Remove すると定義ごと消えて、標準テーマでも Windows 既定のフォントになってしまう）
@@ -405,7 +410,7 @@ public static class ThemeManager
         res["NcMetroVis"] = Visibility.Visible;
         res["NcNonMetroVis"] = Visibility.Collapsed;
         res["NcTitleAlign"] = HorizontalAlignment.Center;
-        res["NcTitleMargin"] = new Thickness(130, 0, 130, 0);
+        res["NcTitleMargin"] = new Thickness(0);   // 左右の空きは TitleHost が、ボタンの実際の幅から決める
         res["NcTabLineH"] = 2.0;
         // タブは選択中もそれ以外も同じ高さにして、下の線（2px）の上に並べる。選択していないタブは白い面に灰色の枠
         res["NcTabH"] = 27.0;
@@ -454,6 +459,12 @@ public static class ThemeManager
         res["NcMiniCapH"] = 20.0;
         res["NcMiniCloseW"] = 34.0;
         res["NcMiniPanelMargin"] = new Thickness(0, 2, 0, 0);
+
+        // 進み具合のバー・囲み枠・タブグループの名札と色選びも、角のない形にする
+        if (Application.Current.TryFindResource("MetroProgressBar") is Style bar) res[typeof(System.Windows.Controls.ProgressBar)] = bar;
+        if (Application.Current.TryFindResource("MetroGroupBox") is Style box) res[typeof(System.Windows.Controls.GroupBox)] = box;
+        res["NcChipRadius"] = new CornerRadius(0);
+        res["NcSwatchRadius"] = new CornerRadius(0);
     }
 
     /// <summary>独自タイトルバーのウィンドウに付ける WindowChrome（キャプションの高さ・リサイズ枠をテーマに合わせる）</summary>
@@ -873,5 +884,38 @@ public static class ThemeManager
         }
         static byte B(double v) => (byte)Math.Clamp(Math.Round(v * 255), 0, 255);
         return Color.FromArgb(a, B(r + m), B(g + m), B(b + m));
+    }
+}
+
+/// <summary>
+/// タイトルバーの文字の置き場所。中央寄せ（MetroUI）のときはウィンドウの中央に置き、
+/// 右上のボタンに重なるときは左へ寄せる。それ以外のテーマでは、文字の Margin と寄せ方のとおりに置く
+/// </summary>
+public sealed class TitleHost : System.Windows.Controls.Decorator
+{
+    private const double Gap = 8;
+
+    /// <summary>右上のボタンが使っている幅</summary>
+    public static readonly DependencyProperty ReserveRightProperty =
+        DependencyProperty.Register(nameof(ReserveRight), typeof(double), typeof(TitleHost),
+            new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+    public double ReserveRight { get => (double)GetValue(ReserveRightProperty); set => SetValue(ReserveRightProperty, value); }
+
+    private bool Centered => Child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Center };
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        if (!Centered) return base.MeasureOverride(constraint);
+        Child.Measure(new Size(Math.Max(0, constraint.Width - ReserveRight - Gap * 2), constraint.Height));
+        return Child.DesiredSize;
+    }
+
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        if (!Centered) return base.ArrangeOverride(arrangeSize);
+        double w = Child.DesiredSize.Width;
+        double left = Math.Max(Gap, Math.Min((arrangeSize.Width - w) / 2, arrangeSize.Width - ReserveRight - Gap - w));
+        Child.Arrange(new Rect(left, 0, w, arrangeSize.Height));
+        return arrangeSize;
     }
 }

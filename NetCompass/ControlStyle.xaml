@@ -455,4 +455,51 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- MetroUI の進み具合のバー（角のない、アクセント色の単色）。ThemeManager が MetroUI のときだけ既定の見た目にする -->
+    <Style x:Key="MetroProgressBar" TargetType="ProgressBar">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid ClipToBounds="True">
+                        <Border x:Name="PART_Track" Background="#E6E6E6"/>
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource NcTabFill}"/>
+                        <!-- 大きさがわからないとき：短い帯が左から右へ流れる -->
+                        <Border x:Name="Run" Width="60" HorizontalAlignment="Left" Visibility="Collapsed" Background="{DynamicResource NcTabFill}">
+                            <Border.RenderTransform><TranslateTransform x:Name="RunMove" X="-60"/></Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="Run" Property="Visibility" Value="Visible"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="RunStory">
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetName="RunMove" Storyboard.TargetProperty="X" From="-60" To="600" Duration="0:0:1.8"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions><StopStoryboard BeginStoryboardName="RunStory"/></Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- MetroUI の囲み枠（角のない 1px の線） -->
+    <Style x:Key="MetroGroupBox" TargetType="GroupBox">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GroupBox">
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Top" ContentSource="Header" RecognizesAccessKey="True" Margin="0,0,0,3"/>
+                        <Border BorderBrush="#C6C6C6" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

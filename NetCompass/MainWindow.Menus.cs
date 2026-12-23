@@ -197,11 +197,18 @@ public partial class MainWindow
         bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
 
         // IME が有効だと e.Key が ImeProcessed になるので、実際のキーを取り出す
-        var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        // どこにもフォーカスが無い間は、Alt を押していなくても Key.System で届くので、実際のキー（code）で判定する
+        bool alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
+        var code = e.Key == Key.System && !alt ? e.SystemKey : e.Key;
+        // IME が受け取った扱いのキーも、Ctrl との組み合わせと F1～F12 は実際のキーで判定する。
+        // NetCompass の入力欄では、変換中の操作（Ctrl+U、F7 など）を IME に任せる
+        if (code == Key.ImeProcessed && Keyboard.FocusedElement is not TextBoxBase
+            && (ctrl || e.ImeProcessedKey is >= Key.F1 and <= Key.F12))
+            code = e.ImeProcessedKey;
+        var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : code;
         // 日本語キーボードの「^」キー（Ctrl+^ で拡大）
         if (ctrl && !shift && key == Key.OemQuotes) { ZoomKey(1, false); e.Handled = true; return; }
 
-        bool alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
         var sysKey = e.Key == Key.System ? e.SystemKey : key;
         // 追加のショートカット（v1.8.2）
         if (alt && !ctrl && !shift && sysKey == Key.M) { MemoAddAtCursor(); e.Handled = true; return; }          // Alt+M：メモを追加
@@ -218,32 +225,32 @@ public partial class MainWindow
 
         if (ctrl && shift && key == Key.A) { ToggleTabSearch(); e.Handled = true; }
         else if (ctrl && shift && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && key == Key.P) { ToggleCommandPalette(); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.D) { ReadLaterAdd_Click(s, e); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.L) { ReadingList_Click(s, e); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.B) { Scrapbook_Click(s, e); e.Handled = true; }
+        else if (ctrl && shift && code == Key.D) { ReadLaterAdd_Click(s, e); e.Handled = true; }
+        else if (ctrl && shift && code == Key.L) { ReadingList_Click(s, e); e.Handled = true; }
+        else if (ctrl && shift && code == Key.B) { Scrapbook_Click(s, e); e.Handled = true; }
         else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && !ctrl && !shift
                  && ((e.Key == Key.System && e.SystemKey == Key.H) || (e.Key == Key.ImeProcessed && e.ImeProcessedKey == Key.H)))
         { HighlightShortcut(); e.Handled = true; }   // Alt+H：ハイライト（すでに引いてあれば解除）
-        else if (ctrl && e.Key == Key.Tab) { SwitchTab(shift ? -1 : 1); e.Handled = true; }
-        else if (ctrl && e.Key >= Key.D1 && e.Key <= Key.D9)
+        else if (ctrl && code == Key.Tab) { SwitchTab(shift ? -1 : 1); e.Handled = true; }
+        else if (ctrl && code >= Key.D1 && code <= Key.D9)
         {
-            int n = e.Key - Key.D1;
-            if (e.Key == Key.D9) n = _tabs.Count - 1;
+            int n = code - Key.D1;
+            if (code == Key.D9) n = _tabs.Count - 1;
             if (n >= 0 && n < _tabs.Count) Select(_tabs[n]);
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.O) { OpenFile_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.OemComma) { Settings_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.J) { Downloads_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.E) { FsReveal(); FocusSearch(); e.Handled = true; }
-        else if (ctrl && e.Key == Key.R) { Refresh_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.F6) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
-        else if (e.Key == Key.System && e.SystemKey == Key.Home) { Home_Click(s, e); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.T) { ReopenTab_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.T) { NewTab_Click(s, e); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.N) { NewStealth_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.N) { NewWindow_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.W)
+        else if (ctrl && code == Key.O) { OpenFile_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.OemComma) { Settings_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.J) { Downloads_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.E) { FsReveal(); FocusSearch(); e.Handled = true; }
+        else if (ctrl && code == Key.R) { Refresh_Click(s, e); e.Handled = true; }
+        else if (code == Key.F6) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
+        else if (alt && e.Key == Key.System && e.SystemKey == Key.Home) { Home_Click(s, e); e.Handled = true; }
+        else if (ctrl && shift && code == Key.T) { ReopenTab_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.T) { NewTab_Click(s, e); e.Handled = true; }
+        else if (ctrl && shift && code == Key.N) { NewStealth_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.N) { NewWindow_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.W)
         {
             // 長押しで連続して閉じているとき、最後の1つは閉じずに止める（いったん離して押しなおすと閉じる。最初から1つなら、これまでどおり閉じる）
             bool repeat = e.IsRepeat || _ctrlWHeld;   // 転送されたキーでは IsRepeat が立たないことがあるので、離すまでの間も長押しとみなす
@@ -251,25 +258,25 @@ public partial class MainWindow
             if (!(repeat && _tabs.Count <= 1)) CloseTab_Click(s, e);
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.L) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
-        else if (ctrl && (e.Key == Key.F || e.Key == Key.G)) { OpenFind(); e.Handled = true; }
-        else if (ctrl && shift && e.Key == Key.S) { Screenshot_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.S) { SaveHtml_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.F3)
+        else if (ctrl && code == Key.L) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
+        else if (ctrl && (code == Key.F || code == Key.G)) { OpenFind(); e.Handled = true; }
+        else if (ctrl && shift && code == Key.S) { Screenshot_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.S) { SaveHtml_Click(s, e); e.Handled = true; }
+        else if (code == Key.F3)
         {
             if (FindBar.Visibility != Visibility.Visible) OpenFind();
             else _ = FindAsync(shift ? -1 : 1);
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.H) { ShowHistory_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.D) { AddFavorite_Click(s, e); e.Handled = true; }
-        else if (ctrl && e.Key == Key.U) { ViewSource_Click(s, e); e.Handled = true; }
-        else if (ctrl && (e.Key == Key.OemPlus || e.Key == Key.Add)) { ZoomKey(1, false); e.Handled = true; }
-        else if (ctrl && (e.Key == Key.OemMinus || e.Key == Key.Subtract)) { ZoomKey(-1, false); e.Handled = true; }
-        else if (ctrl && (e.Key == Key.D0 || e.Key == Key.NumPad0)) { ZoomKey(2, false); e.Handled = true; }
-        else if (e.Key == Key.System && e.SystemKey == Key.Left) { Back_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.System && e.SystemKey == Key.Right) { Forward_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.Escape)
+        else if (ctrl && code == Key.H) { ShowHistory_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.D) { AddFavorite_Click(s, e); e.Handled = true; }
+        else if (ctrl && code == Key.U) { ViewSource_Click(s, e); e.Handled = true; }
+        else if (ctrl && (code == Key.OemPlus || code == Key.Add)) { ZoomKey(1, false); e.Handled = true; }
+        else if (ctrl && (code == Key.OemMinus || code == Key.Subtract)) { ZoomKey(-1, false); e.Handled = true; }
+        else if (ctrl && (code == Key.D0 || code == Key.NumPad0)) { ZoomKey(2, false); e.Handled = true; }
+        else if (alt && e.Key == Key.System && e.SystemKey == Key.Left) { Back_Click(s, e); e.Handled = true; }
+        else if (alt && e.Key == Key.System && e.SystemKey == Key.Right) { Forward_Click(s, e); e.Handled = true; }
+        else if (code == Key.Escape)
         {
             if (_hideTab != null && _hideTab == _current)
             {
@@ -283,10 +290,10 @@ public partial class MainWindow
             else Stop_Click(s, e);
             e.Handled = true;
         }
-        else if (e.Key == Key.F5) { Refresh_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.F11) { FullScreen_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.F9 && !ctrl && !shift) { Reader_Click(s, e); e.Handled = true; }
-        else if (e.Key == Key.F12) { DevTools_Click(s, e); e.Handled = true; }
+        else if (code == Key.F5) { Refresh_Click(s, e); e.Handled = true; }
+        else if (code == Key.F11) { FullScreen_Click(s, e); e.Handled = true; }
+        else if (code == Key.F9 && !ctrl && !shift) { Reader_Click(s, e); e.Handled = true; }
+        else if (code == Key.F12) { DevTools_Click(s, e); e.Handled = true; }
         else if (TryOpenMenuByKey(e)) e.Handled = true;   // Alt+F などでメニューを開く
     }
 }

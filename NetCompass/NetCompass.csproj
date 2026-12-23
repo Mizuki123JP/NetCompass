@@ -12,9 +12,9 @@
     <RootNamespace>NetCompass</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.10.5</Version>
-    <AssemblyVersion>1.10.5.0</AssemblyVersion>
-    <FileVersion>1.10.5.0</FileVersion>
+    <Version>1.10.6</Version>
+    <AssemblyVersion>1.10.6.0</AssemblyVersion>
+    <FileVersion>1.10.6.0</FileVersion>
     <Product>NetCompass</Product>
     <AssemblyTitle>NetCompass</AssemblyTitle>
     <Description>NetCompass:個性的な独自機能が沢山搭載されたWindows向けブラウザ</Description>
@@ -22,10 +22,10 @@
     <Authors>Mizuki123_JP</Authors>
     <Copyright>© 2026 Mizuki123_JP</Copyright>
     <NeutralLanguage>ja-JP</NeutralLanguage>
-    <!-- 起動を速くする（v1.10.1）：事前コンパイル（ReadyToRun）と段階的 JIT の最適化。ReadyToRun は発行（publish）のときに効く -->
+    <!-- 段階的 JIT の最適化は維持する。ReadyToRun は crossgen2 の異常終了による発行失敗を避けるため無効にする -->
     <TieredPGO>true</TieredPGO>
     <TieredCompilation>true</TieredCompilation>
-    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+    <PublishReadyToRun>false</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>

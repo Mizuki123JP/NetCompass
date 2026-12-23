@@ -95,7 +95,6 @@ public partial class MainWindow : Window
         InitTabGroups();
         InitTheme();
         InitMenuBar();   // 「メニューバーを隠す」（テーマの適用に合わせる）
-        InitCaptionHover();
         FavBar.ItemsSource = App.Favorites.BarItems;
         App.Favorites.BarItems.CollectionChanged += FavBarItems_Changed;
         Closed += (_, _) => App.Favorites.BarItems.CollectionChanged -= FavBarItems_Changed;
@@ -156,7 +155,7 @@ public partial class MainWindow : Window
     /// <summary>このウィンドウのタイマーをすべて止める（ウィンドウが閉じられたとき）</summary>
     private void StopAllTimers()
     {
-        foreach (var t in new DispatcherTimer?[] { _fsTimer, _sleepTimer, _progressTimer, _suggestTimer, _addrSearchTimer, _findTimer, _capShowTimer, _capWatchTimer, _ctrlWPoll, _menuKeyTimer })
+        foreach (var t in new DispatcherTimer?[] { _fsTimer, _sleepTimer, _progressTimer, _suggestTimer, _addrSearchTimer, _findTimer, _ctrlWPoll, _menuKeyTimer })
         {
             try { t?.Stop(); } catch (Exception ex) { Program.LogIgnored("MainWindow.StopAllTimers", ex); }
         }
@@ -193,7 +192,16 @@ public partial class MainWindow : Window
             var options = new CoreWebView2EnvironmentOptions();
             if (args.Count > 0) options.AdditionalBrowserArguments = string.Join(" ", args);
             if (!string.IsNullOrWhiteSpace(cfg.Language) && SettingsData.IsSafeLanguage(cfg.Language.Trim())) options.Language = cfg.Language.Trim();
-            return await CoreWebView2Environment.CreateAsync(null, dir, options);
+            LoginDiag.RecordStartup(dir);
+            var env = await CoreWebView2Environment.CreateAsync(null, dir, options);
+            env.BrowserProcessExited += (_, e) =>
+            {
+                // 異常終了した環境は使い続けず、次に開くときに作り直す
+                if (e.BrowserProcessExitKind == CoreWebView2BrowserProcessExitKind.Failed)
+                    lock (_envGate) _envTask = null;
+            };
+            _browserExitNotified = false;   // 作り直した環境が異常終了したときも、もう一度知らせる
+            return env;
         }
         catch (Exception ex)
         {
@@ -258,16 +266,55 @@ public partial class MainWindow : Window
     internal static async Task EnsureCoreAsync(Microsoft.Web.WebView2.Wpf.WebView2 wv, bool stealth)
     {
         var env = await GetEnvAsync();
-        if (!stealth)
+        if (!stealth) await wv.EnsureCoreWebView2Async(env);
+        else
         {
-            await wv.EnsureCoreWebView2Async(env);
-            return;
+            var options = env.CreateCoreWebView2ControllerOptions();
+            options.ProfileName = "NetCompassStealth";
+            options.IsInPrivateModeEnabled = true;
+            await wv.EnsureCoreWebView2Async(env, options);
         }
-        var options = env.CreateCoreWebView2ControllerOptions();
-        options.ProfileName = "NetCompassStealth";
-        options.IsInPrivateModeEnabled = true;
-        await wv.EnsureCoreWebView2Async(env, options);
+        try { await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PasskeyHookScript); }
+        catch (Exception ex) { Program.LogIgnored("MainWindow.PasskeyHook", ex); }
     }
+
+    /// <summary>
+    /// 入力欄の下に出る WebView2 の「保存されたパスキー」の候補（条件付き UI）は出さず、要求を預かる。
+    /// 預かった要求は、NetCompass のログイン情報のパネルの「パスキーでログイン」（PasswordScript）から実行して、結果をサイトに返す。
+    /// 取り消し・失敗のときは預かったままにするので、もう一度選べる。サイトが取り消したら手放す
+    /// </summary>
+    private const string PasskeyHookScript = """
+        (() => {
+            if (!window.PublicKeyCredential || !navigator.credentials || window.__ncPasskey) return;
+            const get = navigator.credentials.get.bind(navigator.credentials);
+            let pending = null, busy = false;
+            navigator.credentials.get = options => {
+                if (!options || options.mediation !== 'conditional' || !options.publicKey) return get(options);
+                return new Promise((resolve, reject) => {
+                    const signal = options.signal;
+                    const request = { options, resolve, reject };
+                    const abort = () => {
+                        if (pending === request) pending = null;
+                        reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+                    };
+                    if (signal && signal.aborted) { abort(); return; }
+                    if (signal) signal.addEventListener('abort', abort, { once: true });
+                    pending = request;
+                });
+            };
+            Object.defineProperty(window, '__ncPasskey', { value: Object.freeze({
+                has: () => pending !== null,
+                run: () => {
+                    const request = pending;
+                    if (!request || busy) return;
+                    busy = true;
+                    get({ publicKey: request.options.publicKey, signal: request.options.signal }).then(
+                        credential => { busy = false; if (pending === request) pending = null; request.resolve(credential); },
+                        () => { busy = false; });
+                }
+            }) });
+        })();
+        """;
 
     /// <summary>通常のプロファイルの core（開いているタブのどれか）。無ければ null</summary>
     internal static CoreWebView2? NormalProfileCore()
@@ -301,6 +348,7 @@ public partial class MainWindow : Window
             var kinds = (CoreWebView2BrowsingDataKinds)0;
             if (cfg.ClearCookiesOnExit) kinds |= CoreWebView2BrowsingDataKinds.Cookies;
             if (cfg.ClearCacheOnExit) kinds |= CoreWebView2BrowsingDataKinds.DiskCache;
+            if (cfg.ClearCookiesOnExit) LoginDiag.Note("「終了時に削除」の設定により、Cookie を削除します");
             if ((int)kinds != 0) await core.Profile.ClearBrowsingDataAsync(kinds);
         }
         catch (Exception ignoredEx1) { Program.LogIgnored("MainWindow.CleanOnStartupAsync", ignoredEx1); }
@@ -374,6 +422,8 @@ public partial class MainWindow : Window
     private async Task OpenNewWindowAsync(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e,
                                           CoreWebView2Deferral deferral, bool popupStyle)
     {
+        PopupWindow? win = null;
+        BrowserTab? added = null;
         try
         {
             if (popupStyle)
@@ -381,17 +431,28 @@ public partial class MainWindow : Window
                 // 認証ポップアップは、Google などが拒む古いユーザーエージェントではなく標準のものを使う
                 string ua = from.DefaultUserAgent;
                 if (string.IsNullOrEmpty(ua)) ua = from.WebView.CoreWebView2.Settings.UserAgent;
-                var win = new PopupWindow(this);
+                win = new PopupWindow(this);
                 await win.AttachAsync(e, ua);
             }
             else
             {
-                await AddTabAsync("", e, parent: from);
+                var before = _tabs.ToHashSet();
+                var adding = AddTabAsync("", e, parent: from);
+                added = _tabs.FirstOrDefault(t => !before.Contains(t));   // タブは最初の await より前に一覧へ入る
+                await adding;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            e.NewWindow = null;     // 開けなかったときは何も開かない
+            Program.LogIgnored("MainWindow.OpenNewWindowAsync", ex);
+            // 開けなかったときは何も開かず、作りかけのタブ・ウィンドウを片付ける
+            try { e.NewWindow = null; } catch (Exception ex2) { Program.LogIgnored("MainWindow.OpenNewWindowAsync", ex2); }
+            try
+            {
+                win?.Close();
+                if (added != null && _tabs.Contains(added)) CloseTab(added);
+            }
+            catch (Exception ex3) { Program.LogIgnored("MainWindow.OpenNewWindowAsync", ex3); }
         }
         finally
         {
@@ -492,15 +553,15 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         if (HasActiveDownload(tab))
         {
             try { wv.Visibility = Visibility.Collapsed; } catch (Exception ignoredEx5a) { Program.LogIgnored("MainWindow.DisposeTabWebView", ignoredEx5a); }
-            SilenceHiddenCore(wv.CoreWebView2);   // 隠して残している間、音や動画が鳴り続けないようにする
-            _ = DisposeWhenDownloadsDoneAsync(tab, wv);
+            Park(tab, wv);
             return;
         }
         try { ContentHost.Children.Remove(wv); } catch (Exception ignoredEx5b) { Program.LogIgnored("MainWindow.DisposeTabWebView", ignoredEx5b); }
         wv.Dispose();
     }
 
-    private int _parkedWebViews;   // ダウンロードが終わるまで、このウィンドウに隠して預かっている MiniView の WebView2 の数
+    // ダウンロードが終わるまで、このウィンドウに隠して預かっている WebView2（閉じたタブ・MiniView・閉じたウィンドウの分）
+    private readonly List<(BrowserTab Tab, Microsoft.Web.WebView2.Wpf.WebView2 View)> _parked = new();
 
     /// <summary>
     /// 閉じた MiniView のタブの WebView2 を片付ける。このタブで始めたダウンロードが進行中のときは、破棄せず、
@@ -515,38 +576,55 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (Application.Current is { } app && !app.Dispatcher.HasShutdownStarted && HasActiveDownload(tab))
             {
                 var host = app.Windows.OfType<MainWindow>().FirstOrDefault(x => x.IsLoaded && x.IsStealth == tab.IsStealth);
-                if (host != null) { host.ParkWebView(tab, wv); return; }
+                if (host != null) { host.Park(tab, wv); return; }
             }
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.DisposeMiniWebView", ex); }
         try { wv.Dispose(); } catch (Exception ex) { Program.LogIgnored("MainWindow.DisposeMiniWebView", ex); }
     }
 
-    private void ParkWebView(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv)
+    /// <summary>WebView2 をこのウィンドウに隠して預かる。startWatch=false は、ほかのウィンドウからの引っ越し（終了待ちはもう動いている）</summary>
+    private void Park(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv, bool startWatch = true)
     {
         try
         {
+            if (wv.Parent is System.Windows.Controls.Panel old && !ReferenceEquals(old, ContentHost)) old.Children.Remove(wv);
             if (!ContentHost.Children.Contains(wv)) ContentHost.Children.Add(wv);
             wv.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            Program.LogIgnored("MainWindow.ParkWebView", ex);
-            try { wv.Dispose(); } catch (Exception ex2) { Program.LogIgnored("MainWindow.ParkWebView", ex2); }
+            Program.LogIgnored("MainWindow.Park", ex);
+            try { wv.Dispose(); } catch (Exception ex2) { Program.LogIgnored("MainWindow.Park", ex2); }
             return;
         }
-        SilenceHiddenCore(wv.CoreWebView2);
-        _parkedWebViews++;
-        _ = ParkUntilDownloadsDoneAsync(tab, wv);
+        SilenceHiddenCore(wv.CoreWebView2);   // 隠して残している間、音や動画が鳴り続けないようにする
+        _parked.Add((tab, wv));
+        if (startWatch) _ = DisposeWhenDownloadsDoneAsync(tab, wv);
     }
 
-    private async Task ParkUntilDownloadsDoneAsync(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv)
+    /// <summary>
+    /// このウィンドウが閉じる直前に呼ぶ（閉じてよいと決まったあと。App.OnWindowClosing）。
+    /// ダウンロード中（開始の準備中を含む）の WebView2 は、ウィンドウと一緒に破棄されないよう、画面に出ない入れ物へ移す
+    /// </summary>
+    internal void ParkDownloadsBeforeClose()
     {
-        try { await DisposeWhenDownloadsDoneAsync(tab, wv); }
-        finally
+        if (App.IsExiting) return;
+        // 最後の Stealth ウィンドウを閉じるときは、Stealth のダウンロードを中止する決まり（OnStealthWindowClosed）
+        if (IsStealth && !Application.Current.Windows.OfType<MainWindow>().Any(w => w != this && w.IsStealth)) return;
+
+        // ポップアップは持ち主と一緒に閉じてしまうので、切り離してから閉じる（ダウンロード中なら隠れて残る）
+        foreach (var popup in OwnedWindows.OfType<PopupWindow>().ToList())
+            if (popup.HasDownloadToKeep) { popup.Owner = null; popup.Close(); }
+
+        var keep = _tabs.Select(t => (Tab: t, View: t.WebView)).Concat(_parked).Where(x => NeedsKeeping(x.Tab)).ToList();
+        if (keep.Count == 0) return;
+        var host = GetHiddenHost();
+        if (ReferenceEquals(host, this)) return;
+        foreach (var (tab, view) in keep)
         {
-            _parkedWebViews--;
-            if (IsHiddenHost) CloseHiddenHostIfIdle();   // 預かりが終わって、入れ物のウィンドウが空なら閉じる
+            bool moving = _parked.RemoveAll(p => ReferenceEquals(p.View, view)) > 0;
+            host.Park(tab, view, startWatch: !moving);
         }
     }
 
@@ -559,17 +637,28 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         catch (Exception ex) { Program.LogIgnored("MainWindow.SilenceHiddenCore", ex); }
     }
 
-    internal bool HasParkedWebViews => _parkedWebViews > 0;
+    internal bool HasParkedWebViews => _parked.Count > 0;
+
+    /// <summary>ダウンロードを続けるためだけに残っている、画面に出ない入れ物のウィンドウか</summary>
+    internal bool IsDownloadKeeperOnly => IsHiddenHost && _tabs.Count == 0 && _parked.Count > 0;
 
     /// <summary>この MiniView のタブを閉じたとき、ダウンロードのためにどこかのウィンドウが預かるか（DisposeMiniWebView と同じ条件）</summary>
     internal static bool WillParkMiniTab(BrowserTab tab)
         => HasActiveDownload(tab) && Application.Current.Windows.OfType<MainWindow>().Any(x => x.IsLoaded && x.IsStealth == tab.IsStealth);
 
-    private static bool HasActiveDownload(BrowserTab tab)
-        // 高速ダウンロードは OwnerTab を持たないが、Cookie を取り直すためにタブの WebView2 が要るので StartedFrom も見る
-        => App.Downloads.Any(d => d.InProgress && (ReferenceEquals(d.OwnerTab, tab) || (d is FastDownloadItem && ReferenceEquals(d.StartedFrom, tab))));
+    // 高速ダウンロードは OwnerTab を持たないが、Cookie を取り直すためにタブの WebView2 が要るので StartedFrom も見る
+    private static bool IsDownloadOf(DownloadItem d, BrowserTab tab)
+        => d.InProgress && (ReferenceEquals(d.OwnerTab, tab) || (d is FastDownloadItem && ReferenceEquals(d.StartedFrom, tab)));
 
-    private async Task DisposeWhenDownloadsDoneAsync(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv)
+    /// <summary>このタブの WebView2 を残す必要があるか（ダウンロード中、または開始の準備中）</summary>
+    internal static bool HasActiveDownload(BrowserTab tab)
+        => tab.StartingDownloads > 0 || App.Downloads.Any(d => IsDownloadOf(d, tab));
+
+    /// <summary>HasActiveDownload のうち、「中止して終了」と答えたものを除いたもの</summary>
+    internal static bool NeedsKeeping(BrowserTab tab)
+        => tab.StartingDownloads > 0 || App.Downloads.Any(d => IsDownloadOf(d, tab) && !App.IsAbortAccepted(d));
+
+    private static async Task DisposeWhenDownloadsDoneAsync(BrowserTab tab, Microsoft.Web.WebView2.Wpf.WebView2 wv)
     {
         try
         {
@@ -578,8 +667,15 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 await Task.Delay(1000);
         }
         catch (Exception ignoredEx5c) { Program.LogIgnored("MainWindow.DisposeWhenDownloadsDoneAsync", ignoredEx5c); }
-        try { ContentHost.Children.Remove(wv); wv.Dispose(); }
+        try
+        {
+            // 預かり中にウィンドウを引っ越すことがあるので、いまの親から外す
+            if (wv.Parent is System.Windows.Controls.Panel panel) panel.Children.Remove(wv);
+            wv.Dispose();
+        }
         catch (Exception ignoredEx5d) { Program.LogIgnored("MainWindow.DisposeWhenDownloadsDoneAsync", ignoredEx5d); }
+        foreach (var w in Application.Current?.Windows.OfType<MainWindow>().ToList() ?? new List<MainWindow>())
+            if (w._parked.RemoveAll(p => ReferenceEquals(p.View, wv)) > 0 && w.IsHiddenHost) CloseHiddenHostIfIdle();   // 預かりが終わって、入れ物が空なら閉じる
     }
 
     /// <summary>ダウンロードのためだけに開かれた空のタブを閉じる</summary>
@@ -1081,7 +1177,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return;
             // window.close()：スクリプトで開かれたタブだけ閉じる（普通のタブはページから閉じさせない）
             if (tab.OpenedByScript)
-                Dispatcher.BeginInvoke(new Action(() => { tab.IsProtected = false; CloseTab(tab); }));
+                Dispatcher.BeginInvoke(new Action(() => { if (_tabs.Contains(tab)) CloseTab(tab); }));   // ピン留め・保護中は CloseTab が断る。先に閉じられていたら何もしない
         };
         core.SourceChanged += (_, se) =>
         {
