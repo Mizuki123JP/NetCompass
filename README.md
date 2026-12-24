@@ -4,7 +4,7 @@
 
 タブを使いこなす機能、お気に入りの整理、小さなウィンドウで見続けられる MiniView など、大手ブラウザーにはない独自の機能を取り入れています。もちろん、ブラウザーの基本機能も一通りそろっています。
 
-![NetCompassの画面](https://netcompass.prefwakasa.jp/img/img1.png)
+<img src="https://netcompass.prefwakasa.jp/img/img1.png" alt="NetCompassの画面" width="600">
 
 ---
 
