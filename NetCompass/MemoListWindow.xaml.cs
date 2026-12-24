@@ -30,6 +30,15 @@ public partial class MemoListWindow : Window
         _removed = removed;
         InitializeComponent(); WindowSizeMemory.Attach(this);
         Refresh();
+        MemoList.PreviewKeyDown += (s, e) =>
+        {
+            if (e.Key == Key.Delete) { DeleteSel_Click(s, e); e.Handled = true; }
+        };
+        // Ctrl+F：検索欄へ
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
         // 別のウィンドウでメモが増減したときも、戻ってきたら一覧に反映する
         Activated += (_, _) => { if (Signature() != _sig) Refresh(); };
     }
@@ -108,14 +117,35 @@ public partial class MemoListWindow : Window
         if (MemoList.SelectedItem is Row r) _open(r.Entry.Key);   // 一覧は開いたままにして、続けて別のメモも開けるようにする
     }
 
+    /// <summary>選んだメモの本文をコピーする（一覧に出る短縮形ではなく全文。複数なら空行で区切る）</summary>
+    private void CopyText_Click(object s, RoutedEventArgs e)
+    {
+        var texts = MemoList.SelectedItems.OfType<Row>().OrderBy(MemoList.Items.IndexOf)
+            .Select(r => r.Entry.Memo.Text ?? "").Where(t => t.Length > 0).ToList();
+        if (texts.Count == 0) return;
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine + Environment.NewLine, texts));
+            CountText.Text = "本文をコピーしました";
+        }
+        catch (Exception ex) { Program.LogIgnored("MemoListWindow.CopyText_Click", ex); }
+    }
+
     private void Delete(List<Row> rows, string message)
     {
         if (rows.Count == 0) return;
         if (!RetroMessage.Show(this, message, "メモの一覧", true)) return;
         var items = rows.Select(r => (r.Entry.Key, r.Entry.Memo.Id)).ToList();
+        int index = MemoList.SelectedIndex;
         MemoStore.Remove(items);
         _removed(items);   // 開いているページに貼られているメモも消す
         Refresh();
+        // 続けて消せるように、消した位置の近くを選び直す
+        if (MemoList.Items.Count == 0) return;
+        MemoList.SelectedIndex = Math.Clamp(index, 0, MemoList.Items.Count - 1);
+        MemoList.ScrollIntoView(MemoList.SelectedItem);
+        MemoList.UpdateLayout();
+        (MemoList.ItemContainerGenerator.ContainerFromItem(MemoList.SelectedItem) as UIElement)?.Focus();
     }
 
     private void Search_Changed(object s, System.Windows.Controls.TextChangedEventArgs e) => Refresh();

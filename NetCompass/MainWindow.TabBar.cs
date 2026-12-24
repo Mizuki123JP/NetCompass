@@ -88,7 +88,16 @@ public partial class MainWindow
 
     private void Tab_MouseDown(object s, MouseButtonEventArgs e)
     {
-        if (((FrameworkElement)s).DataContext is BrowserTab tab) Select(tab);
+        if (((FrameworkElement)s).DataContext is not BrowserTab tab) return;
+        // ダブルクリックで閉じる（環境設定でオンのときだけ。ピン留め・保護中のタブは閉じない）
+        if (e.ClickCount == 2 && App.Settings.Data.DoubleClickCloseTab)
+        {
+            e.Handled = true;
+            _tabDragTab = null;   // 閉じるタブを、ドラッグの対象に残さない
+            if (!tab.IsPinned && !tab.IsProtected) Dispatcher.BeginInvoke(new Action(() => { if (_tabs.Contains(tab)) CloseTab(tab); }));
+            return;
+        }
+        Select(tab);
     }
     private void TabClose_Click(object s, RoutedEventArgs e)
     {

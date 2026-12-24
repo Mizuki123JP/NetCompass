@@ -49,6 +49,7 @@ public static class SuggestService
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* 次の入力で取り消した（正常） */ }
         catch (Exception ignoredEx1) { Program.LogIgnored("SuggestService.GetAsync", ignoredEx1); /* 取得できなければ候補なし */ }
         return result;
     }

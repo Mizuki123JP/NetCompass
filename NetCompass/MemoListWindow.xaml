@@ -27,6 +27,17 @@
 
         <ListView x:Name="MemoList" Grid.Row="1" BorderThickness="0" SelectionMode="Extended"
                   MouseDoubleClick="List_DoubleClick">
+            <ListView.ContextMenu>
+                <ContextMenu Style="{StaticResource NcContextMenu}">
+                    <MenuItem Header="本文をコピー(_C)" InputGestureText="Ctrl+C" Click="CopyText_Click"/>
+                    <MenuItem Header="ページを開く(_O)" Click="Open_Click"/>
+                    <Separator/>
+                    <MenuItem Header="削除(_D)" InputGestureText="Delete" Click="DeleteSel_Click"/>
+                </ContextMenu>
+            </ListView.ContextMenu>
+            <ListView.CommandBindings>
+                <CommandBinding Command="ApplicationCommands.Copy" Executed="CopyText_Click"/>
+            </ListView.CommandBindings>
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="色" Width="40">

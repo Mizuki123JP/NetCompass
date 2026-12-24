@@ -268,6 +268,7 @@ public partial class MainWindow
         for (int i = 0; i < tries; i++)
         {
             await Task.Delay(300);
+            if (_windowClosed || !_tabs.Contains(tab)) return;   // 待っている間にタブ・ウィンドウが閉じられた
             if (tab.IsSleeping || tab.WebView.CoreWebView2 is not { } core) continue;
             // 待っている間に、利用者が別のページへ移ったら、そのページを動かしたり「見つからない」印を付けたりしない
             // （自動のときは、そのページ自身のアンカーだけ。開くときは、転送先が落ち着く最初の約1秒のあとで別のページになったら）
@@ -356,8 +357,8 @@ public partial class MainWindow
             if (tab.WebView.CoreWebView2 != c2) return null;   // 待っている間にページが入れ替わった
             var hid = hj.RootElement.ValueKind == JsonValueKind.String ? hj.RootElement.GetString() : null;
             if (string.IsNullOrEmpty(hid)) return null;
-            var key = AnchorPageKey(c2.PageUrl());
-            return AnchorStore.Items.FirstOrDefault(x => x.Id == hid && AnchorPageKey(x.Url) == key);
+            // 丸が見えていれば削除できるようにする。ページ内の移動で丸が残った・保存分がもう無い場合も含む
+            return AnchorStore.Items.FirstOrDefault(x => x.Id == hid) ?? (long.TryParse(hid, out var ticks) && ticks >= 0 && ticks <= DateTime.MaxValue.Ticks ? new Anchor { CreatedAt = new DateTime(ticks) } : null);
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.Anchor.FindAt", ex); return null; }
     }

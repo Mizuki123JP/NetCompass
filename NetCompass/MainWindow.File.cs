@@ -200,6 +200,18 @@ public partial class MainWindow
 
     private void Downloads_Click(object s, RoutedEventArgs e) => DownloadWindow.ShowWindow(this);
 
+    /// <summary>ダウンロード一覧の「もう一度ダウンロード」：裏のタブで同じアドレスを開き直す</summary>
+    internal static bool Redownload(DownloadItem item)
+    {
+        // Stealth の項目は Stealth ウィンドウで、通常の項目は通常のウィンドウで開く
+        var wins = Application.Current.Windows.OfType<MainWindow>()
+            .Where(w => w.IsLoaded && !w.IsHiddenHost && w.IsStealth == item.IsStealth).ToList();
+        var win = wins.FirstOrDefault(w => item.StartedFrom is BrowserTab t && w._tabs.Contains(t)) ?? wins.FirstOrDefault();
+        if (win == null) return false;
+        AsyncHandler.Run(async () => await win.AddTabAsync(item.SourceUri, background: true, closeAfterDownload: true), "MainWindow.Redownload");
+        return true;
+    }
+
     private void Shortcuts_Click(object s, RoutedEventArgs e)
         => ShortcutsWindow.Show(this, CustomShortcutsText() +
             "Ctrl+T  新しいタブ\nCtrl+W  タブを閉じる\nCtrl+Shift+T  閉じたタブを開き直す\n" +

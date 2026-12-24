@@ -52,6 +52,7 @@ public partial class SettingsWindow
         RestoreSleepStateCheck.IsChecked = d.RestoreSleepState;
         RestoreSleepFormsCheck.IsChecked = d.RestoreSleepForms;
         FillChoices(NewTabPosBox, NewTabPosChoices, d.NewTabPosition);
+        DoubleClickCloseCheck.IsChecked = d.DoubleClickCloseTab;
         MultiRowCheck.IsChecked = d.MultiRowTabs;
         FillNumbers(MaxRowsBox, RowChoices, d.MaxTabRows);
         FillNumbers(TabWidthBox, WidthChoices, d.TabWidth);
@@ -76,6 +77,8 @@ public partial class SettingsWindow
         AdBlockCheck.IsChecked = d.BlockAds;
         AutoUpdateCheck.IsChecked = d.AutoCheckUpdate;
         PopupCheck.IsChecked = d.BlockPopups;
+        AnnounceToastOffCheck.IsChecked = d.AnnouncementToastOff;
+        BlockNotifyCheck.IsChecked = d.BlockNotifications;
         foreach (var name in SettingsStore.AgentNames) AgentBox.Items.Add(name);
         AgentBox.SelectedItem = d.UserAgent;
         if (AgentBox.SelectedItem == null) AgentBox.SelectedIndex = 0;

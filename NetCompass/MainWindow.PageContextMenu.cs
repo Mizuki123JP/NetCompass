@@ -96,7 +96,7 @@ public partial class MainWindow
 
         // アンカー：右クリックした位置（ほぼ同じ場所）にアンカーがあるかを、ページに問い合わせておく（メニューに「このアンカーを削除」を出すため）
         Anchor? anchorHit = null;
-        if (mini == null && !t.IsEditable && clickFx >= 0 && !tab.ReaderOn)
+        if (clickFx >= 0)   // 入力欄の上・リーダーモード・MiniView でも、丸のある場所なら出す
             anchorHit = await FindAnchorAtAsync(tab, clickFx, clickFy);
 
         // ── MiniView ──
@@ -236,7 +236,7 @@ public partial class MainWindow
         if (anchorHit != null)
         {
             var hitAnchor = anchorHit;
-            Add("このアンカーを削除", () => RemoveAnchorHit(hitAnchor));
+            Add("このアンカーを削除", () => { RemoveAnchorHit(hitAnchor); ApplyAnchors(tab, core); });
             Sep();
         }
 

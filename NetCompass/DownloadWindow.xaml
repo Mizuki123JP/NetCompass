@@ -58,6 +58,7 @@
                 <Button Style="{StaticResource DialogButton}" Content="再開(_R)" Click="Resume_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="中止(_S)" Click="Cancel_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="一覧から削除(_D)" Click="Remove_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="完了を一覧から消す(_E)" ToolTip="完了したダウンロードを一覧から消します（ファイルは残ります）" Click="ClearCompleted_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="ゴミ箱に移動(_T)" ToolTip="選択したダウンロードのファイルをごみ箱に移動します" Click="Trash_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
             </WrapPanel>

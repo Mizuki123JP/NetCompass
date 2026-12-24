@@ -181,7 +181,7 @@ public partial class MainWindow
             DownloadWindow.ShowWindow(other != null ? null : this);   // MiniView・ポップアップを閉じても一緒に閉じないよう、持ち主なしで開く
 
             // ダウンロードのために開かれた空のタブは閉じる（WebView2 は、ダウンロードが終わるまで破棄しない。CloseTab を参照）
-            if (other == null && tab.OpenedByScript) _ = CloseDownloadHelperTabAsync(tab, core);
+            if (other == null && (tab.OpenedByScript || tab.CloseAfterDownload)) _ = CloseDownloadHelperTabAsync(tab, core);
         }
         finally
         {
@@ -194,7 +194,8 @@ public partial class MainWindow
 
     /// <summary>このサイトに通知を許可しているか（許可しているサイトのタブは一時停止しない）</summary>
     private static bool AllowsNotifications(string origin)
-        => SiteStore.GetPermission(origin, nameof(CoreWebView2PermissionKind.Notifications)) ?? _notifyAllowed.Contains(origin);
+        => !App.Settings.Data.BlockNotifications
+           && (SiteStore.GetPermission(origin, nameof(CoreWebView2PermissionKind.Notifications)) ?? _notifyAllowed.Contains(origin));
 
     internal void OnPermissionRequested(CoreWebView2PermissionRequestedEventArgs e, Window? owner)
     {
@@ -213,6 +214,13 @@ public partial class MainWindow
         {
             e.State = CoreWebView2PermissionState.Deny;
             StatusText.Text = $"証明書エラーを無視して開いているため、{what}の利用を許可しませんでした";
+            return;
+        }
+
+        // 環境設定で通知をすべてブロックしているときは、保存済みの「許可」があっても断る（保存した内容は変えないので、オフに戻せば元どおり）
+        if (e.PermissionKind == CoreWebView2PermissionKind.Notifications && App.Settings.Data.BlockNotifications)
+        {
+            e.State = CoreWebView2PermissionState.Deny;
             return;
         }
 

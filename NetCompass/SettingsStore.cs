@@ -42,6 +42,7 @@ public class SettingsData
     public bool SaveHistory { get; set; } = true;
     public bool IndexPageText { get; set; } = false;        // 開いたページの本文の先頭の一部を端末内に保存して、履歴の検索で本文も探せるようにする（既定はオフ。SaveHistory がオフのときは動かない）
     public bool BlockPopups { get; set; } = true;
+    public bool BlockNotifications { get; set; } = false;   // サイトの通知の許可の求めを、確認せずにすべて断る（サイトごとの「許可」より優先）
     public string UserAgent { get; set; } = "標準";
 
     // ── 休止タブ・広告ブロック ──
@@ -62,6 +63,7 @@ public class SettingsData
     public bool ReportsAsked { get; set; } = false;
     // ── NetCompass 公式お知らせ ──
     public bool AnnouncementsEnabled { get; set; } = true;       // 公式のお知らせを自動受信する
+    public bool AnnouncementToastOff { get; set; } = false;     // お知らせは受信するが、右下の通知は出さない
     public bool AnnouncementKeepRunning { get; set; } = false;  // ブラウザーのウィンドウを閉じても通知領域で受信を続ける
 
     // ── 詳細設定 ──
@@ -165,6 +167,7 @@ public class SettingsData
 
     // ── 多段タブ（初期状態はオフ。一度オンにすると、設定は保存されて次回以降も引き継がれる） ──
     public bool MultiRowTabs { get; set; } = false;
+    public bool DoubleClickCloseTab { get; set; } = false;   // タブのダブルクリックで閉じる
     public int MaxTabRows { get; set; } = 3;              // 最大段数（2〜10）
     public int TabWidth { get; set; } = 150;              // タブの幅（80〜300）
     public int TabMinWidth { get; set; } = 80;            // 段数が上限を超えたときに細くする下限（60〜TabWidth）

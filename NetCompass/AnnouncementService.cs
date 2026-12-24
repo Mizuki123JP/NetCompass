@@ -101,6 +101,7 @@ public static class AnnouncementService
             while (!token.IsCancellationRequested && App.Settings.Data.AnnouncementsEnabled)
             {
                 ClientWebSocket? socket = null;
+                long connectedAt = 0;   // つながった時刻（0 はつながらなかった）
                 try
                 {
                     socket = new ClientWebSocket();
@@ -114,15 +115,19 @@ public static class AnnouncementService
                         await socket.ConnectAsync(WebSocketUri, connectCts.Token).ConfigureAwait(false);
                     }
                     SetStatus("接続中");
+                    connectedAt = Environment.TickCount64;
 
                     try { await SyncNowAsync().ConfigureAwait(false); }
                     catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
                     catch (Exception ex) { Program.LogIgnored("AnnouncementService.InitialSync", ex); }
 
-                    attempt = 0;
                     await ReceiveLoopAsync(socket, token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                catch (WebSocketException ex) when (ex.WebSocketErrorCode == WebSocketError.ConnectionClosedPrematurely)
+                {
+                    // 相手側からの切断はふだんも起きる。下でつなぎ直すので、ログには残さない
+                }
                 catch (Exception ex)
                 {
                     Program.LogIgnored("AnnouncementService.Connection", ex);
@@ -137,6 +142,8 @@ public static class AnnouncementService
                 }
 
                 if (token.IsCancellationRequested || !App.Settings.Data.AnnouncementsEnabled) break;
+                // 1分以上つながっていたときだけ、待ち時間を最初に戻す（すぐ切られる状態で、短い間隔の再接続を続けないため）
+                if (connectedAt != 0 && Environment.TickCount64 - connectedAt >= 60_000) attempt = 0;
                 SetStatus("再接続待ち");
                 int[] retrySeconds = [3, 6, 12, 24, 48, 60];
                 var seconds = retrySeconds[Math.Min(attempt, retrySeconds.Length - 1)];
@@ -222,6 +229,7 @@ public static class AnnouncementService
         dispatcher.BeginInvoke(new Action(() =>
         {
             if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) return;
+            if (App.Settings.Data.AnnouncementToastOff) return;   // 一覧には残る（未読のまま）
             var body = item.Title;
             if (!string.IsNullOrWhiteSpace(item.Body)) body += "\n" + item.Body;
             WatchToast.Notify("NetCompassからのお知らせ", body, ("お知らせを見る", AnnouncementWindow.Open));

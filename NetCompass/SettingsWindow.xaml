@@ -186,6 +186,8 @@
             <CheckBox x:Name="RestoreSleepFormsCheck" Content="入力途中のフォーム内容も保存して復元する（パスワード・カード番号などは除外）"
                       Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=RestoreSleepStateCheck}"/>
 
+            <CheckBox x:Name="DoubleClickCloseCheck" Content="タブのダブルクリックで閉じる（ピン留め・保護中のタブは閉じません）" Margin="0,0,0,12"/>
+
             <CheckBox x:Name="MultiRowCheck" Content="多段タブを使う（タブが多いとき、複数の段に並べる）" Margin="0,0,0,8"/>
             <StackPanel Margin="20,0,0,18" IsEnabled="{Binding IsChecked, ElementName=MultiRowCheck}">
                 <Grid Margin="0,0,0,6">
@@ -277,8 +279,11 @@
             <CheckBox x:Name="ExternalCheck" Content="外部アプリ（mailto: など）を開く要求を、常にブロックする" Margin="0,0,0,8"/>
             <CheckBox x:Name="DevToolsCheck" Content="開発者ツール（F12）を使えるようにする" Margin="0,0,0,10"/>
             <CheckBox x:Name="PopupCheck" Content="ポップアップ（勝手に開く新しいウィンドウ）をブロックする" Margin="0,0,0,10"/>
+            <CheckBox x:Name="BlockNotifyCheck" Content="サイトからの通知をすべてブロックする（許可の確認も出しません）" Margin="0,0,0,2"/>
+            <TextBlock TextWrapping="Wrap" Text="サイトごとの「許可」より優先します。開いているページには、再読み込みのあとに反映されます。ウォッチと公式お知らせの通知は対象外です。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,10"/>
             <CheckBox x:Name="AdBlockCheck" Content="広告をブロックする（簡易版: 広告配信サーバーへの通信を止めます）" Margin="0,0,0,10"/>
             <CheckBox x:Name="AutoUpdateCheck" Content="起動後に、新しいバージョンがないか確認して知らせる" Margin="0,0,0,10"/>
+            <CheckBox x:Name="AnnounceToastOffCheck" Content="NetCompassからのお知らせの右下通知をオフにする（受信は続けます）" Margin="0,0,0,10"/>
             </StackPanel>
 
             <!-- ===== リーダーモード ===== -->

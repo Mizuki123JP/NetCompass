@@ -170,8 +170,16 @@ public partial class DownloadWindow : Window
             try { Clipboard.SetText(item.SourceUri); }
             catch (Exception ex) { Program.LogIgnored("DownloadWindow.CopyUrl", ex); }
         }, item.SourceUri.Length > 0);
+        bool web = item.SourceUri.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || item.SourceUri.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        Add("もう一度ダウンロード(_R)", (_, _) =>
+        {
+            if (!MainWindow.Redownload(item))
+                MessageBox.Show(this, item.IsStealth ? "Stealth ウィンドウを開いてから、もう一度お試しください。" : "ブラウザーのウィンドウを開いてから、もう一度お試しください。", "NetCompass");
+        }, web && !item.InProgress);
         cm.Items.Add(new Separator());
         Add("一覧から削除(_D)", Remove_Click);
+        Add("ゴミ箱に移動(_T)", Trash_Click, item.IsCompleted && File.Exists(item.FilePath));
         cm.IsOpen = true;
         e.Handled = true;
     }
@@ -225,6 +233,12 @@ public partial class DownloadWindow : Window
         var name = d.FileName;
         if (RetroMessage.Show(this, $"「{name}」の途中のファイルが残っています。\n一緒に削除しますか？\n\n" + string.Join("\n", leftovers.Select(f => Path.GetFileName(f))), "ダウンロード", true))
             DeleteLeftoverWorkFiles(leftovers);
+    }
+
+    /// <summary>完了したものを一覧から消す（ファイルは残す）。名前を戻せなかったもの（CanOpen が false）は、場所が分かるように残す</summary>
+    private void ClearCompleted_Click(object s, RoutedEventArgs e)
+    {
+        foreach (var d in App.Downloads.Where(x => x.CanOpen).ToList()) App.Downloads.Remove(d);
     }
 
     /// <summary>

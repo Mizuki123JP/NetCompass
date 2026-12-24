@@ -121,6 +121,38 @@ public partial class WatchNotifyLogWindow : Window
         MainWindow.OpenWatchPage(r.Entry.Url);
     }
 
+    // ───────── コピー ─────────
+
+    private void Menu_Opened(object s, RoutedEventArgs e)
+    {
+        var entry = (LogList.SelectedItem as Row)?.Entry;
+        bool changed = entry != null && entry.Kind != WatchNotifyEntry.KindLost && entry.Kind != WatchNotifyEntry.KindError;
+        MenuValue.IsEnabled = changed && entry!.After.Length > 0;
+        MenuBefore.IsEnabled = changed && entry!.Before.Length > 0;
+        MenuUrl.IsEnabled = MenuDetail.IsEnabled = entry != null;
+    }
+
+    // 変わった場所の目印は取り除いて、値だけにする
+    private static string Raw(string s) => s.Replace(WatchDiff.MarkStart.ToString(), "").Replace(WatchDiff.MarkEnd.ToString(), "");
+
+    private void Copy(Func<WatchNotifyEntry, string> pick, string what)
+    {
+        if (LogList.SelectedItem is not Row r) { RetroMessage.Show(this, "コピーする通知を、一覧から選んでください。", "ウォッチの通知履歴"); return; }
+        var text = pick(r.Entry);
+        if (text.Length == 0) { DetailHead.Text = $"この通知には、コピーできる{what}がありません。"; return; }
+        try
+        {
+            Clipboard.SetText(text);
+            DetailHead.Text = $"{what}をコピーしました。";
+        }
+        catch (Exception ex) { Program.LogIgnored("WatchNotifyLogWindow.Copy", ex); DetailHead.Text = "コピーできませんでした。"; }
+    }
+
+    private void CopyValue_Click(object s, RoutedEventArgs e) => Copy(x => Raw(x.After), "値");
+    private void CopyBefore_Click(object s, RoutedEventArgs e) => Copy(x => Raw(x.Before), "前の値");
+    private void CopyUrl_Click(object s, RoutedEventArgs e) => Copy(x => x.Url, "URL");
+    private void CopyDetail_Click(object s, RoutedEventArgs e) => Copy(_ => DetailBox.Text, "詳細");
+
     private void Settings_Click(object s, RoutedEventArgs e) => new WatchNotifySettingsWindow { Owner = this }.ShowDialog();
 
     private void Clear_Click(object s, RoutedEventArgs e)

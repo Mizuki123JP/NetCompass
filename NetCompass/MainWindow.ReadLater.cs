@@ -17,7 +17,7 @@ public partial class MainWindow
 {
     // ───────── あとで読む（リーディングリスト。お気に入りとは別に管理する） ─────────
 
-    private static string ReadLaterMessage(ReadingAddResult r) => r switch
+    internal static string ReadLaterMessage(ReadingAddResult r) => r switch
     {
         ReadingAddResult.Added => "あとで読むリストに追加しました",
         ReadingAddResult.Exists => "すでに、あとで読むリストに入っています",
@@ -108,11 +108,11 @@ public partial class MainWindow
     }
 
     private void ReadingList_Click(object s, RoutedEventArgs e)
-        => ReadingListWindow.ShowWindow(this, OpenReadingItems);
+        => ReadingListWindow.ShowWindow(this, OpenReadingItems, OpenInBackgroundTab);
 
     /// <summary>既読にしたものだけを並べた状態で、あとで読むリストを開く（既読にしても消えず、ここからいつでも見返せる）</summary>
     private void ReadingArchive_Click(object s, RoutedEventArgs e)
-        => ReadingListWindow.ShowWindow(this, OpenReadingItems, archive: true);
+        => ReadingListWindow.ShowWindow(this, OpenReadingItems, OpenInBackgroundTab, archive: true);
 
     /// <summary>リストの項目を、順番に新しいタブで開く。reader=true なら、読み込みが終わったところでリーダーモードにする</summary>
     private void OpenReadingItems(IReadOnlyList<string> urls, bool reader)

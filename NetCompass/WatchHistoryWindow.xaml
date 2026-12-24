@@ -38,6 +38,15 @@
         <Grid Grid.Row="1">
             <ListView x:Name="HistoryList" BorderThickness="0" SelectionMode="Single"
                       SelectionChanged="List_SelectionChanged">
+                <ListView.ContextMenu>
+                    <ContextMenu Style="{StaticResource NcContextMenu}" Opened="Menu_Opened">
+                        <MenuItem x:Name="MenuValue" Header="値をコピー(_V)" InputGestureText="Ctrl+C" Click="CopyValue_Click"/>
+                        <MenuItem x:Name="MenuUrl" Header="URLをコピー(_U)" Click="CopyUrl_Click"/>
+                    </ContextMenu>
+                </ListView.ContextMenu>
+                <ListView.CommandBindings>
+                    <CommandBinding Command="ApplicationCommands.Copy" Executed="CopyValue_Click"/>
+                </ListView.CommandBindings>
                 <ListView.View>
                     <GridView>
                         <GridViewColumn Header="変更日時" Width="110" DisplayMemberBinding="{Binding Time}"/>
@@ -70,6 +79,8 @@
 
         <Border Grid.Row="3" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
             <StackPanel Margin="8,4" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource DialogButton}" Content="値をコピー(_V)" Click="CopyValue_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="URLをコピー(_U)" Click="CopyUrl_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
             </StackPanel>
         </Border>

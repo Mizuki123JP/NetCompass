@@ -27,8 +27,10 @@ public partial class MainWindow
         if (tab.ShowingStealthStart) return null;   // 案内ページはURLを持たない（アドレス欄は空）
         if (tab.ShowingPortal) return tab.InternalPage is { } page ? "netcompass://" + page : PortalPage.Marker;   // 自作ポータル（実体は NavigateToString で出している）
         if (tab.ErrorUrl != null) return tab.ErrorUrl;
-        var src = tab.WebView.CoreWebView2?.PageUrl();
-        if (!string.IsNullOrEmpty(src) && src != "about:blank") return src;
+        string? src;
+        try { src = tab.WebView.CoreWebView2?.PageUrl(); }
+        catch (InvalidOperationException) { return tab.PendingUrl ?? tab.LastKnownUrl; }   // 異常終了・破棄のあと
+        if (!string.IsNullOrEmpty(src) && src != "about:blank") return tab.LastKnownUrl = src;
         return tab.PendingUrl ?? src;
     }
 
@@ -171,7 +173,7 @@ public partial class MainWindow
     }
 
     /// <summary>休止中のタブを再開する（WebView2 を作り直して、URL を読み込む）</summary>
-    private async Task WakeAsync(BrowserTab tab)
+    private async Task WakeAsync(BrowserTab tab, bool retried = false)
     {
         if (!tab.IsSleeping) return;
         tab.IsSleeping = false;   // 再開の最中に、選び直しなどで二重に呼ばれないよう先に外す（失敗したら下で戻す）
@@ -189,6 +191,12 @@ public partial class MainWindow
         {
             Program.LogIgnored("MainWindow.Sleep.WakeAsync", ignoredEx4);   // 再開している間にタブが閉じられたなど
             RevertFailedWake(tab, wv, zoomBeforeWake);
+            // WebView2 の作成が中断された（E_ABORT）ときは、表示中のタブなら少し待って1回だけやり直す
+            if (!retried && ignoredEx4.HResult == unchecked((int)0x80004004))
+            {
+                await Task.Delay(300);
+                if (!_windowClosed && _tabs.Contains(tab) && tab == _current && tab.IsSleeping) await WakeAsync(tab, true);
+            }
         }
     }
 

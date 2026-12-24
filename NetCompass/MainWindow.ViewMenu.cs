@@ -237,7 +237,7 @@ public partial class MainWindow
     // ───────── 履歴 メニュー ─────────
 
     private void ShowHistory_Click(object s, RoutedEventArgs e)
-        => new HistoryWindow(url => NavigateTo(url)) { Owner = this }.Show();
+        => new HistoryWindow(url => NavigateTo(url), OpenInNewTab, OpenInBackgroundTab) { Owner = this }.Show();
 
     private void ClosedMenu_SubmenuOpened(object s, RoutedEventArgs e)
     {

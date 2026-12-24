@@ -84,6 +84,7 @@ internal static class AnchorScript
         window.addEventListener('contextmenu',function(e){
           try{
             var t=e.target;
+            if(t&&t.hasAttribute&&t.hasAttribute('data-netcompass-anchor')){e.stopImmediatePropagation();return;}
             if(t&&t.nodeType!==1)t=t.parentElement;
             if(!t)return;
             var r=t.getBoundingClientRect(),cn=null,co=0;
@@ -170,7 +171,7 @@ host.setAttribute('data-netcompass-anchor','');
 host.style.cssText='all:initial;display:block;position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483500;pointer-events:none;';
 var sh=host.attachShadow({mode:'closed'});
 var st=document.createElement('style');
-st.textContent='.b{position:fixed;box-sizing:border-box;width:8px;height:8px;border-radius:50%;background:#3A6FD8;box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:none}'
+st.textContent='.b{position:fixed;box-sizing:border-box;width:8px;height:8px;border-radius:50%;background:#3A6FD8;box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:auto}'
  +'.t{position:fixed;box-sizing:border-box;width:10px;height:4px;border-radius:1px;background:#3A6FD8;box-shadow:0 0 0 1px rgba(255,255,255,.8);pointer-events:none;display:none}'
  +'@media print{.b,.t{display:none!important}}';
 sh.appendChild(st);

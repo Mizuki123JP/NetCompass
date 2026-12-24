@@ -122,5 +122,33 @@ public partial class WatchHistoryWindow : Window
         ShowDetail();
     }
 
+    // ───────── コピー ─────────
+
+    private void Menu_Opened(object s, RoutedEventArgs e)
+    {
+        MenuValue.IsEnabled = HistoryList.SelectedItem is Row { Full.Length: > 0 };
+        MenuUrl.IsEnabled = WatchStore.Get(_id) != null;
+    }
+
+    private void Copy(string? text, string what)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        try
+        {
+            Clipboard.SetText(text);
+            DetailHead.Text = $"{what}をコピーしました。";
+        }
+        catch (Exception ex) { Program.LogIgnored("WatchHistoryWindow.Copy", ex); DetailHead.Text = "コピーできませんでした。"; }
+    }
+
+    private void CopyValue_Click(object s, RoutedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is not Row r) { DetailHead.Text = "コピーする履歴を、一覧から選んでください。"; return; }
+        if (r.Full.Length == 0) { DetailHead.Text = "この値は空なので、コピーできません。"; return; }
+        Copy(r.Full, "値");
+    }
+
+    private void CopyUrl_Click(object s, RoutedEventArgs e) => Copy(WatchStore.Get(_id)?.Url, "URL");
+
     private void Close_Click(object s, RoutedEventArgs e) => Close();
 }

@@ -27,6 +27,16 @@
 
         <ListView x:Name="HistList" Grid.Row="1" BorderThickness="0" SelectionMode="Extended"
                   MouseDoubleClick="List_DoubleClick">
+            <ListView.ContextMenu>
+                <ContextMenu Style="{StaticResource NcContextMenu}" Opened="Menu_Opened">
+                    <MenuItem Header="開く(_O)" Click="Open_Click"/>
+                    <MenuItem Header="新しいタブで開く(_T)" Click="OpenNewTab_Click"/>
+                    <MenuItem Header="URLをコピー(_C)" Click="CopyUrl_Click"/>
+                    <MenuItem Header="あとで読む(_L)" Click="ReadLater_Click"/>
+                    <Separator/>
+                    <MenuItem Header="削除(_D)" Click="DeleteSel_Click"/>
+                </ContextMenu>
+            </ListView.ContextMenu>
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="タイトル" Width="240">

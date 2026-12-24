@@ -44,6 +44,9 @@ public class BrowserTab : INotifyPropertyChanged
     /// <summary>ページの window.open() で開かれたタブ（開いた側とつながっていて、window.close() で閉じられる）</summary>
     public bool OpenedByScript { get; set; }
 
+    /// <summary>「もう一度ダウンロード」用に開いたタブ（ダウンロードが始まったら、空のままなら閉じる）</summary>
+    public bool CloseAfterDownload { get; set; }
+
     // 読み込みに失敗したときのURL（独自エラー画面を表示している間だけ入る）
     public string? ErrorUrl { get; set; }
     public bool NavigatingToError { get; set; }
@@ -108,6 +111,8 @@ public class BrowserTab : INotifyPropertyChanged
     /// <summary>WebView2 の準備中（この間は休止しない）</summary>
     public bool Initializing { get; set; }
     /// <summary>ページがまだ読み込まれていない間（休止中・再開中）の、このタブのURL</summary>
+    /// <summary>最後に読めたページのURL（WebView2 が使えなくなったあとのタブの保存用）</summary>
+    public string? LastKnownUrl { get; set; }
     public string? PendingUrl { get; set; }
     /// <summary>休止処理の途中（状態取得中の二重休止を防ぐ）</summary>
     public bool Sleeping { get; set; }

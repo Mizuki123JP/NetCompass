@@ -25,14 +25,14 @@ public partial class ReadingListWindow : Window
     /// すでに開いていれば前面に出し、なければ開く。
     /// open の引数は (開くURLの一覧, リーダーモードで開くか)。別のウィンドウから呼ばれたときは、そのウィンドウ用に開き直す
     /// </summary>
-    public static void ShowWindow(Window owner, Action<IReadOnlyList<string>, bool> open, bool archive = false)
+    public static void ShowWindow(Window owner, Action<IReadOnlyList<string>, bool> open, Action<string> openBackground, bool archive = false)
     {
         if (_instance != null && !ReferenceEquals(_instance.Owner, owner))
             _instance.Close();   // Closed で _instance が空になる
 
         if (_instance == null)
         {
-            _instance = new ReadingListWindow(open) { Owner = owner };
+            _instance = new ReadingListWindow(open, openBackground) { Owner = owner };
             _instance.Closed += (_, _) => _instance = null;
             if (archive) _instance.FilterBox.SelectedIndex = 2;   // 既読
             _instance.Show();
@@ -47,13 +47,46 @@ public partial class ReadingListWindow : Window
 
     private readonly Action<IReadOnlyList<string>, bool> _open;
 
-    private ReadingListWindow(Action<IReadOnlyList<string>, bool> open)
+    private readonly Action<string> _openBackground;
+
+    private ReadingListWindow(Action<IReadOnlyList<string>, bool> open, Action<string> openBackground)
     {
         _open = open;
+        _openBackground = openBackground;
         InitializeComponent(); WindowSizeMemory.Attach(this);
         App.ReadingList.Items.CollectionChanged += OnItemsChanged;
         Closed += (_, _) => App.ReadingList.Items.CollectionChanged -= OnItemsChanged;
         Refresh(null);
+        // 中クリック：裏のタブで開いて既読にする（この画面は閉じないので、続けて開ける）
+        ReadList.PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton != MouseButton.Middle || e.OriginalSource is not DependencyObject d
+                || ItemsControl.ContainerFromElement(ReadList, d) is not ListViewItem { DataContext: Row r }) return;
+            e.Handled = true;
+            _openBackground(r.Entry.Url);
+            var scroll = FindScrollViewer(ReadList);
+            double offset = scroll?.VerticalOffset ?? 0;
+            App.ReadingList.SetRead(r.Entry.Url, true);
+            // 既読にすると一覧が作り直されるので、スクロール位置を戻す
+            ReadList.UpdateLayout();
+            scroll?.ScrollToVerticalOffset(offset);
+            CountText.Text = "裏のタブで開きました";
+        };
+        // Ctrl+F：検索欄へ
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if ((child as ScrollViewer ?? FindScrollViewer(child)) is { } found) return found;
+        }
+        return null;
     }
 
     // 別の場所（アドレスバーのボタンなど）でリストが変わったときも、開いている画面に反映する
@@ -68,11 +101,12 @@ public partial class ReadingListWindow : Window
         var q = SearchBox.Text.Trim();
         int filter = FilterBox.SelectedIndex;   // 0:すべて 1:未読 2:既読
 
+        var terms = q.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var rows = App.ReadingList.Items
             .Where(x => filter == 0 || (filter == 1 && !x.Read) || (filter == 2 && x.Read))
-            .Where(x => q.Length == 0
-                     || x.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                     || UrlHelper.ToDisplay(x.Url).Contains(q, StringComparison.OrdinalIgnoreCase))
+            // 空白区切りの語を、すべて含むもの（AND 検索）
+            .Where(x => terms.All(t => x.Title.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                    || UrlHelper.ToDisplay(x.Url).Contains(t, StringComparison.OrdinalIgnoreCase)))
             .Select(x => new Row
             {
                 Title = x.Title,

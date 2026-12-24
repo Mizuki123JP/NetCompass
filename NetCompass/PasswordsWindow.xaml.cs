@@ -67,6 +67,15 @@ public partial class PasswordsWindow : Window
         _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); HideAll(); };
         Closed += (_, _) => { _hideTimer.Stop(); HideAll(); };
         SetupIdleClose();
+        PwList.PreviewKeyDown += (s, e) =>
+        {
+            if (e.Key == Key.Delete) { Delete_Click(s, e); e.Handled = true; }
+        };
+        // Ctrl+F：検索欄へ
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
         PwList.SizeChanged += (_, _) => FitPassColumn();
         Loaded += (_, _) => FitPassColumn();
         Reload();
@@ -141,10 +150,11 @@ public partial class PasswordsWindow : Window
     {
         if (PwList == null || SearchBox == null) return;
         var q = SearchBox.Text.Trim();
+        var terms = q.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var rows = _all
-            .Where(x => q.Length == 0
-                        || x.Origin.Contains(q, StringComparison.OrdinalIgnoreCase)
-                        || x.User.Contains(q, StringComparison.OrdinalIgnoreCase))
+            // 空白区切りの語が、すべてサイトかユーザー名のどちらかに含まれるもの（AND 検索）
+            .Where(x => terms.All(t => x.Origin.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                    || x.User.Contains(t, StringComparison.OrdinalIgnoreCase)))
             .Select(x => new PwRow(x.Origin, x.User, x.Updated.ToLocalTime().ToString("yyyy/MM/dd HH:mm")))
             .ToList();
         _rows = rows;   // 作り直すので、表示中だったパスワードは伏せ字に戻る
@@ -159,6 +169,43 @@ public partial class PasswordsWindow : Window
 
     private PwRow? Selected => PwList.SelectedItem as PwRow;
 
+
+    private void Menu_Opened(object s, RoutedEventArgs e)
+    {
+        bool one = PwList.SelectedItems.Count == 1;
+        MenuUser.IsEnabled = one && !string.IsNullOrEmpty(Selected?.User);
+        MenuPass.IsEnabled = MenuOpen.IsEnabled = MenuEdit.IsEnabled = one;
+        MenuDelete.IsEnabled = PwList.SelectedItems.Count > 0;
+    }
+
+    private void CopyUser_Click(object s, RoutedEventArgs e)
+    {
+        if (Selected is not { User.Length: > 0 } row) return;
+        try
+        {
+            Clipboard.SetText(row.User);
+            InfoText.Text = "ユーザー名をコピーしました";
+        }
+        catch (Exception ex)
+        {
+            Program.LogIgnored("PasswordsWindow.CopyUser", ex);
+            RetroMessage.Show(this, "クリップボードにコピーできませんでした。", "パスワードマネージャー");
+        }
+    }
+
+    /// <summary>サイトを新しいタブで開いて、この画面は閉じる</summary>
+    private void OpenSite_Click(object s, RoutedEventArgs e)
+    {
+        if (Selected is not { } row) return;
+        // 環境設定から開いた場合もあるので、親をたどってメイン画面を探す
+        var w = Owner;
+        while (w != null && w is not MainWindow) w = w.Owner;
+        var main = w as MainWindow ?? Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
+        if (main == null) return;
+        var url = row.Origin;
+        Close();
+        main.OpenInNewTab(url);
+    }
 
     private void ImportCsv_Click(object s, RoutedEventArgs e)
     {

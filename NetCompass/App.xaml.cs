@@ -222,9 +222,42 @@ public partial class App : Application
     /// <summary>ファイルメニューの「終了」を選んだ（このあと最後のウィンドウが閉じたら、通知領域に残らず終了する）</summary>
     internal static void RequestExit() => _exitRequestedTick = Environment.TickCount64;
 
+    // ───────── 本体と一緒に閉じるウィンドウ ─────────
+    // 「ダウンロードの表示」などは、開いた元のウィンドウを閉じても残せるように持ち主（Owner）を付けていない。
+    // そのため、本体（ブラウザーの画面）が1つも無くなったときは、ここで閉じる
+
+    private static readonly HashSet<Window> _browserClosing = new();   // 画面に出ている状態で閉じ始めた本体
+
+    private static bool IsBrowserWindow(Window w)
+        => w is NetCompass.MainWindow { IsHiddenHost: false } or MiniViewWindow or WebAppWindow or PopupWindow;
+
+    private static bool IsCompanion(Window w)
+        => w is DownloadWindow || (w is AnnouncementWindow && w.Owner == null);
+
+    private static void CloseCompanionsIfNoBrowser()
+    {
+        try
+        {
+            if (_shuttingDown || Current == null) return;
+            var windows = Current.Windows.OfType<Window>().ToList();
+            if (windows.Any(w => IsBrowserWindow(w) && w.IsVisible)) return;
+            foreach (var w in windows.Where(IsCompanion)) w.Close();
+        }
+        catch (Exception ex) { Program.LogIgnored("App.CloseCompanionsIfNoBrowser", ex); }
+    }
+
     private static void OnWindowClosed(object? sender, EventArgs e)
     {
-        try { Current?.Dispatcher.BeginInvoke(new Action(CheckExit), DispatcherPriority.Background); }
+        // ダウンロード待ちで隠れていた画面が後から閉じたときは、開いている一覧を勝手に閉じない
+        bool browserClosed = sender is Window closed && _browserClosing.Remove(closed);
+        try
+        {
+            Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (browserClosed) CloseCompanionsIfNoBrowser();
+                CheckExit();
+            }), DispatcherPriority.Background);
+        }
         catch (Exception ex) { Program.LogIgnored("App.OnWindowClosed", ex); }
     }
 
@@ -263,7 +296,10 @@ public partial class App : Application
         try
         {
             if (_shuttingDown || closing is WatchToast || Current == null || Current.Dispatcher.HasShutdownStarted) return true;
+            // 本体を閉じるときは、一緒に閉じるウィンドウ（とその上の画面）を「残るウィンドウ」に数えない
+            bool browser = IsBrowserWindow(closing) && closing.IsVisible;
             bool othersRemain = Current.Windows.OfType<Window>().Any(x => x != closing && x is not WatchToast && !IsOwnedBy(x, closing)
+                && !(browser && (IsCompanion(x) || (x.Owner is { } o && IsCompanion(o))))
                 // 画面に出ない入れ物は、ダウンロードのために WebView2 を預かっているときだけ数える
                 && !(x is NetCompass.MainWindow { IsHiddenHost: true, HasParkedWebViews: false }));
             if (othersRemain) return true;
@@ -288,7 +324,10 @@ public partial class App : Application
     private static void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (e.Cancel || sender is not Window w) return;
+        bool visibleBrowser = IsBrowserWindow(w) && w.IsVisible;
         if (!ConfirmClose(w)) { e.Cancel = true; return; }
+        if (visibleBrowser) _browserClosing.Add(w);
+        else _browserClosing.Remove(w);
         if (w is NetCompass.MainWindow main)
             try { main.ParkDownloadsBeforeClose(); }
             catch (Exception ex) { Program.LogIgnored("App.OnWindowClosing", ex); }
@@ -318,7 +357,9 @@ public partial class App : Application
             bool explicitExit = IsExplicitExit();
             // 残っているのがダウンロード用の入れ物だけなら、見えないまま動かないよう、通知領域にアイコンを出す
             var open = Current.Windows.OfType<Window>().Where(w => w is not WatchToast).ToList();
-            if (open.Count > 0 && open.All(w => w is NetCompass.MainWindow { IsDownloadKeeperOnly: true }))
+            // （ダウンロード待ちで隠れているポップアップ・サイトのアプリも、入れ物と同じ扱い）
+            if (open.Count > 0 && open.All(w => w is NetCompass.MainWindow { IsDownloadKeeperOnly: true }
+                || (w is PopupWindow or WebAppWindow && w.IsLoaded && !w.IsVisible)))
             {
                 EnterResident(quiet: !ShouldStayResident());
                 return;

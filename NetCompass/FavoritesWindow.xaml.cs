@@ -11,8 +11,15 @@ public partial class FavoritesWindow : Window
     private TreeViewItem? _toSelect;
     private bool _building;
 
-    public FavoritesWindow()
+    private readonly Action<string> _openNewTab;
+    private readonly Action<List<string>> _openAll;
+    private string[] _terms = Array.Empty<string>();   // 検索の語（空なら絞り込まない）
+    private TreeViewItem? _firstMatch;
+
+    public FavoritesWindow(Action<string> openNewTab, Action<List<string>> openAll)
     {
+        _openNewTab = openNewTab;
+        _openAll = openAll;
         InitializeComponent(); WindowSizeMemory.Attach(this);
         // ツリー：Delete で削除。名前・アドレス欄：Enter で保存
         Tree.PreviewKeyDown += (s, e) =>
@@ -22,6 +29,23 @@ public partial class FavoritesWindow : Window
         System.Windows.Input.KeyEventHandler saveOnEnter = (s, e) =>
         {
             if (e.Key == System.Windows.Input.Key.Enter) { Save_Click(s, e); e.Handled = true; }
+        };
+        // 右クリックした項目を選んでから、メニューを出す
+        Tree.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            for (var d = e.OriginalSource as DependencyObject; d != null; d = System.Windows.Media.VisualTreeHelper.GetParent(d))
+                if (d is TreeViewItem item) { item.IsSelected = true; item.Focus(); break; }
+        };
+        // Ctrl+F：検索欄へ。検索欄の Esc は、まず検索を消す（空なら画面を閉じる）。↓ でツリーへ
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.F && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+            { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
+        SearchBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Clear(); e.Handled = true; }
+            else if (e.Key == System.Windows.Input.Key.Down && Tree.SelectedItem is TreeViewItem item) { item.Focus(); e.Handled = true; }
         };
         TitleBox.KeyDown += saveOnEnter;
         UrlBox.KeyDown += saveOnEnter;
@@ -42,13 +66,17 @@ public partial class FavoritesWindow : Window
             Favorite f => FavPath.Normalize(f.Folder),
             _ => null,
         };
-        for (var p = folderOfSelect; p != null; p = FavPath.Parent(p)) _expanded.Add(p);
+        // 絞り込み中は全部開いて見せるので、開閉の記憶は変えない
+        if (_terms.Length == 0)
+            for (var p = folderOfSelect; p != null; p = FavPath.Parent(p)) _expanded.Add(p);
 
         _building = true;
         Tree.Items.Clear();
         _toSelect = null;
-        Fill(Tree.Items, null, select);
-        if (_toSelect == null && selectFirst && Tree.Items.Count > 0) _toSelect = Tree.Items[0] as TreeViewItem;
+        _firstMatch = null;
+        Fill(Tree.Items, null, select, false);
+        if (_terms.Length > 0) _toSelect ??= _firstMatch;
+        else if (_toSelect == null && selectFirst && Tree.Items.Count > 0) _toSelect = Tree.Items[0] as TreeViewItem;
         if (_toSelect != null)
         {
             _toSelect.IsSelected = true;
@@ -58,8 +86,13 @@ public partial class FavoritesWindow : Window
         UpdateEditor();
     }
 
-    private void Fill(ItemCollection target, string? folder, object? select)
+    private bool Matches(params string[] texts)
+        => _terms.All(t => texts.Any(x => x.Contains(t, StringComparison.OrdinalIgnoreCase)));
+
+    /// <param name="showAll">上のフォルダーの名前が検索に一致した（中はすべて出す）</param>
+    private void Fill(ItemCollection target, string? folder, object? select, bool showAll)
     {
+        bool filtering = _terms.Length > 0;
         foreach (var f in App.Favorites.ChildFolders(folder).ToList())
         {
             var path = f;
@@ -67,23 +100,31 @@ public partial class FavoritesWindow : Window
             {
                 Header = MakeHeader((System.Windows.Media.ImageSource)FindResource("IconFolder"), FavPath.NameOf(path)),
                 Tag = path,
-                IsExpanded = _expanded.Contains(path),
+                IsExpanded = filtering || _expanded.Contains(path),
             };
             // 子の項目の開閉も同じイベントで届くので、自分自身のものだけ拾う
-            node.Expanded += (_, ev) => { if (ReferenceEquals(ev.OriginalSource, node)) _expanded.Add(path); };
-            node.Collapsed += (_, ev) => { if (ReferenceEquals(ev.OriginalSource, node)) _expanded.Remove(path); };
-            Fill(node.Items, path, select);
+            if (!filtering)
+            {
+                node.Expanded += (_, ev) => { if (ReferenceEquals(ev.OriginalSource, node)) _expanded.Add(path); };
+                node.Collapsed += (_, ev) => { if (ReferenceEquals(ev.OriginalSource, node)) _expanded.Remove(path); };
+            }
+            bool nameHit = filtering && Matches(FavPath.NameOf(path));
+            if (nameHit) _firstMatch ??= node;
+            Fill(node.Items, path, select, showAll || nameHit);
+            if (filtering && !showAll && !nameHit && node.Items.Count == 0) continue;
             target.Add(node);
             if (select is string sp && sp == path) _toSelect = node;
         }
         foreach (var fav in App.Favorites.ItemsIn(folder).ToList())
         {
+            if (filtering && !showAll && !Matches(fav.Title, fav.Url, UrlHelper.ToDisplay(fav.Url))) continue;
             var node = new TreeViewItem
             {
                 Header = MakeHeader(fav.Icon ?? (System.Windows.Media.ImageSource)FindResource("IconGlobe"), fav.Title),
                 Tag = fav,
             };
             target.Add(node);
+            if (filtering) _firstMatch ??= node;
             if (ReferenceEquals(select, fav)) _toSelect = node;
         }
     }
@@ -101,6 +142,47 @@ public partial class FavoritesWindow : Window
         if (!_building) UpdateEditor();
     }
 
+    private void Search_Changed(object s, TextChangedEventArgs e)
+    {
+        _terms = SearchBox.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        Rebuild(Sel, selectFirst: true);
+    }
+
+    // ───────── 右クリックメニュー ─────────
+
+    private void Tree_ContextMenuOpening(object s, ContextMenuEventArgs e)
+    {
+        var sel = Sel;
+        MenuOpen.Visibility = MenuCopy.Visibility = sel is Favorite ? Visibility.Visible : Visibility.Collapsed;
+        MenuOpenAll.Visibility = sel is string ? Visibility.Visible : Visibility.Collapsed;
+        MenuOpenAll.IsEnabled = sel is string path && App.Favorites.CountUnder(path) > 0;
+        if (sel == null) e.Handled = true;
+    }
+
+    private void OpenNewTab_Click(object s, RoutedEventArgs e)
+    {
+        if (Sel is not Favorite f) return;
+        _openNewTab(f.Url);
+        Close();
+    }
+
+    private void OpenAll_Click(object s, RoutedEventArgs e)
+    {
+        if (Sel is not string path) return;
+        var urls = App.Favorites.ItemsUnder(path).Select(x => x.Url).ToList();
+        if (urls.Count == 0) return;
+        if (urls.Count > 5 && !RetroMessage.Show(this, $"{urls.Count} 件のページを、それぞれ新しいタブで開きますか？", "お気に入りの整理", true)) return;
+        _openAll(urls);
+        Close();
+    }
+
+    private void CopyUrl_Click(object s, RoutedEventArgs e)
+    {
+        if (Sel is not Favorite f) return;
+        try { Clipboard.SetText(f.Url); }
+        catch (Exception ex) { Program.LogIgnored("FavoritesWindow.CopyUrl_Click", ex); }
+    }
+
     // ───────── 右側の編集欄 ─────────
 
     private void UpdateEditor()
@@ -108,6 +190,7 @@ public partial class FavoritesWindow : Window
         var sel = Sel;
         TitleBox.IsEnabled = FolderBox.IsEnabled = sel != null;
         UrlBox.IsEnabled = sel is Favorite;
+        UpBtn.IsEnabled = DownBtn.IsEnabled = _terms.Length == 0;   // 絞り込み中は、並びの一部しか見えないので並べ替えない
         UrlPanel.Visibility = sel is string ? Visibility.Collapsed : Visibility.Visible;
 
         if (sel is Favorite f)
@@ -239,6 +322,7 @@ public partial class FavoritesWindow : Window
             RetroMessage.Show(this, "同じ名前のフォルダーがあるため、作れません。", "お気に入りの整理");
             return;
         }
+        SearchBox.Clear();   // 作ったフォルダーが絞り込みで隠れないようにする
         Rebuild(path);
     }
 

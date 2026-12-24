@@ -356,6 +356,8 @@ public partial class SettingsWindow : Window
             && RetroMessage.Show(this, "保存済みのページの本文も削除しますか？", "環境設定", confirm: true))
             PageIndex.Clear();
         d.BlockPopups = PopupCheck.IsChecked == true;
+        d.AnnouncementToastOff = AnnounceToastOffCheck.IsChecked == true;
+        d.BlockNotifications = BlockNotifyCheck.IsChecked == true;
         d.UserAgent = AgentBox.SelectedItem as string ?? "標準";
 
         // 詳細な設定
@@ -407,6 +409,7 @@ public partial class SettingsWindow : Window
         d.ForceFontKeepCode = ForceFontKeepCodeCheck.IsChecked == true;
 
         // 多段タブ（オンにした状態も、各項目の値も、ここで保存される）
+        d.DoubleClickCloseTab = DoubleClickCloseCheck.IsChecked == true;
         d.MultiRowTabs = MultiRowCheck.IsChecked == true;
         d.MaxTabRows = Picked(MaxRowsBox, d.MaxTabRows);
         d.TabWidth = Picked(TabWidthBox, d.TabWidth);

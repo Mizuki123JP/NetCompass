@@ -18,9 +18,30 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Background="{DynamicResource C_FFFFFF}">
-                <TreeView x:Name="Tree" BorderThickness="0" SelectedItemChanged="Tree_SelectedItemChanged"/>
-            </Border>
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <TextBlock Text="検索:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="SearchBox" BorderThickness="0" Margin="3,2" TextChanged="Search_Changed"
+                                 ToolTip="名前やURLで絞り込み（Ctrl+F）"/>
+                    </Border>
+                </DockPanel>
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Background="{DynamicResource C_FFFFFF}">
+                    <TreeView x:Name="Tree" BorderThickness="0" SelectedItemChanged="Tree_SelectedItemChanged"
+                              ContextMenuOpening="Tree_ContextMenuOpening">
+                        <TreeView.ContextMenu>
+                            <ContextMenu Style="{StaticResource NcContextMenu}">
+                                <MenuItem x:Name="MenuOpen" Header="新しいタブで開く(_T)" Click="OpenNewTab_Click"/>
+                                <MenuItem x:Name="MenuOpenAll" Header="中をすべて新しいタブで開く(_O)" Click="OpenAll_Click"/>
+                                <MenuItem x:Name="MenuCopy" Header="URLをコピー(_C)" Click="CopyUrl_Click"/>
+                                <Separator/>
+                                <MenuItem Header="新しいフォルダー(_F)..." Click="NewFolder_Click"/>
+                                <MenuItem Header="削除(_D)" InputGestureText="Delete" Click="Delete_Click"/>
+                            </ContextMenu>
+                        </TreeView.ContextMenu>
+                    </TreeView>
+                </Border>
+            </DockPanel>
 
             <StackPanel Grid.Column="1" Margin="14,0,0,0">
                 <TextBlock x:Name="KindText" FontWeight="Bold" Margin="0,0,0,8"/>
@@ -42,8 +63,8 @@
                     <Button Style="{StaticResource DialogButton}" Content="削除を元に戻す(_Z)" Click="Undo_Click"/>
                 </WrapPanel>
                 <WrapPanel Margin="0,6,0,0">
-                    <Button Style="{StaticResource DialogButton}" Content="▲ 上へ(_U)" Click="Up_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="▼ 下へ(_N)" Click="Down_Click"/>
+                    <Button x:Name="UpBtn" Style="{StaticResource DialogButton}" Content="▲ 上へ(_U)" Click="Up_Click"/>
+                    <Button x:Name="DownBtn" Style="{StaticResource DialogButton}" Content="▼ 下へ(_N)" Click="Down_Click"/>
                 </WrapPanel>
                 <WrapPanel Margin="0,14,0,0">
                     <Button Style="{StaticResource DialogButton}" Content="新しいフォルダー(_F)..." Click="NewFolder_Click"/>

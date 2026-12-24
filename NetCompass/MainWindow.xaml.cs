@@ -394,6 +394,11 @@ public partial class MainWindow : Window
     /// <summary>メインのタブで URL を開く（ポップアップウィンドウの中から開かれたリンク用）</summary>
     public void OpenInNewTab(string url) => _ = AddTabAsync(url);
 
+    private BrowserTab? _lastBackgroundTab, _backgroundBase;
+
+    /// <summary>表示中のタブはそのままで、裏の新しいタブに URL を開く</summary>
+    private void OpenInBackgroundTab(string url) => _ = AddTabAsync(url, background: true);
+
     /// <summary>
     /// 新しいウィンドウの要求（window.open / target=_blank）の処理。
     /// 以前は e.Handled だけ立てて URL を別タブで開き直していたため、開いた側のページとの
@@ -695,12 +700,12 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         catch (Exception ignoredEx4) { Program.LogIgnored("MainWindow.CloseDownloadHelperTabAsync", ignoredEx4); }
     }
 
-    private async Task AddTabAsync(string url, CoreWebView2NewWindowRequestedEventArgs? opener = null, bool readerOnLoad = false, TabGroup? group = null, ClosedTab? restore = null, BrowserTab? parent = null)
+    private async Task AddTabAsync(string url, CoreWebView2NewWindowRequestedEventArgs? opener = null, bool readerOnLoad = false, TabGroup? group = null, ClosedTab? restore = null, BrowserTab? parent = null, bool background = false, bool closeAfterDownload = false)
     {
         var wv = new Microsoft.Web.WebView2.Wpf.WebView2 { Visibility = Visibility.Collapsed };
         ContentHost.Children.Add(wv);
 
-        var tab = new BrowserTab(wv) { IsStealth = IsStealth, ReaderOnLoad = readerOnLoad };
+        var tab = new BrowserTab(wv) { IsStealth = IsStealth, ReaderOnLoad = readerOnLoad, CloseAfterDownload = closeAfterDownload };
         if (restore != null)
         {
             tab.Key = restore.Key;
@@ -715,6 +720,9 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             int at = App.Settings.Data.NewTabPosition == "Next" && !_restoring && _current != null
                 ? _tabs.IndexOf(_current) + 1 : _tabs.Count;
             if (!_restoring) at = Math.Max(at, PinnedCount);   // ピン留めしたタブより左には入れない
+            // 裏で続けて開いたときは、開いた順に右へ並べる（「現在のタブの右」の設定で、逆順にならないように）
+            if (background && _backgroundBase == _current && _lastBackgroundTab != null)
+                at = Math.Max(at, _tabs.IndexOf(_lastBackgroundTab) + 1);
             if (restore != null)
             {
                 InsertRestoredTab(tab, restore);
@@ -735,6 +743,24 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             }
             if (restore == null) _tabs.Insert(Math.Clamp(at, 0, _tabs.Count), tab);
             if (tab.Group != null) RefreshGroups();
+        }
+        if (background)
+        {
+            _lastBackgroundTab = tab;
+            _backgroundBase = _current;
+            tab.LastActive = DateTime.UtcNow;
+            wv.Visibility = Visibility.Hidden;   // 表示中のタブは切り替えずに、裏で準備して読み込む
+            try { await InitTabAsync(tab, url, opener); }
+            finally
+            {
+                if (_tabs.Contains(tab))
+                {
+                    tab.WebView.Visibility = ShouldShow(tab) ? Visibility.Visible : Visibility.Collapsed;
+                    UpdateTabResourceState();
+                    SaveSession();
+                }
+            }
+            return;
         }
         Select(tab);
         await InitTabAsync(tab, url, opener);

@@ -113,6 +113,7 @@ public static class FastDownloadProbe
             if (list == null || list.Count == 0) return "";
             return string.Join("; ", list.Select(c => c.Name + "=" + c.Value));
         }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { return ""; }   // 取得の前にタブが閉じられた
         catch (Exception ex) { Program.LogIgnored("FastDownloadProbe.Cookie", ex); return ""; }
     }
 

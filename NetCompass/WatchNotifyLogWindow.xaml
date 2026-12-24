@@ -22,6 +22,17 @@
         <Grid Grid.Row="1">
             <ListView x:Name="LogList" BorderThickness="0" SelectionMode="Single"
                       SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_DoubleClick">
+                <ListView.ContextMenu>
+                    <ContextMenu Style="{StaticResource NcContextMenu}" Opened="Menu_Opened">
+                        <MenuItem x:Name="MenuValue" Header="値をコピー(_V)" InputGestureText="Ctrl+C" Click="CopyValue_Click"/>
+                        <MenuItem x:Name="MenuBefore" Header="前の値をコピー(_B)" Click="CopyBefore_Click"/>
+                        <MenuItem x:Name="MenuUrl" Header="URLをコピー(_U)" Click="CopyUrl_Click"/>
+                        <MenuItem x:Name="MenuDetail" Header="詳細をすべてコピー(_A)" Click="CopyDetail_Click"/>
+                    </ContextMenu>
+                </ListView.ContextMenu>
+                <ListView.CommandBindings>
+                    <CommandBinding Command="ApplicationCommands.Copy" Executed="CopyValue_Click"/>
+                </ListView.CommandBindings>
                 <ListView.View>
                     <GridView>
                         <GridViewColumn Header="通知日時" Width="110" DisplayMemberBinding="{Binding Time}"/>
@@ -55,12 +66,14 @@
         </Border>
 
         <Border Grid.Row="3" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
-            <StackPanel Margin="8,4" Orientation="Horizontal" HorizontalAlignment="Right">
+            <WrapPanel Margin="8,4" HorizontalAlignment="Right">
                 <Button Style="{StaticResource DialogButton}" Content="通知先の設定(_T)..." Click="Settings_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="値をコピー(_V)" Click="CopyValue_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="URLをコピー(_U)" Click="CopyUrl_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="ページを開く(_O)" Click="Open_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="履歴をすべて消去(_D)" Click="Clear_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
-            </StackPanel>
+            </WrapPanel>
         </Border>
     </Grid>
 </Window>

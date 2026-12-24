@@ -26,7 +26,7 @@ public partial class MainWindow
     }
 
     private void ManageFavorites_Click(object s, RoutedEventArgs e)
-        => new FavoritesWindow { Owner = this }.ShowDialog();
+        => new FavoritesWindow(OpenInNewTab, urls => _ = OpenTargetsAsync(urls)) { Owner = this }.ShowDialog();
 
     private void FavMenu_SubmenuOpened(object s, RoutedEventArgs e)
     {

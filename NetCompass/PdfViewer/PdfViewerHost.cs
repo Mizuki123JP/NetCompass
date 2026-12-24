@@ -362,7 +362,8 @@ internal static class PdfViewerHost
                 AsyncHandler.Run(async () =>
                 {
                     try { await AddScrollBar(core, state); }
-                    catch (Exception ex) { Cores.Remove(reference); Program.LogIgnored("PdfViewerHost.Repaint", ex); }   // 閉じたタブ
+                    catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { Cores.Remove(reference); }   // 閉じたタブ（正常）
+                    catch (Exception ex) { Cores.Remove(reference); Program.LogIgnored("PdfViewerHost.Repaint", ex); }
                 }, "PdfViewerHost.Repaint");
             else Cores.Remove(reference);
         }

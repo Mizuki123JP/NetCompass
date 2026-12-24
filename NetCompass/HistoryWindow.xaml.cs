@@ -15,11 +15,13 @@ public partial class HistoryWindow : Window
         public HistoryEntry Entry { get; set; } = null!;
     }
 
-    private readonly Action<string> _open;
+    private readonly Action<string> _open, _openNewTab, _openBackground;
 
-    public HistoryWindow(Action<string> open)
+    public HistoryWindow(Action<string> open, Action<string> openNewTab, Action<string> openBackground)
     {
         _open = open;
+        _openNewTab = openNewTab;
+        _openBackground = openBackground;
         InitializeComponent(); WindowSizeMemory.Attach(this);
         Refresh();
         Loaded += (_, _) => SearchBox.Focus();
@@ -43,6 +45,16 @@ public partial class HistoryWindow : Window
             if (e.Key == Key.Enter) { OpenSelected(); e.Handled = true; }
             else if (e.Key == Key.Delete) { DeleteSel_Click(s, e); e.Handled = true; }
         };
+        // 中クリック：裏のタブで開く（この画面は閉じないので、続けて開ける）
+        HistList.PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton != MouseButton.Middle || e.OriginalSource is not DependencyObject d
+                || System.Windows.Controls.ItemsControl.ContainerFromElement(HistList, d)
+                    is not System.Windows.Controls.ListViewItem { DataContext: Row r }) return;
+            _openBackground(r.Entry.Url);
+            CountText.Text = "裏のタブで開きました";
+            e.Handled = true;
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
@@ -61,15 +73,16 @@ public partial class HistoryWindow : Window
         if (textSearch && q.Length > 0)
             foreach (var h in PageIndex.Search(q)) hits[h.Entry.Url] = h;
 
+        var terms = q.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var rows = new List<Row>();
         var shown = new HashSet<string>(StringComparer.Ordinal);
         foreach (var h in App.History.Items)
         {
             PageSearchHit? hit = null;
             if (hits.Count > 0) hits.TryGetValue(PageIndex.KeyOf(h.Url), out hit);
-            if (q.Length > 0 && hit == null
-                && !h.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                && !UrlHelper.ToDisplay(h.Url).Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+            // 空白区切りの語が、すべてタイトルかURLのどちらかに含まれるもの（AND 検索）
+            if (hit == null && !terms.All(t => h.Title.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                             || UrlHelper.ToDisplay(h.Url).Contains(t, StringComparison.OrdinalIgnoreCase))) continue;
             rows.Add(new Row { Title = h.Title, Icon = SiteIcons.Get(h.Url), Display = UrlHelper.ToDisplay(h.Url), Snippet = hit?.Snippet ?? "", Time = h.Time, Entry = h });
             if (hit != null) shown.Add(hit.Entry.Url);
         }
@@ -97,6 +110,50 @@ public partial class HistoryWindow : Window
             _open(r.Entry.Url);
             Close();   // 開いたら履歴ウィンドウは閉じる
         }
+    }
+
+    private List<Row> SelectedRows() => HistList.SelectedItems.OfType<Row>().OrderBy(HistList.Items.IndexOf).ToList();
+
+    private void Menu_Opened(object s, RoutedEventArgs e)
+    {
+        if (s is not System.Windows.Controls.ContextMenu cm) return;
+        bool any = HistList.SelectedItems.Count > 0;
+        foreach (var mi in cm.Items.OfType<System.Windows.Controls.MenuItem>()) mi.IsEnabled = any;
+    }
+
+    private void OpenNewTab_Click(object s, RoutedEventArgs e)
+    {
+        var sel = SelectedRows();
+        if (sel.Count == 0) return;
+        if (sel.Count > 5 && !RetroMessage.Show(this, $"{sel.Count} 件のページを、それぞれ新しいタブで開きますか？", "履歴", true)) return;
+        foreach (var r in sel) _openNewTab(r.Entry.Url);
+        Close();
+    }
+
+    private void CopyUrl_Click(object s, RoutedEventArgs e)
+    {
+        var urls = SelectedRows().Select(r => r.Entry.Url).ToList();
+        if (urls.Count == 0) return;
+        try
+        {
+            Clipboard.SetText(string.Join(Environment.NewLine, urls));
+            CountText.Text = "URLをコピーしました";
+        }
+        catch (Exception ex) { Program.LogIgnored("HistoryWindow.CopyUrl_Click", ex); }
+    }
+
+    private void ReadLater_Click(object s, RoutedEventArgs e)
+    {
+        var sel = SelectedRows();
+        if (sel.Count == 0) return;
+        // リストは新しく登録したものが先頭なので、下の行から足して、画面と同じ並びにする
+        var results = Enumerable.Reverse(sel).Select(r => App.ReadingList.Add(r.Title, r.Entry.Url)).ToList();
+        if (results.Count == 1) { CountText.Text = MainWindow.ReadLaterMessage(results[0]); return; }
+        int added = results.Count(x => x is ReadingAddResult.Added or ReadingAddResult.Requeued);
+        int invalid = results.Count(x => x == ReadingAddResult.Invalid);
+        CountText.Text = $"{added} 件を、あとで読むリストに追加しました"
+            + (results.Count - added - invalid is > 0 and var exists ? $"（登録済み {exists} 件）" : "")
+            + (invalid > 0 ? $"（追加できないページ {invalid} 件）" : "");
     }
 
     private void Search_Changed(object s, System.Windows.Controls.TextChangedEventArgs e) => Refresh();

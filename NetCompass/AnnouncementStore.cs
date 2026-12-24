@@ -34,7 +34,7 @@ public sealed class AnnouncementEntry
 /// </summary>
 public static class AnnouncementStore
 {
-    public const int MaxEntries = 100;
+    public const int MaxEntries = 1000;
     private static readonly string FilePath = Path.Combine(JsonFile.Dir, "announcements.json");
     private static readonly object Gate = new();
     private static StoreData? _data;
@@ -144,7 +144,9 @@ public static class AnnouncementStore
             }
 
             // サーバーの最新100件と同期する。オフライン中に管理者が削除したお知らせも、次回同期で端末側から除く。
-            var removed = data.Items.RemoveAll(x => x.CreatedAt <= syncStartedAt && !remoteIds.Contains(x.Id));
+            // 100件そろっているときは、その範囲より古いものは削除されたと判断できないので残す
+            long oldest = remoteItems.Count >= 100 ? remoteItems.Min(x => x.CreatedAt) : long.MinValue;
+            var removed = data.Items.RemoveAll(x => x.CreatedAt <= syncStartedAt && x.CreatedAt > oldest && !remoteIds.Contains(x.Id));
             if (removed > 0) changed = true;
 
             data.Initialized = true;
