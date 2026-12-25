@@ -81,8 +81,9 @@ public partial class QrWindow : Window
         {
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(_bitmap));
-            using var fs = System.IO.File.Create(dlg.FileName);
-            enc.Save(fs);
+            using var ms = new System.IO.MemoryStream();
+            enc.Save(ms);
+            JsonFile.WriteAtomic(dlg.FileName, ms.ToArray());   // 失敗しても、元の画像は残る
             MessageText.Text = "保存しました";
         }
         catch (Exception ex) { Program.LogIgnored("QrWindow.Save_Click", ex); RetroMessage.Show(this, "画像を保存できませんでした。\n" + ex.Message, Title); }

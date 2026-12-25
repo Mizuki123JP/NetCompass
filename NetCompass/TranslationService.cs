@@ -31,7 +31,8 @@ public sealed record TranslationResult(string Text, string? DetectedLanguage, bo
 public static class TranslationService
 {
     /// <summary>いま使う翻訳エンジン（別のエンジンを足したら、ここを切り替える）</summary>
-    public static ITranslator Engine { get; set; } = new MicrosoftTranslator();
+    private static readonly ITranslator Microsoft = new MicrosoftTranslator(), DeepL = new DeepLTranslator(), Gas = new GasTranslator();
+    public static ITranslator Engine => App.Settings.Data.TranslatorEngine switch { "deepl" => DeepL, "gas" => Gas, _ => Microsoft };
 
     /// <summary>1回に翻訳する選択範囲の最大の文字数（これを超えた分は送らない）</summary>
     public const int MaxSelectionChars = 5000;
@@ -56,7 +57,7 @@ public static class TranslationService
 
         var engine = Engine;
         if (!engine.IsConfigured)
-            throw new TranslateException(TranslateError.NotConfigured, "APIキーが設定されていません。環境設定の「翻訳」で、Microsoft Translator のAPIキーを入力してください。");
+            throw new TranslateException(TranslateError.NotConfigured, $"APIキーが設定されていません。環境設定の「翻訳」で、{engine.Name} のAPIキーを入力してください。");
 
         var target = App.Settings.Data.TranslateTarget;
         var cacheKey = engine.Name + "|" + target + "|" + text;
@@ -87,7 +88,7 @@ public static class TranslationService
 
         var engine = Engine;
         if (!engine.IsConfigured)
-            throw new TranslateException(TranslateError.NotConfigured, "APIキーが設定されていません。環境設定の「翻訳」で、Microsoft Translator のAPIキーを入力してください。");
+            throw new TranslateException(TranslateError.NotConfigured, $"APIキーが設定されていません。環境設定の「翻訳」で、{engine.Name} のAPIキーを入力してください。");
 
         var target = App.Settings.Data.TranslateTarget;
         var result = new string[texts.Count];

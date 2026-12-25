@@ -191,6 +191,7 @@ public partial class MainWindow
         var core = tab?.WebView.CoreWebView2;
         if (tab == null || core == null || tab.ShowingPortal) return;
         _hideTab = tab;
+        tab.HidePicking = true;
         _ = core.ExecuteScriptAsync(HideElementScript.Start(HideHost(core.PageUrl()) != null && !IsStealth));
         tab.WebView.Focus();   // メニューから開始するとフォーカスがページに無く、Esc がページに届かないため
     }
@@ -200,6 +201,7 @@ public partial class MainWindow
     private void HideElementInMini(BrowserTab tab, Microsoft.Web.WebView2.Core.CoreWebView2 core)
     {
         _ = core.ExecuteScriptAsync(HideElementScript.Start(HideHost(core.PageUrl()) != null && !tab.IsStealth));
+        tab.HidePicking = true;
         tab.WebView.Focus();   // メニューから開始するとフォーカスがページに無く、Esc がページに届かないため
     }
 

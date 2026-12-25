@@ -17,7 +17,7 @@ public sealed class TranslateException : Exception
 public sealed record TranslatedText(string Text, string? DetectedLanguage);
 
 /// <summary>
-/// 翻訳エンジンの共通の形。いまは <see cref="MicrosoftTranslator"/> だけ。
+/// 翻訳エンジンの共通の形。<see cref="MicrosoftTranslator"/> と <see cref="DeepLTranslator"/>。
 /// 別のサービスを足すときはこれを実装して、<see cref="TranslationService.Engine"/> を差し替える。
 /// 複数の文をまとめて渡せる（将来のページ全体翻訳でも、そのまま使える）。
 /// </summary>

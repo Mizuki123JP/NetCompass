@@ -27,7 +27,7 @@ public partial class ReadingListWindow : Window
     /// </summary>
     public static void ShowWindow(Window owner, Action<IReadOnlyList<string>, bool> open, Action<string> openBackground, bool archive = false)
     {
-        if (_instance != null && !ReferenceEquals(_instance.Owner, owner))
+        if (_instance != null && !ReferenceEquals(SubWindow.OwnerOf(_instance), owner))
             _instance.Close();   // Closed で _instance が空になる
 
         if (_instance == null)
@@ -48,6 +48,9 @@ public partial class ReadingListWindow : Window
     private readonly Action<IReadOnlyList<string>, bool> _open;
 
     private readonly Action<string> _openBackground;
+
+    // 「元に戻す」用。1回の削除でまとめて1つ。この画面を閉じると忘れる
+    private readonly Stack<List<ReadingItem>> _undo = new();
 
     private ReadingListWindow(Action<IReadOnlyList<string>, bool> open, Action<string> openBackground)
     {
@@ -76,6 +79,9 @@ public partial class ReadingListWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+            // Ctrl+Z：削除を元に戻す（検索欄の入力を戻せるときは、そちらを優先）
+            else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control
+                     && Keyboard.FocusedElement is not TextBox { CanUndo: true }) { Undo(); e.Handled = true; }
         };
     }
 
@@ -147,6 +153,7 @@ public partial class ReadingListWindow : Window
         var sel = SelectedRows();
         MenuRead.IsEnabled = sel.Any(r => r.IsUnread);
         MenuUnread.IsEnabled = sel.Any(r => !r.IsUnread);
+        MenuUndo.IsEnabled = _undo.Count > 0;
     }
 
     // ───────── 開く ─────────
@@ -195,7 +202,10 @@ public partial class ReadingListWindow : Window
 
     private void DeleteSel_Click(object s, RoutedEventArgs e)
     {
-        foreach (var r in SelectedRows()) App.ReadingList.Remove(r.Entry);
+        var items = SelectedRows().Select(r => r.Entry).ToList();
+        if (items.Count == 0) return;
+        foreach (var it in items) App.ReadingList.Remove(it);
+        Removed(items);
     }
 
     private void DeleteRead_Click(object s, RoutedEventArgs e)
@@ -203,7 +213,29 @@ public partial class ReadingListWindow : Window
         int n = App.ReadingList.Items.Count(x => x.Read);
         if (n == 0) return;
         if (RetroMessage.Show(this, $"既読の {n} 件をリストから削除しますか？", "あとで読む", true))
+        {
+            var items = App.ReadingList.Items.Where(x => x.Read).ToList();
             App.ReadingList.RemoveRead();
+            Removed(items);
+        }
+    }
+
+    private void Removed(List<ReadingItem> items)
+    {
+        _undo.Push(items);
+        UndoBtn.IsEnabled = true;
+        ReadList.Focus();
+        CountText.Text = $"{items.Count} 件を削除しました（Ctrl+Z で元に戻せます）";
+    }
+
+    private void Undo_Click(object s, RoutedEventArgs e) => Undo();
+
+    private void Undo()
+    {
+        if (_undo.Count == 0) return;
+        int n = _undo.Pop().Count(App.ReadingList.Restore);
+        UndoBtn.IsEnabled = _undo.Count > 0;
+        CountText.Text = n > 0 ? $"{n} 件を元に戻しました" : "同じページが登録し直されているため、戻すものはありません";
     }
 
     private void CopyUrl_Click(object s, RoutedEventArgs e)

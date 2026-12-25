@@ -51,6 +51,7 @@ public partial class WatchWindow : Window
         QuietStartBox.Text = App.Settings.Data.WatchQuietStart;
         QuietEndBox.Text = App.Settings.Data.WatchQuietEnd;
         Refresh();
+        WatchList.PreviewMouseRightButtonUp += ShowRowMenu;
         WatchStore.Changed += OnStoreChanged;
         Closed += (_, _) => { WatchStore.Changed -= OnStoreChanged; _snoozeTimer?.Stop(); };
     }
@@ -253,6 +254,15 @@ public partial class WatchWindow : Window
         var rows = Selected();
         if (rows.Count == 0) { RetroMessage.Show(this, "通知をスヌーズする項目を、一覧から選んでください。", "ウォッチ"); return; }
         var menu = new ContextMenu();
+        AddSnoozeItems(menu, rows);
+        menu.PlacementTarget = s as UIElement;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>スヌーズの選択肢を足す（下の「通知をスヌーズ」ボタンと、右クリックメニューで共通）</summary>
+    private void AddSnoozeItems(ItemsControl menu, List<Row> rows)
+    {
         foreach (var (minutes, label) in new[] { (30, "30分"), (60, "1時間"), (180, "3時間") })
         {
             int duration = minutes;
@@ -273,9 +283,36 @@ public partial class WatchWindow : Window
             CountText.Text = $"選んだ {rows.Count} 件のスヌーズを解除しました";
         };
         menu.Items.Add(cancel);
-        menu.PlacementTarget = s as UIElement;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        menu.IsOpen = true;
+    }
+
+    /// <summary>行の右クリック：よく使う操作を出す（選んでいない行なら、その行だけを選び直す）</summary>
+    private void ShowRowMenu(object s, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source
+            || ItemsControl.ContainerFromElement(WatchList, source) is not ListViewItem { DataContext: Row row } item) return;
+        if (!item.IsSelected) { WatchList.SelectedItems.Clear(); item.IsSelected = true; }
+        var rows = Selected();
+        var cm = new ContextMenu { Style = (Style)FindResource("NcContextMenu") };
+        MenuItem Add(string header, RoutedEventHandler? click, bool enabled = true)
+        {
+            var mi = new MenuItem { Header = header, IsEnabled = enabled };
+            if (click != null) mi.Click += click;
+            cm.Items.Add(mi);
+            return mi;
+        }
+        bool one = rows.Count == 1;
+        Add("今すぐ確認(_C)", CheckNow_Click);
+        Add("MiniViewで見る(_I)", Mini_Click, one);
+        Add("ページを開く(_O)", Open_Click, one);
+        Add("変更履歴(_H)...", History_Click, one);
+        Add("名前・間隔・条件(_E)...", Edit_Click, one);
+        cm.Items.Add(new Separator());
+        AddSnoozeItems(Add("通知をスヌーズ(_S)", null), rows);
+        Add("一時停止/再開(_P)", Toggle_Click);
+        cm.Items.Add(new Separator());
+        Add("削除(_D)", Delete_Click);
+        cm.IsOpen = true;
+        e.Handled = true;
     }
 
     private void Interval_Changed(object s, SelectionChangedEventArgs e)
@@ -314,12 +351,12 @@ public partial class WatchWindow : Window
         var rows = Selected();
         if (rows.Count != 1) { RetroMessage.Show(this, "変更履歴を見る項目を、一覧から1件選んでください。", "ウォッチ"); return; }
         if (WatchStore.Get(rows[0].Id) == null) return;
-        new WatchHistoryWindow(rows[0].Id) { Owner = this }.ShowDialog();
+        SubWindow.Open(new WatchHistoryWindow(rows[0].Id) { Owner = this });
     }
 
-    private void NotifyLog_Click(object s, RoutedEventArgs e) => new WatchNotifyLogWindow { Owner = this }.ShowDialog();
+    private void NotifyLog_Click(object s, RoutedEventArgs e) => SubWindow.Open(new WatchNotifyLogWindow { Owner = this });
 
-    private void NotifySettings_Click(object s, RoutedEventArgs e) => new WatchNotifySettingsWindow { Owner = this }.ShowDialog();
+    private void NotifySettings_Click(object s, RoutedEventArgs e) => SubWindow.Open(new WatchNotifySettingsWindow { Owner = this });
 
     private void Edit_Click(object s, RoutedEventArgs e)
     {

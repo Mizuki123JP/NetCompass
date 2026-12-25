@@ -81,7 +81,9 @@ public static class ReportService
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
             using var res = await Http.PostAsync(AnnouncementService.ApiBaseUrl + "/api/reports", content).ConfigureAwait(false);
             res.EnsureSuccessStatusCode();
-            File.WriteAllText(StatePath, JsonSerializer.Serialize(next));
+            var tmp = StatePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(next));
+            File.Move(tmp, StatePath, overwrite: true);
         }
         catch (Exception ex) { Program.LogIgnored("ReportService.Send", ex); }
         finally { Gate.Release(); }

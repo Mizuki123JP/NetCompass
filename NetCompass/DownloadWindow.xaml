@@ -7,11 +7,21 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ListBox x:Name="DownloadList" Grid.Row="0" BorderThickness="0"
+        <Border Grid.Row="0" Style="{StaticResource Band}">
+            <DockPanel Margin="10,4">
+                <TextBlock Text="ダウンロードを検索:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                    <TextBox x:Name="SearchBox" BorderThickness="0" Margin="3,2" TextChanged="Search_Changed"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <ListBox x:Name="DownloadList" Grid.Row="1" BorderThickness="0"
                  ItemContainerStyle="{StaticResource RetroListItem}"
                  HorizontalContentAlignment="Stretch"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -50,7 +60,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Border Grid.Row="1" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,4">
                 <Button Style="{StaticResource DialogButton}" Content="開く(_O)" Click="Open_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="フォルダーを開く(_F)" Click="Folder_Click"/>

@@ -419,8 +419,9 @@ public partial class MainWindow
 
     private void AnchorList_Click(object s, RoutedEventArgs e)
     {
-        new AnchorWindow(OpenAnchor) { Owner = this }.ShowDialog();
-        RefreshAnchorMarks();   // 一覧で削除したアンカーの目印を消す
+        // 閉じたら、一覧で削除したアンカーの目印を消す
+        SubWindow.Open(new AnchorWindow(OpenAnchor) { Owner = this }, RefreshAnchorMarks);
+
     }
 
     internal static string AnchorPageKey(string url)

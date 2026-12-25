@@ -50,6 +50,7 @@ public static class PageInfoWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             FontSize = 12,
         };
+        WindowSizeMemory.Attach(win, "PageInfoWindow");
         win.SetResourceReference(Window.BackgroundProperty, "C_EEF2F8");
         win.SetResourceReference(Window.FontFamilyProperty, "MainFont");
 
@@ -160,7 +161,7 @@ public static class PageInfoWindow
             copy.IsEnabled = true;
         }, "PageInfoWindow.Loaded");
 
-        win.ShowDialog();
+        SubWindow.Open(win);
     }
 
     private static async Task Try(string what, Func<Task> action)

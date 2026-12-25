@@ -37,7 +37,7 @@ public partial class MediaWindow : Window
 
     internal MediaWindow(List<MediaEntry> entries, MediaSource src, bool stealth, string note)
     {
-        InitializeComponent();
+        InitializeComponent(); WindowSizeMemory.Attach(this);
         _all = entries; _src = src; _stealth = stealth;
         _view = CollectionViewSource.GetDefaultView(_all);
         _view.Filter = o => Match((MediaEntry)o);

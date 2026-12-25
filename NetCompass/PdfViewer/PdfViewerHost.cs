@@ -46,9 +46,11 @@ internal static class PdfViewerHost
         && string.Equals(WithoutFragment(s.Url), WithoutFragment(core.Source), StringComparison.Ordinal);
 
     /// <summary>画面に出したり保存したりするアドレス。内部アドレスは元の file:// に戻す</summary>
-    public static string PageUrl(this CoreWebView2 core)
+    public static string PageUrl(this CoreWebView2 core) => ToPageUrl(core.Source);
+
+    /// <summary>PDF ビューアーのアドレスは、元の PDF のアドレスに直す</summary>
+    public static string ToPageUrl(string url)
     {
-        string url = core.Source;
         const string prefix = Host + "local/";
         int i = url.IndexOf("?f=", StringComparison.Ordinal);
         return url.StartsWith(prefix, StringComparison.Ordinal) && i > 0 ? Uri.UnescapeDataString(url[(i + 3)..].Split('#')[0]) : url;

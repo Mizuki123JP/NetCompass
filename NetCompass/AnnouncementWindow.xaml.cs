@@ -24,7 +24,7 @@ public partial class AnnouncementWindow : Window
 
     public AnnouncementWindow()
     {
-        InitializeComponent();
+        InitializeComponent(); WindowSizeMemory.Attach(this);
         ReceiveEnabledCheck.IsChecked = App.Settings.Data.AnnouncementsEnabled;
         KeepRunningCheck.IsChecked = App.Settings.Data.AnnouncementKeepRunning;
         KeepRunningCheck.IsEnabled = ReceiveEnabledCheck.IsChecked == true;

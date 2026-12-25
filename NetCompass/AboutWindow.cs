@@ -10,7 +10,7 @@ namespace NetCompass;
 /// <summary>ヘルプ → バージョン情報 の画面</summary>
 public static class AboutWindow
 {
-    public const string AppVersion = "v1.10.7";
+    public const string AppVersion = "v1.10.8";
     public const string Author = "Mizuki123_JP";
     public const string ContactMail = "ryingjing06@gmail.com";
 
@@ -129,6 +129,6 @@ public static class AboutWindow
         stage.Children.Add(BuildNoa());   // 下のボタン帯の上にとまる（居るだけ）
         root.Children.Add(stage);
         win.Content = root;
-        win.ShowDialog();
+        SubWindow.Open(win);
     }
 }

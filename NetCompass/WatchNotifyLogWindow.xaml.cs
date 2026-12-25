@@ -153,7 +153,7 @@ public partial class WatchNotifyLogWindow : Window
     private void CopyUrl_Click(object s, RoutedEventArgs e) => Copy(x => x.Url, "URL");
     private void CopyDetail_Click(object s, RoutedEventArgs e) => Copy(_ => DetailBox.Text, "詳細");
 
-    private void Settings_Click(object s, RoutedEventArgs e) => new WatchNotifySettingsWindow { Owner = this }.ShowDialog();
+    private void Settings_Click(object s, RoutedEventArgs e) => SubWindow.Open(new WatchNotifySettingsWindow { Owner = this });
 
     private void Clear_Click(object s, RoutedEventArgs e)
     {

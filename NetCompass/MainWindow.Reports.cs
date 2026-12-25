@@ -61,7 +61,7 @@ public partial class MainWindow
     {
         double rest = ToolBarBorder.ActualWidth - NavPanel.ActualWidth - ToolRightPanel.ActualWidth - 32;
         double search = Math.Min(Math.Clamp(rest * 0.3, 80, 220), rest - 200);
-        SearchBorder.Visibility = search < 60 ? Visibility.Collapsed : Visibility.Visible;
+        SearchBorder.Visibility = search < 60 || !ToolbarCatalog.Current().Contains("search") ? Visibility.Collapsed : Visibility.Visible;
         if (search >= 60) SearchBorder.Width = Math.Floor(search);
     }
 

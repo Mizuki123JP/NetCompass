@@ -171,6 +171,9 @@ public class BrowserTab : INotifyPropertyChanged
 
     private bool _isMuted;
     /// <summary>このタブの音を消している（休止して作り直しても、ミュートは引き継ぐ）</summary>
+    /// <summary>「選択して要素を非表示」のモード中か（このあいだだけ、ページからの非表示の通知を受け付ける）</summary>
+    public bool HidePicking { get; set; }
+
     public bool IsMuted
     {
         get => _isMuted;

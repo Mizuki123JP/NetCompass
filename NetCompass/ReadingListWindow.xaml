@@ -49,6 +49,7 @@
                     <MenuItem x:Name="MenuUnread" Header="未読に戻す(_U)" Click="MarkUnread_Click"/>
                     <Separator/>
                     <MenuItem Header="リストから削除(_D)" Click="DeleteSel_Click"/>
+                    <MenuItem x:Name="MenuUndo" Header="元に戻す(_Z)" Click="Undo_Click"/>
                 </ContextMenu>
             </ListView.ContextMenu>
             <ListView.View>
@@ -103,17 +104,18 @@
         <!-- 下：件数とボタン -->
         <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
             <Grid Margin="8,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
+                <WrapPanel Grid.Row="1" HorizontalAlignment="Right">
                     <Button x:Name="OpenBtn" Style="{StaticResource DialogButton}" Content="開く(_O)" Click="Open_Click"/>
                     <Button x:Name="OpenReaderBtn" Style="{StaticResource DialogButton}" Content="リーダーモードで開く(_R)" Click="OpenReader_Click"/>
                     <Button x:Name="ReadBtn" Style="{StaticResource DialogButton}" Content="既読にする(_K)" Click="MarkRead_Click"/>
                     <Button x:Name="UnreadBtn" Style="{StaticResource DialogButton}" Content="未読に戻す(_U)" Click="MarkUnread_Click"/>
                     <Button x:Name="DeleteBtn" Style="{StaticResource DialogButton}" Content="削除(_D)" Click="DeleteSel_Click"/>
+                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した項目を戻します（Ctrl+Z）" Click="Undo_Click"/>
                     <Button x:Name="DeleteReadBtn" Style="{StaticResource DialogButton}" Content="既読をすべて削除(_A)" Click="DeleteRead_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
                 </WrapPanel>

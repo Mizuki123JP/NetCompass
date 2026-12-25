@@ -445,6 +445,8 @@ public partial class MainWindow
         if (tab != null)
         {
             Add("タブを複製", () => RunTabHandler(tab, TabDuplicate_Click));
+            if (_tabs.Count > 1)
+                Add("新しいウィンドウに移動", () => MoveTabToNewWindow(tab));
             if (!IsStealth)
                 Add(tab.IsPinned ? "ピン留めを外す" : "タブをピン留め", () => RunTabHandler(tab, TabPin_Click));
             if (!tab.IsPinned)   // ピン留め中は、保護を解除できない
@@ -546,7 +548,7 @@ public partial class MainWindow
         ["ショートカット キー一覧"] = "keyboard shortcuts keys hotkeys help",
         ["ショートカット キーのカスタマイズ"] = "customize keyboard shortcuts keys hotkeys keybindings remap assign change", ["バージョン情報"] = "about version",
         // タブ（メニューバーに無い操作）
-        ["タブを複製"] = "duplicate clone copy tab", ["タブをピン留め"] = "pin tab", ["ピン留めを外す"] = "unpin tab",
+        ["タブを複製"] = "duplicate clone copy tab", ["新しいウィンドウに移動"] = "move tab to new window detach tear off", ["タブをピン留め"] = "pin tab", ["ピン留めを外す"] = "unpin tab",
         ["タブを保護"] = "protect lock tab prevent close", ["タブをミュート"] = "mute unmute sound audio silent tab", ["他のタブをミュート"] = "mute other tabs all sound audio silent",
         ["MiniViewで表示"] = "miniview mini view picture in picture pip float small window",
         ["MiniViewで再生"] = "miniview mini view play video only youtube movie picture in picture pip float small window",

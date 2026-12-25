@@ -103,6 +103,7 @@
             <StackPanel x:Name="Section0" Tag="全般">
             <TextBlock Text="全般" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
             <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
+            <Button Style="{StaticResource DialogButton}" Content="ツールバーのカスタマイズ..." HorizontalAlignment="Left" Margin="0,0,0,10" Click="Toolbar_Click"/>
 
             <TextBlock Text="ホームページ"/>
             <DockPanel Margin="0,3,0,12">
@@ -187,6 +188,7 @@
                       Margin="20,0,0,12" IsEnabled="{Binding IsChecked, ElementName=RestoreSleepStateCheck}"/>
 
             <CheckBox x:Name="DoubleClickCloseCheck" Content="タブのダブルクリックで閉じる（ピン留め・保護中のタブは閉じません）" Margin="0,0,0,12"/>
+            <CheckBox x:Name="TabDragAnimationCheck" Content="タブのドラッグ中に、ほかのタブがよけるアニメーションを使う" Margin="0,0,0,12"/>
 
             <CheckBox x:Name="MultiRowCheck" Content="多段タブを使う（タブが多いとき、複数の段に並べる）" Margin="0,0,0,8"/>
             <StackPanel Margin="20,0,0,18" IsEnabled="{Binding IsChecked, ElementName=MultiRowCheck}">
@@ -407,19 +409,28 @@
             <TextBlock Text="翻訳" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
             <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
 
+            <TextBlock Text="翻訳サービス"/>
+            <ComboBox x:Name="TranslatorEngineBox" Margin="0,3,0,10" Width="230" HorizontalAlignment="Left" SelectionChanged="TranslatorEngineBox_SelectionChanged">
+                <ComboBoxItem Content="Microsoft Translator"/>
+                <ComboBoxItem Content="DeepL（無料・有料のキーに対応）"/>
+                <ComboBoxItem Content="Google（Apps Script）"/>
+            </ComboBox>
+
+            <Button Style="{StaticResource DialogButton}" Content="Google（Apps Script）の設定ガイド..." HorizontalAlignment="Left" Margin="0,0,0,10" Click="GasSetup_Click"/>
+
             <TextBlock Text="翻訳先の言語（翻訳元は自動で判定します）"/>
             <ComboBox x:Name="TranslateTargetBox" Margin="0,3,0,10" Width="230" HorizontalAlignment="Left"/>
-            <TextBlock TextWrapping="Wrap" Text="Microsoft Translator のAPIキー（ご自身で取得したものを入力します）"/>
+            <TextBlock TextWrapping="Wrap" Text="APIキー（Google の場合は「ウェブアプリのURL#合言葉」）"/>
             <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
                 <PasswordBox x:Name="TranslatorKeyBox" BorderThickness="0" Margin="3,3"/>
             </Border>
             <TextBlock x:Name="TranslatorKeyState" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,4" TextWrapping="Wrap"/>
             <CheckBox x:Name="TranslatorKeyDelete" Content="保存済みのAPIキーを削除する" Margin="0,0,0,10"/>
-            <TextBlock Text="リソースのリージョン（例: japaneast。グローバルのリソースなら空欄）"/>
+            <TextBlock Text="Microsoft のみ：リソースのリージョン（例: japaneast。グローバルのリソースなら空欄）"/>
             <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
                 <TextBox x:Name="TranslatorRegionBox" BorderThickness="0" Margin="3,3"/>
             </Border>
-            <TextBlock Text="APIキーはこのPCのWindowsユーザーだけが読める形（DPAPI）で暗号化して保存します。選択した文章だけがMicrosoftの翻訳サービスに送られ、Stealth ウィンドウ、ログイン・決済などのページ、入力欄の内容は翻訳しません。"
+            <TextBlock Text="APIキーはこのPCのWindowsユーザーだけが読める形（DPAPI）で暗号化して保存します。選択した文章だけが選んだ翻訳サービス（Microsoft、DeepL、Google）に送られ、Stealth ウィンドウ、ログイン・決済などのページ、入力欄の内容は翻訳しません。"
                        Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,18"/>
             </StackPanel>
 

@@ -13,6 +13,8 @@ public partial class DownloadWindow : Window
     private static DownloadWindow? _instance;
     private Point _dragStart;
     private DownloadItem? _dragItem;
+    /// <summary>この画面だけの一覧の見え方（検索の絞り込み。App.Downloads そのものは変えない）</summary>
+    private readonly System.Windows.Data.ListCollectionView _view = new(App.Downloads);
 
     /// <summary>すでに開いていれば前面に出し、なければ開く</summary>
     public static void ShowWindow(Window? owner)
@@ -43,12 +45,40 @@ public partial class DownloadWindow : Window
             if (e.Key == Key.Enter) { OpenSelected(); e.Handled = true; }
             else if (e.Key == Key.Delete) { Remove_Click(s, e); e.Handled = true; }
         };
-        DownloadList.ItemsSource = App.Downloads;
+        DownloadList.ItemsSource = _view;
         if (App.Downloads.Count > 0) DownloadList.SelectedIndex = 0;
+
+        // 検索欄：Ctrl+F で移る。Esc は、入力があれば消すだけ（画面は閉じない）。↓ で一覧へ
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
+        SearchBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Clear(); e.Handled = true; }
+            else if (e.Key == Key.Down && DownloadList.Items.Count > 0)
+            {
+                if (DownloadList.SelectedIndex < 0) DownloadList.SelectedIndex = 0;
+                DownloadList.ScrollIntoView(DownloadList.SelectedItem);
+                DownloadList.UpdateLayout();
+                (DownloadList.ItemContainerGenerator.ContainerFromItem(DownloadList.SelectedItem) as UIElement)?.Focus();
+                e.Handled = true;
+            }
+        };
 
         // 新しいダウンロードが始まったら自動で選ぶ（未選択のままだとボタンが何も起きないため）
         App.Downloads.CollectionChanged += OnDownloadsChanged;
-        Closed += (_, _) => App.Downloads.CollectionChanged -= OnDownloadsChanged;
+        Closed += (_, _) => { App.Downloads.CollectionChanged -= OnDownloadsChanged; _view.DetachFromSourceCollection(); };
+    }
+
+    /// <summary>ファイル名とアドレスで絞り込む（空白区切りの語をすべて含むもの）</summary>
+    private void Search_Changed(object s, TextChangedEventArgs e)
+    {
+        var terms = SearchBox.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        _view.Filter = terms.Length == 0 ? null : o => o is DownloadItem d && terms.All(t =>
+            d.FileName.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || d.SourceUri.Contains(t, StringComparison.OrdinalIgnoreCase)
+            || UrlHelper.ToDisplay(d.SourceUri).Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
     private void OnDownloadsChanged(object? s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -60,7 +90,7 @@ public partial class DownloadWindow : Window
     // 選択がなければ一番上（最新）のダウンロードを対象にする
     private DownloadItem? Selected
         => DownloadList.SelectedItem as DownloadItem
-           ?? (App.Downloads.Count > 0 ? App.Downloads[0] : null);
+           ?? DownloadList.Items.OfType<DownloadItem>().FirstOrDefault();   // 検索中は、表示されている中の一番上
 
     /// <summary>ファイルを消す操作用。選択が無いときは、最新の行に代わらず何もしない</summary>
     private DownloadItem? SelectedStrict => DownloadList.SelectedItem as DownloadItem;
@@ -175,7 +205,7 @@ public partial class DownloadWindow : Window
         Add("もう一度ダウンロード(_R)", (_, _) =>
         {
             if (!MainWindow.Redownload(item))
-                MessageBox.Show(this, item.IsStealth ? "Stealth ウィンドウを開いてから、もう一度お試しください。" : "ブラウザーのウィンドウを開いてから、もう一度お試しください。", "NetCompass");
+                RetroMessage.Show(this, item.IsStealth ? "Stealth ウィンドウを開いてから、もう一度お試しください。" : "ブラウザーのウィンドウを開いてから、もう一度お試しください。");
         }, web && !item.InProgress);
         cm.Items.Add(new Separator());
         Add("一覧から削除(_D)", Remove_Click);
@@ -209,7 +239,7 @@ public partial class DownloadWindow : Window
         var d = SelectedStrict;
         if (d == null)
         {
-            var running = App.Downloads.Where(x => x.InProgress).ToList();
+            var running = DownloadList.Items.OfType<DownloadItem>().Where(x => x.InProgress).ToList();
             if (running.Count == 1) d = running[0];
         }
         if (d != null && d.InProgress) d.Cancel();
@@ -235,10 +265,10 @@ public partial class DownloadWindow : Window
             DeleteLeftoverWorkFiles(leftovers);
     }
 
-    /// <summary>完了したものを一覧から消す（ファイルは残す）。名前を戻せなかったもの（CanOpen が false）は、場所が分かるように残す</summary>
+    /// <summary>完了したものを一覧から消す（ファイルは残す。検索中は、表示しているものだけ）。名前を戻せなかったもの（CanOpen が false）は、場所が分かるように残す</summary>
     private void ClearCompleted_Click(object s, RoutedEventArgs e)
     {
-        foreach (var d in App.Downloads.Where(x => x.CanOpen).ToList()) App.Downloads.Remove(d);
+        foreach (var d in DownloadList.Items.OfType<DownloadItem>().Where(x => x.CanOpen).ToList()) App.Downloads.Remove(d);
     }
 
     /// <summary>

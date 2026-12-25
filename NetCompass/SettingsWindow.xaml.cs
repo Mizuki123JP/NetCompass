@@ -275,7 +275,8 @@ public partial class SettingsWindow : Window
             "環境設定", confirm: true)) return;
         App.Settings.Reset();
         RetroMessage.Show(this, "初期値に戻しました。プロキシなどの詳細設定は、再起動すると反映されます。", "環境設定");
-        DialogResult = true;
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
+        SubWindow.Accept(this);
     }
 
     private void ResetPermissions_Click(object s, RoutedEventArgs e)
@@ -288,10 +289,10 @@ public partial class SettingsWindow : Window
         => PasswordsWindow.OpenVerified(this);
 
     private void SiteSettings_Click(object s, RoutedEventArgs e)
-        => new SiteSettingsWindow { Owner = this }.ShowDialog();
+        => SubWindow.Open(new SiteSettingsWindow { Owner = this });
 
     private void UserScripts_Click(object s, RoutedEventArgs e)
-        => new UserScriptsWindow { Owner = this }.ShowDialog();
+        => SubWindow.Open(new UserScriptsWindow { Owner = this });
 
     public event EventHandler? SettingsApplied;
 
@@ -304,7 +305,8 @@ public partial class SettingsWindow : Window
     private void Ok_Click(object s, RoutedEventArgs e)
     {
         SaveSettings();
-        DialogResult = true;
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
+        SubWindow.Accept(this);
     }
 
     private void SaveSettings()
@@ -334,7 +336,8 @@ public partial class SettingsWindow : Window
         d.BlockAds = AdBlockCheck.IsChecked == true;
         d.AutoCheckUpdate = AutoUpdateCheck.IsChecked == true;
         d.SaveAutofill = AutofillCheck.IsChecked == true;
-        var targetBefore = (d.TranslateTarget, d.TranslatorRegion);
+        var targetBefore = (d.TranslateTarget, d.TranslatorRegion, d.TranslatorEngine);
+        d.TranslatorEngine = EngineAt(TranslatorEngineBox.SelectedIndex);   // キーの保存先が変わるので、キーより先に反映する
         int ti = TranslateTargetBox.SelectedIndex;
         if (ti >= 0 && ti < TranslationLanguages.All.Length) d.TranslateTarget = TranslationLanguages.All[ti].Code;
         d.TranslatorRegion = TranslatorRegionBox.Text.Trim();
@@ -347,7 +350,7 @@ public partial class SettingsWindow : Window
             TranslationService.ClearCache();
         }
         else if (TranslatorKeyDelete.IsChecked == true) { TranslatorSecret.Delete(); TranslationService.ClearCache(); TranslatorKeyDelete.IsChecked = false; }
-        if (targetBefore != (d.TranslateTarget, d.TranslatorRegion)) TranslationService.ClearCache();
+        if (targetBefore != (d.TranslateTarget, d.TranslatorRegion, d.TranslatorEngine)) TranslationService.ClearCache();
         d.SaveHistory = HistoryCheck.IsChecked == true;
         bool indexBefore = d.IndexPageText;
         d.IndexPageText = IndexPageTextCheck.IsChecked == true;
@@ -410,6 +413,8 @@ public partial class SettingsWindow : Window
 
         // 多段タブ（オンにした状態も、各項目の値も、ここで保存される）
         d.DoubleClickCloseTab = DoubleClickCloseCheck.IsChecked == true;
+        if (ThemeManager.IsMetro) d.TabDragAnimationMetro = TabDragAnimationCheck.IsChecked == true;
+        else d.TabDragAnimation = TabDragAnimationCheck.IsChecked == true;
         d.MultiRowTabs = MultiRowCheck.IsChecked == true;
         d.MaxTabRows = Picked(MaxRowsBox, d.MaxTabRows);
         d.TabWidth = Picked(TabWidthBox, d.TabWidth);
@@ -424,5 +429,32 @@ public partial class SettingsWindow : Window
             RetroMessage.Show(this, "プロキシまたは言語に使えない文字（空白・引用符など）があるため、その項目は変更しませんでした。\n\n例: http://127.0.0.1:8080 / ja / en-US", "環境設定");
         if (droppedKeywords > 0)
             RetroMessage.Show(this, "検索キーワードのうち " + droppedKeywords + " 行は、形式が正しくない（または多すぎる）ため、保存されませんでした。\n\n書式: キーワード URL（URL の検索語の位置に {q}）\n例: y https://www.youtube.com/results?search_query={q}", "環境設定");
+    }
+
+    private void Toolbar_Click(object s, RoutedEventArgs e) => ToolbarEditWindow.Show(this);
+
+    private void GasSetup_Click(object s, RoutedEventArgs e)
+        => GasSetupWindow.Show(this, () =>
+        {
+            // この画面の「OK」で元のサービスに戻らないように、表示も合わせる
+            TranslatorEngineBox.SelectedIndex = 2;
+            TranslatorKeyBox.Clear();
+            TranslatorKeyDelete.IsChecked = false;
+            TranslatorKeyState.Text = "保存済みです（変えるときだけ、新しいキーを入力してください）";
+        });
+
+    private static string EngineAt(int index) => index switch { 1 => "deepl", 2 => "gas", _ => "microsoft" };
+
+    // 翻訳サービスを切り替えたら、入力中のキーを消して、そのサービスのキーの状態を表示する
+    private void TranslatorEngineBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (TranslatorRegionBox == null || TranslatorKeyState == null) return;
+        var engine = EngineAt(TranslatorEngineBox.SelectedIndex);
+        TranslatorKeyBox.Clear();
+        TranslatorKeyDelete.IsChecked = false;
+        TranslatorRegionBox.IsEnabled = engine == "microsoft";
+        var file = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "NetCompass", TranslatorSecret.FileNameFor(engine));
+        TranslatorKeyState.Text = System.IO.File.Exists(file) ? "保存済みです（変えるときだけ、新しいキーを入力してください）" : "未設定です";
     }
 }

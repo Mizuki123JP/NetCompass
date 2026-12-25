@@ -10,9 +10,12 @@ namespace NetCompass;
 /// </summary>
 public static class TranslatorSecret
 {
-    private static readonly string PathName = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetCompass", "translator.key");
+    // サービスごとに別のファイル（切り替えても、それぞれのキーは残る）
+    private static string PathName => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetCompass", FileNameFor(App.Settings.Data.TranslatorEngine));
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("NetCompass.Translator.v1");
+
+    public static string FileNameFor(string engine) => engine switch { "deepl" => "translator_deepl.key", "gas" => "translator_gas.key", _ => "translator.key" };
 
     public static bool Exists => File.Exists(PathName);
 

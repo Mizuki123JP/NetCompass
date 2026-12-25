@@ -106,13 +106,13 @@ public partial class MainWindow
     private void WatchNotifyLog_Click(object s, RoutedEventArgs e)
     {
         if (IsStealth) { StatusText.Text = "Stealth ウィンドウではウォッチを使えません"; return; }
-        new WatchNotifyLogWindow { Owner = this }.ShowDialog();
+        SubWindow.Open(new WatchNotifyLogWindow { Owner = this });
     }
 
     private void WatchNotifySettings_Click(object s, RoutedEventArgs e)
     {
         if (IsStealth) { StatusText.Text = "Stealth ウィンドウではウォッチを使えません"; return; }
-        new WatchNotifySettingsWindow { Owner = this }.ShowDialog();
+        SubWindow.Open(new WatchNotifySettingsWindow { Owner = this });
     }
 
     internal void ShowWatchList()

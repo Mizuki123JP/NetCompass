@@ -87,6 +87,8 @@ public class SettingsData
     public bool ClearHistoryOnExit { get; set; } = false;   // 終了時（ウィンドウをすべて閉じたとき・終了処理）に閲覧履歴を削除する。強制終了で残った分は次の起動の最初に削除する
 
     // ── 翻訳（Microsoft Translator。APIキーは設定ファイルではなく、DPAPIで暗号化した別ファイルに保存する） ──
+    public List<string>? ToolbarItems { get; set; }   // ツールバーの並び（null なら初期状態）
+    public string TranslatorEngine { get; set; } = "microsoft";   // "microsoft" / "deepl"
     public string TranslateTarget { get; set; } = "ja";     // 翻訳先の言語コード（翻訳元は自動判定）
     public string TranslatorRegion { get; set; } = "";      // Azure のリソースのリージョン（例: japaneast。グローバルのリソースなら空欄）
 
@@ -168,6 +170,8 @@ public class SettingsData
     // ── 多段タブ（初期状態はオフ。一度オンにすると、設定は保存されて次回以降も引き継がれる） ──
     public bool MultiRowTabs { get; set; } = false;
     public bool DoubleClickCloseTab { get; set; } = false;   // タブのダブルクリックで閉じる
+    public bool TabDragAnimation { get; set; } = false;      // タブのドラッグ中に、ほかのタブがよけるアニメーション（MetroUI 以外のテーマ）
+    public bool TabDragAnimationMetro { get; set; } = true;   // 同じく、MetroUI テーマ
     public int MaxTabRows { get; set; } = 3;              // 最大段数（2〜10）
     public int TabWidth { get; set; } = 150;              // タブの幅（80〜300）
     public int TabMinWidth { get; set; } = 80;            // 段数が上限を超えたときに細くする下限（60〜TabWidth）
@@ -280,6 +284,7 @@ public class SettingsData
         if (!IsSafeProxy(ProxyServer)) ProxyServer = "";
         Language = (Language ?? "").Trim();
         if (!IsSafeLanguage(Language)) Language = "";
+        if (TranslatorEngine != "deepl" && TranslatorEngine != "gas") TranslatorEngine = "microsoft";
         if (!TranslationLanguages.IsKnown(TranslateTarget)) TranslateTarget = "ja";
         TranslatorRegion = (TranslatorRegion ?? "").Trim();
         if (!System.Text.RegularExpressions.Regex.IsMatch(TranslatorRegion, @"^[A-Za-z0-9\-]{0,40}$")) TranslatorRegion = "";

@@ -79,7 +79,10 @@ public static class SiteIcons
             Directory.CreateDirectory(Dir);
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
-            using (var fs = File.Create(FileOf(host))) enc.Save(fs);
+            // 別のファイルに書いてから置き換える（途中で失敗しても、壊れた画像を残さない）
+            var tmp = FileOf(host) + ".tmp";
+            using (var fs = File.Create(tmp)) enc.Save(fs);
+            File.Move(tmp, FileOf(host), overwrite: true);
             Cache[host] = icon;
         }
         catch (Exception ignoredEx2) { Program.LogIgnored("SiteIcons.Save", ignoredEx2); }

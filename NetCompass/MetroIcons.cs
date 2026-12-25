@@ -27,21 +27,67 @@ internal static class MetroIcons
 
     public static IEnumerable<string> Keys => Defs.Select(d => d.Key);
 
+    // ───────── ツールバーに足せるボタンのアイコン ─────────
+
+    /// <summary>ほかのテーマでの色（Icons.xaml の単色アイコンと同じ）。ThemeManager がテーマに合わせて変換する</summary>
+    private const string ToolInk = "4F5967";
+
+    private static ResourceDictionary? _toolIcons;
+
+    private static IEnumerable<ToolbarItem> ToolItems => ToolbarCatalog.All.Where(i => i.Click != null);
+
+    private const string ToolPrefix = "IconTool_";
+
+    public static string ToolKey(string id) => ToolPrefix + id;
+
+    // 追加ボタンのキーは ChromeKeys に並べない（ThemeManager の初期化で MainWindow の初期化まで走らないように、前置きで見分ける）
+    public static bool IsToolKey(string key) => key.StartsWith(ToolPrefix, StringComparison.Ordinal);
+
+    /// <summary>MetroUI の上書き分を取り除く</summary>
+    public static void RemoveToolOverrides(ResourceDictionary res)
+    {
+        foreach (var k in res.Keys.OfType<string>().Where(IsToolKey).ToList()) res.Remove(k);
+    }
+
+    /// <summary>追加ボタンのアイコンを、ほかのアイコンと同じ画像のリソースとして用意する（最初の1回だけ）</summary>
+    public static void EnsureToolIcons()
+    {
+        if (_toolIcons != null) return;
+        _toolIcons = new ResourceDictionary();
+        var color = (Color)ColorConverter.ConvertFromString("#" + ToolInk);
+        foreach (var item in ToolItems)
+            _toolIcons[ToolKey(item.Id)] = Create(item.Glyph[0], new SolidColorBrush(color));
+        Application.Current.Resources.MergedDictionaries.Add(_toolIcons);
+        ThemeManager.Register(_toolIcons);   // いまのテーマの色にする
+    }
+
     public static void Apply(ResourceDictionary res, Color accent)
     {
-        var face = new Typeface("Segoe MDL2 Assets");
+        SolidColorBrush Brush(string? color)
+            => new(color == null ? accent : (Color)ColorConverter.ConvertFromString("#" + color));
         foreach (var (key, glyph, color) in Defs)
         {
-            var brush = new SolidColorBrush(color == null ? accent : (Color)ColorConverter.ConvertFromString("#" + color));
-            var text = new FormattedText(char.ConvertFromUtf32(glyph), CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, face, 17, brush, 1.0);
-            var group = new DrawingGroup();
-            // 20x20 の透明な枠を置いて、字形ごとに大きさが変わらないようにする
-            group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
-            group.Children.Add(new GeometryDrawing(brush, null, text.BuildGeometry(new Point(1.5, 1.5))));
-            var image = new DrawingImage(group);
+            var image = Create(glyph, Brush(color));
             image.Freeze();
             res[key] = image;
         }
+        foreach (var item in ToolItems)
+        {
+            var image = Create(item.Glyph[0], Brush(Ink));
+            image.Freeze();
+            res[ToolKey(item.Id)] = image;
+        }
+    }
+
+    private static DrawingImage Create(int glyph, SolidColorBrush brush)
+    {
+        var face = new Typeface("Segoe MDL2 Assets");
+        var text = new FormattedText(char.ConvertFromUtf32(glyph), CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, face, 17, brush, 1.0);
+        var group = new DrawingGroup();
+        // 20x20 の透明な枠を置いて、字形ごとに大きさが変わらないようにする
+        group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
+        group.Children.Add(new GeometryDrawing(brush, null, text.BuildGeometry(new Point(1.5, 1.5))));
+        return new DrawingImage(group);
     }
 }

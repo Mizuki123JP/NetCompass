@@ -135,12 +135,13 @@ public partial class MainWindow
     {
         var settings = new SettingsWindow { Owner = this, JumpOrdinal = jumpOrdinal };
         settings.SettingsApplied += (_, _) => RefreshSettings();
-        if (settings.ShowDialog() == true) RefreshSettings();
+        SubWindow.Open(settings);
     }
 
     // OK と「適用」は、同じ反映処理を使う。キャンセルしても適用済みの設定は残す。
     private void RefreshSettings()
     {
+        ApplyToolbarLayout();
         ApplyUserAgentAll();
         PopupBlockMenu.IsChecked = App.Settings.Data.BlockPopups;
         UpdateAdBlockStatus();

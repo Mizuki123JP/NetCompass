@@ -6,9 +6,9 @@ namespace NetCompass;
 public static class WindowSizeMemory
 {
     /// <summary>コンストラクターの InitializeComponent() のすぐ後で呼ぶ（表示前に大きさを決めると、中央寄せもずれない）</summary>
-    public static void Attach(Window window)
+    public static void Attach(Window window, string? name = null)
     {
-        var key = window.GetType().Name;
+        var key = name ?? window.GetType().Name;   // コードで作る画面は、型が Window になるので名前を渡す
         if (App.Settings.Data.WindowSizes.TryGetValue(key, out var size) && size is { Length: 2 })
         {
             var work = SystemParameters.WorkArea;   // 画面が小さくなっていても、はみ出さない

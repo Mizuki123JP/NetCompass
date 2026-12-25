@@ -114,6 +114,7 @@ public static class UpdateNotifier
 
     public static async Task RunCheckAsync(bool manual)
     {
+        if (Updater.ShowActiveWizard()) return;
         if (_busy)
         {
             if (manual) RetroMessage.Show(FindOwner(), "更新を確認中、または更新の準備中です。", "更新の確認");

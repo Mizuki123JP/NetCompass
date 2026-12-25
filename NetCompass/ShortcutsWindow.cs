@@ -29,6 +29,7 @@ public static class ShortcutsWindow
             WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             FontSize = 12,
         };
+        WindowSizeMemory.Attach(win, "ShortcutsWindow");
         win.SetResourceReference(Window.BackgroundProperty, "C_EEF2F8");
         win.SetResourceReference(Window.FontFamilyProperty, "MainFont");
 
@@ -104,6 +105,6 @@ public static class ShortcutsWindow
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { search.Focus(); search.SelectAll(); e.Handled = true; }
         };
         win.Loaded += (_, _) => search.Focus();
-        win.ShowDialog();
+        SubWindow.Open(win);
     }
 }

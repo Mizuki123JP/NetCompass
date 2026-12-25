@@ -204,6 +204,9 @@ public partial class MainWindow
                     case "miniviewvideo":
                         item.IsEnabled = !tab.IsPinned;
                         break;
+                    case "movewindow":
+                        item.IsEnabled = MoveTabBlockReason(tab) == null;
+                        break;
                     case "sleephist":
                         BuildSleepHistoryMenu(item, tab);   // 休止前に控えた履歴があるときだけ出す
                         break;

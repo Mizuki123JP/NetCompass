@@ -51,6 +51,7 @@ public sealed class LinkListWindow : Window
         Style = (Style)app.FindResource("NcWindow");
         Title = title;
         Width = 900; Height = 560; MinWidth = 520; MinHeight = 300;
+        WindowSizeMemory.Attach(this);
         ShowInTaskbar = false; Owner = owner;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         FontSize = 12;

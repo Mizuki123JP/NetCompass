@@ -962,7 +962,10 @@ public partial class MiniViewWindow : Window
             if (!_logged.Add(msg)) return;
             var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NetCompass");
             System.IO.Directory.CreateDirectory(dir);
-            System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "miniview.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}\r\n");
+            var path = System.IO.Path.Combine(dir, "miniview.log");
+            // 上限（256KB）を超えたら、前の分を1つだけ残して作り直す
+            if (new System.IO.FileInfo(path) is { Exists: true, Length: > 256 * 1024 }) System.IO.File.Move(path, path + ".old", overwrite: true);
+            System.IO.File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}\r\n");
         }
         catch (Exception ignoredEx9) { Program.LogIgnored("MiniViewWindow.Log", ignoredEx9); }
     }

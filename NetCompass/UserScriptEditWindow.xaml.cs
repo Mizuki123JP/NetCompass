@@ -76,6 +76,18 @@ public partial class UserScriptEditWindow : Window
             SitesBox.Focus();
             return;
         }
+        // ハッシュの無い @require は、取得先の内容がそのまま実行されるので、保存の前に知らせる（内容を変えていない保存では聞かない）
+        if (_entry == null || CodeBox.Text != UserScripts.CodeOf(_entry.File))
+        {
+            var unchecked_ = UserScripts.ParseMeta(CodeBox.Text).Require
+                .Where(u => !System.Text.RegularExpressions.Regex.IsMatch(u, "#(.*[,;])?sha(256|384|512)[=-]", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                .ToList();
+            if (unchecked_.Count > 0 && !RetroMessage.Show(this,
+                    "次の @require には、内容を確かめるハッシュ（#sha256=…）がありません。\n取得先の内容が、そのまま実行されます。\n\n"
+                    + string.Join("\n", unchecked_.Take(5)) + (unchecked_.Count > 5 ? "\nほか " + (unchecked_.Count - 5) + " 件" : "")
+                    + "\n\n信頼できる取得先ですか？ このまま保存しますか？", "ユーザースクリプト", confirm: true, defaultNo: true))
+                return;
+        }
         try
         {
             SavedFile = UserScripts.Save(_entry, CodeBox.Text, NameBox.Text, all, SitesBox.Text, _entry == null && !_touched).File;

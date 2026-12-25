@@ -45,11 +45,26 @@ public class HistoryStore
         _writer.Schedule();
     }
 
-    public void Remove(HistoryEntry e) { Items.Remove(e); _writer.Schedule(); PageIndex.Remove(e.Url); }   // 本文の索引からも消す
+    /// <summary>1件消す（本文の索引からも消す）。一覧から実際に消えたら true</summary>
+    public bool Remove(HistoryEntry e) { bool removed = Items.Remove(e); _writer.Schedule(); PageIndex.Remove(e.Url); return removed; }
+
+    /// <summary>消した1件を、日時の順（新しい順）の位置へ戻す</summary>
+    public void Restore(HistoryEntry e)
+    {
+        int i = 0;
+        while (i < Items.Count && Items[i].Time > e.Time) i++;
+        Items.Insert(i, e);
+        while (Items.Count > 3000) Items.RemoveAt(Items.Count - 1);
+        _writer.Schedule();
+    }
+
+    /// <summary>全削除した回数。全削除のあとで「元に戻す」が効かないようにするために使う</summary>
+    public int ClearCount { get; private set; }
 
     /// <summary>全削除はすぐ反映する（プライバシーのため、書き込みを待たせない）</summary>
     public void Clear()
     {
+        ClearCount++;
         Items.Clear(); _writer.Now();
         PageIndex.Clear();              // 本文の索引
         SiteIcons.Clear();              // 見たサイトのアイコン

@@ -65,6 +65,7 @@ public partial class App : Application
                 w.Closing -= OnWindowClosing;
                 if (!exitConfirm) w.Closing += OnWindowClosing;
                 RefitToContent(w);
+                SubWindow.BlockMinimize(w);
                 // ウィンドウ自身の Resources にある色・アイコンも、テーマの対象にする
                 try { ThemeManager.Register(w.Resources); } catch (Exception ignoredEx2) { Program.LogIgnored("App.App", ignoredEx2); }
             }));
@@ -299,7 +300,7 @@ public partial class App : Application
             // 本体を閉じるときは、一緒に閉じるウィンドウ（とその上の画面）を「残るウィンドウ」に数えない
             bool browser = IsBrowserWindow(closing) && closing.IsVisible;
             bool othersRemain = Current.Windows.OfType<Window>().Any(x => x != closing && x is not WatchToast && !IsOwnedBy(x, closing)
-                && !(browser && (IsCompanion(x) || (x.Owner is { } o && IsCompanion(o))))
+                && !(browser && (IsCompanion(x) || (SubWindow.OwnerOf(x) is { } o && IsCompanion(o))))
                 // 画面に出ない入れ物は、ダウンロードのために WebView2 を預かっているときだけ数える
                 && !(x is NetCompass.MainWindow { IsHiddenHost: true, HasParkedWebViews: false }));
             if (othersRemain) return true;
@@ -316,7 +317,7 @@ public partial class App : Application
 
     private static bool IsOwnedBy(Window window, Window owner)
     {
-        for (var o = window.Owner; o != null; o = o.Owner)
+        for (var o = SubWindow.OwnerOf(window); o != null; o = SubWindow.OwnerOf(o))
             if (o == owner) return true;
         return false;
     }

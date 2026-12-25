@@ -322,6 +322,7 @@ public static class ThemeManager
     private static void ApplyChromeResources(ResourceDictionary res)
     {
         foreach (var k in ChromeKeys) res.Remove(k);
+        MetroIcons.RemoveToolOverrides(res);
         res.Remove(typeof(System.Windows.Controls.ProgressBar));
         res.Remove(typeof(System.Windows.Controls.GroupBox));
         // フォント（MainFont は各ウィンドウが DynamicResource で参照している）
@@ -575,7 +576,7 @@ public static class ThemeManager
                 if (key.StartsWith("W2k", StringComparison.Ordinal)) continue;   // Win2000 の固定色は、テーマで変換しない
                 // ApplyChromeResources が Application.Resources の直下に置く上書き分は、色の記録の対象にしない
                 // （記録すると、クラシックを外れたあとに上書きが復活してしまう）
-                if (ReferenceEquals(d, Application.Current?.Resources) && ChromeKeys.Contains(key)) continue;
+                if (ReferenceEquals(d, Application.Current?.Resources) && (ChromeKeys.Contains(key) || MetroIcons.IsToolKey(key))) continue;
                 var v = d[key];
                 if (v is SolidColorBrush b)
                 {

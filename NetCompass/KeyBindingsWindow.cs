@@ -221,7 +221,7 @@ public static class KeyBindingsWindow
         };
         win.Loaded += (_, _) => { if (list.SelectedItem is ListBoxItem it) it.Focus(); };
         Refresh();
-        win.ShowDialog();
+        SubWindow.Open(win);
     }
 
     /// <summary>「Ctrl+Shift+T」を、Ctrl・Shift・T の小さなキーの枠に分けて並べる。複数のキーは「/」でつなぐ</summary>

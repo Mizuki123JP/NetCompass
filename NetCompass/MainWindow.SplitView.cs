@@ -102,7 +102,7 @@ public partial class MainWindow
     }
 
     /// <summary>zone: 0=左 1=右 2=上 3=下 に dragged を置き、いま見ているタブ（または相手）と並べる</summary>
-    private void SplitWith(BrowserTab dragged, int zone, BrowserTab? preferred = null)
+    private void SplitWith(BrowserTab dragged, int zone, BrowserTab? preferred = null, bool keepDraggedPosition = false)
     {
         // 並べる相手: ①ドラッグ前に見ていたタブ ②いま見ているタブ ③すでに組になっている相手 ④最後に見ていたタブ（先頭のタブではない）
         BrowserTab? other = null;
@@ -118,7 +118,16 @@ public partial class MainWindow
         _splitB = first ? other : dragged;
         // 組のタブは隣り合わせに並べる
         int ia = _tabs.IndexOf(_splitA), ib = _tabs.IndexOf(_splitB);
-        if (ia >= 0 && ib >= 0 && ib != ia + 1) _tabs.Move(ib, ib < ia ? ia : ia + 1);
+        if (ia >= 0 && ib >= 0 && ib != ia + 1)
+        {
+            // ドラッグで分割するときは、掴んだタブを動かさず、相手を隣へ寄せる
+            // ピン留めやタブグループの都合で隣に置けないときは、寄せない（後の整理で、掴んだタブの位置がずれるため）
+            if (!keepDraggedPosition || CanSitBeside(dragged, other, before: dragged == _splitB))
+            {
+                if (keepDraggedPosition && dragged == _splitB) _tabs.Move(ia, ia < ib ? ib - 1 : ib);
+                else _tabs.Move(ib, ib < ia ? ia : ia + 1);
+            }
+        }
         NormalizePinnedOrder();
         NormalizeGroupOrder();
         RefreshGroups();
@@ -126,6 +135,18 @@ public partial class MainWindow
         Select(dragged);
         ApplyLayout();   // 同じタブを選び直したときも、配置は必ずやり直す
         StatusText.Text = _splitStacked ? "上下に分割表示しています" : "左右に分割表示しています";
+    }
+
+    /// <summary>other だけを動かして dragged の左（before）か右へ置いても、並びの整理で崩れないか</summary>
+    private bool CanSitBeside(BrowserTab dragged, BrowserTab other, bool before)
+    {
+        if (dragged.IsPinned != other.IsPinned) return false;
+        if (other.Group != null) return other.Group == dragged.Group;
+        if (dragged.Group == null) return true;
+        // グループの中には割り込めないので、掴んだタブがグループの端にあるときだけ
+        var rest = _tabs.Where(t => t != other).ToList();
+        int n = rest.IndexOf(dragged) + (before ? -1 : 1);
+        return n < 0 || n >= rest.Count || rest[n].Group != dragged.Group;
     }
 
     /// <summary>分割表示を解除する。keep を渡すと、解除後はそのタブを表示する（端まで畳んだときに、残った側を見せるため）</summary>
@@ -170,6 +191,22 @@ public partial class MainWindow
         ExitSplit(a < SplitExitEdge ? _splitB : _splitA);   // 畳まれた側ではなく、残った側のページを表示する
     }
 
+    /// <summary>タブごとの、最後に撮れたページの画像（読み込み中などで撮れないときに使う）</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BrowserTab, Tuple<string, BitmapSource>> _lastPageShots = new();
+
+    /// <summary>いま表示しているページの、前に撮った画像を、いまの位置と大きさで返す</summary>
+    private List<(Point Pos, Size Size, BitmapSource Img)> LastVisiblePageShots()
+    {
+        var list = new List<(Point, Size, BitmapSource)>();
+        foreach (var t in _tabs)
+        {
+            var wv = t.WebView;
+            if (wv.Visibility == Visibility.Visible && wv.ActualWidth >= 1 && wv.ActualHeight >= 1 && _lastPageShots.TryGetValue(t, out var shot) && shot.Item1 == wv.CoreWebView2?.Source)
+                list.Add((wv.TranslatePoint(new Point(0, 0), ContentHost), new Size(wv.ActualWidth, wv.ActualHeight), shot.Item2));
+        }
+        return list;
+    }
+
     /// <summary>いま表示しているページ（分割中は2つ）の画像を撮る。ドラッグ中は WebView2 を隠すので、その代わりに見せる</summary>
     private async Task<List<(Point Pos, Size Size, BitmapSource Img)>> CaptureVisiblePagesAsync()
     {
@@ -181,6 +218,7 @@ public partial class MainWindow
             {
                 if (t.IsSleeping || wv.Visibility != Visibility.Visible || wv.CoreWebView2 == null || wv.ActualWidth < 1 || wv.ActualHeight < 1) continue;
                 var ms = new MemoryStream();   // 時間切れのときは、書き込み中に閉じないよう破棄しない
+                var url = wv.CoreWebView2.Source;   // 撮った時点のページ
                 var cap = wv.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
                 if (await Task.WhenAny(cap, Task.Delay(1000)) != cap) continue;
                 await cap;
@@ -191,6 +229,7 @@ public partial class MainWindow
                 bmp.StreamSource = ms;
                 bmp.EndInit();
                 bmp.Freeze();
+                _lastPageShots.AddOrUpdate(t, Tuple.Create(url, bmp as BitmapSource));
                 list.Add((wv.TranslatePoint(new Point(0, 0), ContentHost), new Size(wv.ActualWidth, wv.ActualHeight), bmp));
             }
             catch (Exception ex) { Program.LogIgnored("MainWindow.CaptureVisiblePagesAsync", ex); }
@@ -202,7 +241,7 @@ public partial class MainWindow
     {
         if (_tabs.Count < 2) return;
         _pendingSplit = null;
-        // ページの画像を、元の位置に並べる（撮れなかったときは、従来どおり案内の文字を出す）
+        // ページの画像を、元の位置に並べる（画像が無いときは、無地にする）
         SplitDropSnap.Children.Clear();
         bool hasPages = pages is { Count: > 0 };
         if (hasPages)
@@ -219,7 +258,6 @@ public partial class MainWindow
             SplitDropOverlay.Background = dim;   // 画面を見せつつ、ドロップを受け取れるよう塗りは残す
         }
         else SplitDropOverlay.SetResourceReference(Panel.BackgroundProperty, "C_E6F1F3F6");
-        SplitDropText.Visibility = hasPages ? Visibility.Collapsed : Visibility.Visible;
         // WebView2 は WPF の部品より手前に描かれ、ドロップも受け取れないので、ドラッグ中だけ隠す
         foreach (var t in _tabs) t.WebView.Visibility = Visibility.Collapsed;
         SplitDropHint.Visibility = Visibility.Collapsed;
@@ -237,14 +275,15 @@ public partial class MainWindow
         if (!wasOn) return;
         var pending = _pendingSplit;
         _pendingSplit = null;
-        if (pending is { } p && _tabs.Contains(p.Tab)) SplitWith(p.Tab, p.Zone, p.Base);
+        if (pending is { } p && _tabs.Contains(p.Tab)) SplitWith(p.Tab, p.Zone, p.Base, keepDraggedPosition: true);
         else ApplyLayout();
     }
 
     /// <summary>ポインタが4辺のどれに近いか（対角線で4分割）: 0=左 1=右 2=上 3=下</summary>
-    private int SplitZoneAt(Point p)
+    private int SplitZoneAt(Point p, FrameworkElement? area = null)
     {
-        double w = Math.Max(1, SplitDropOverlay.ActualWidth), h = Math.Max(1, SplitDropOverlay.ActualHeight);
+        area ??= SplitDropOverlay;
+        double w = Math.Max(1, area.ActualWidth), h = Math.Max(1, area.ActualHeight);
         double nx = p.X / w, ny = p.Y / h;
         bool belowMain = ny > nx, belowAnti = ny > 1 - nx;
         if (belowMain && belowAnti) return 3;
@@ -308,6 +347,7 @@ public partial class MainWindow
         {
             _tabDragTab = tab;
             _tabDragStart = e.GetPosition(null);
+            _tabDragReleasedAt = null;
             // 速く動かしてタブの外へ出ても、ドラッグの開始を取りこぼさないようにする
             if (e.OriginalSource is not FrameworkElement { Name: "SpeakerIcon" }) ((UIElement)s).CaptureMouse();
         }
@@ -316,7 +356,32 @@ public partial class MainWindow
     private void TabDrag_Up(object s, MouseButtonEventArgs e)
     {
         _tabDragTab = null;
+        if (TearCursorPos(out var p)) _tabDragReleasedAt = p;   // ドラッグの準備中に離したときは、この位置で判定する
         ((UIElement)s).ReleaseMouseCapture();
+    }
+
+    private TearPoint? _tabDragReleasedAt;
+
+    /// <summary>ドラッグの準備中に離したとき（素早いドラッグ）：離した位置に応じて、別のウィンドウへの移動・並べ替え・分割をする</summary>
+    private void DropReleasedTab(BrowserTab tab, BrowserTab? before)
+    {
+        TearPoint p;
+        if (_tabDragReleasedAt is { } released) p = released;
+        else if (!TearCursorPos(out p)) return;
+        if (!_tabs.Contains(tab)) return;
+        if (OtherWindowAt(p) != null || !IsInThisWindow(p)) { DropTabOutside(tab, before, p); return; }
+
+        var screen = new Point(p.X, p.Y);
+        var at = TabBarGrid.PointFromScreen(screen);
+        if (at.Y < TabBarGrid.ActualHeight)   // タブ欄と、その上（ツールバーなど）
+        {
+            if (at.Y < 0 && TabSlot(tab) is { } own) at.Y = own.Area.Top + 1;
+            CommitTabDrop(tab, FindDropSlot(at));
+            return;
+        }
+        var page = ContentHost.PointFromScreen(screen);
+        if (_tabs.Count >= 2 && new Rect(0, 0, ContentHost.ActualWidth, ContentHost.ActualHeight).Contains(page))
+            SplitWith(tab, SplitZoneAt(page, ContentHost), before, keepDraggedPosition: true);
     }
 
     private void TabDrag_Move(object s, MouseEventArgs e) => AsyncHandler.Run(async () =>
@@ -331,59 +396,52 @@ public partial class MainWindow
         List<(Point Pos, Size Size, BitmapSource Img)>? pages = null;
         try
         {
-            // ページの画像は、すぐ撮れたときだけ使う（待たせると、掴み損ねたように感じるため）
+            // 長くは待たない（待たせると、掴み損ねたように感じるため）。間に合わなければ、前に撮った画像を使う
             var capture = CaptureVisiblePagesAsync();
             if (await Task.WhenAny(capture, Task.Delay(120)) == capture) pages = await capture;
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.TabDrag_Move", ex); }
         ((UIElement)s).ReleaseMouseCapture();
-        if (Mouse.LeftButton != MouseButtonState.Pressed) return;   // 画像を撮っている間にボタンを離したときは、ドラッグしない
+        // 画像を撮っている間に離した（素早いドラッグ）
+        if (Mouse.LeftButton != MouseButtonState.Pressed) { DropReleasedTab(tab, _tabBeforeDrag); return; }
+        if (pages is not { Count: > 0 }) pages = LastVisiblePageShots();
         BeginSplitDrag(pages);
+        var before = _tabBeforeDrag;
+        bool released = false;   // Esc や右ボタンでの中止ではなく、左ボタンを離して終わった
+        var source = (UIElement)s;
+        QueryContinueDragEventHandler onContinue = (_, q) =>
+        {
+            if (!q.EscapePressed && !q.KeyStates.HasFlag(DragDropKeyStates.LeftMouseButton)) released = true;
+        };
+        GiveFeedbackEventHandler onFeedback = (_, f) => TabDrag_Feedback(tab, f);
+        source.QueryContinueDrag += onContinue;
+        source.GiveFeedback += onFeedback;
+        bool releasedEarly = false;   // ドラッグを始める前に離した
         try
         {
             // 覆いを描き終えてから開始する（WebView2 の隠れ具合・覆いの当たり判定を確実にするため）
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
-            if (Mouse.LeftButton != MouseButtonState.Pressed) return;
-            DragDrop.DoDragDrop((DependencyObject)s, new DataObject("NetCompass.Tab", tab), DragDropEffects.Move);
+            if (Mouse.LeftButton != MouseButtonState.Pressed) releasedEarly = true;
+            else DragDrop.DoDragDrop((DependencyObject)s, new DataObject("NetCompass.Tab", tab), DragDropEffects.Move);
         }
-        finally { EndSplitDrag(); }
+        finally
+        {
+            source.QueryContinueDrag -= onContinue;
+            source.GiveFeedback -= onFeedback;
+            // タブ欄の外（ツールバーやページ側）で離したときや、ドロップが届かなかったときは、ここで目印のとおりに移す。
+            // 分割表示にする場合も、先に並べ替えてから分割する
+            if (released && _dropPlan is { } plan && plan.Moving == tab) CommitTabDrop(tab, plan.Slot);
+            EndSplitDrag();
+            foreach (var w in Application.Current.Windows.OfType<MainWindow>()) w.ClearDropPreview();
+        }
+        // ウィンドウの外で離したときは、下にあるウィンドウへ移すか、新しいウィンドウにする（中で離したときは、分割や並べ替えのまま）
+        if (releasedEarly) DropReleasedTab(tab, before);   // 覆いを片付けてから
+        else if (released) DropTabOutside(tab, before);
     }, "MainWindow.TabDrag_Move");
 
-    private void TabDrag_Over(object s, DragEventArgs e)
-    {
-        e.Effects = e.Data.GetDataPresent("NetCompass.Tab") ? DragDropEffects.Move : DragDropEffects.None;
-        // ピン留めしたタブと通常のタブは、たがいの列には入れない
-        if (e.Effects != DragDropEffects.None && e.Data.GetData("NetCompass.Tab") is BrowserTab moving
-            && s is FrameworkElement { DataContext: BrowserTab target } && moving.IsPinned != target.IsPinned)
-            e.Effects = DragDropEffects.None;
-        e.Handled = true;
-    }
+    private void TabDrag_Over(object s, DragEventArgs e) => TabBar_DragOver(s, e);
 
-    private void TabDrag_Drop(object s, DragEventArgs e)
-    {
-        if (!e.Data.GetDataPresent("NetCompass.Tab")) return;
-        if (e.Data.GetData("NetCompass.Tab") is not BrowserTab moving) return;
-        if (s is not FrameworkElement fe || fe.DataContext is not BrowserTab target) return;
-        e.Handled = true;   // 自分の上に落としたときに、タブバー側の「末尾へ移動」が働かないように
-
-        if (moving.IsPinned != target.IsPinned) { e.Handled = true; return; }   // ピン留めは左端の列の中だけで動かせる
-        int from = _tabs.IndexOf(moving), to = _tabs.IndexOf(target);
-        if (from < 0 || to < 0 || from == to) return;
-
-        // 相手のタブの右半分に落としたら右側へ、左半分なら左側へ入れる
-        bool after = e.GetPosition(fe).X > fe.ActualWidth / 2;
-        int insertBefore = after ? to + 1 : to;
-        if (after && target.Group is { Collapsed: true } cg)
-        {
-            while (insertBefore < _tabs.Count && _tabs[insertBefore].Group == cg) insertBefore++;
-        }
-        int newIndex = from < insertBefore ? insertBefore - 1 : insertBefore;
-        if (newIndex != from) _tabs.Move(from, newIndex);
-        AdoptTargetGroup(moving, target);
-        KeepSplitAdjacent(moving);
-        e.Handled = true;
-        SaveSession();
-    }
+    private void TabDrag_Drop(object s, DragEventArgs e) => TabBar_Drop(s, e);
 
     /// <summary>並べ替えのあと、分割表示の組を隣り合わせに戻す（動かしたのが組の片方なら、相手がついていく）</summary>
     private void KeepSplitAdjacent(BrowserTab moved)
@@ -398,10 +456,29 @@ public partial class MainWindow
         RefreshGroups();
     }
 
+    /// <summary>moving を、target の右（after）か左へ並べ替える</summary>
+    private void MoveTabBeside(BrowserTab moving, BrowserTab target, bool after)
+    {
+        int from = _tabs.IndexOf(moving), to = _tabs.IndexOf(target);
+        if (from < 0 || to < 0 || from == to) return;
+        int insertBefore = after ? to + 1 : to;
+        if (after && target.Group is { Collapsed: true } cg)
+        {
+            while (insertBefore < _tabs.Count && _tabs[insertBefore].Group == cg) insertBefore++;
+        }
+        int newIndex = from < insertBefore ? insertBefore - 1 : insertBefore;
+        if (newIndex != from) _tabs.Move(from, newIndex);
+        AdoptTargetGroup(moving, target);
+        KeepSplitAdjacent(moving);
+        SaveSession();
+    }
+
     // タブの無い所（右側の余白など）に落としたときは、列の末尾へ
     private void TabBar_DragOver(object s, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent("NetCompass.Tab") ? DragDropEffects.Move : DragDropEffects.None;
+        bool ok = false;
+        if (e.Data.GetData("NetCompass.Tab") is BrowserTab moving) ok = ShowDropPreview(moving, e.GetPosition(TabBarGrid));
+        e.Effects = ok ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -409,8 +486,24 @@ public partial class MainWindow
     {
         if (e.Data.GetData("NetCompass.Tab") is not BrowserTab moving) return;
         e.Handled = true;
+        // 目印を出していれば、そのとおりに移す（よけたタブの位置で、判定がずれないように）
+        var slot = _dropPlan is { } plan && plan.Moving == moving ? plan.Slot : FindDropSlot(e.GetPosition(TabBarGrid));
+        ClearDropPreview();
+        CommitTabDrop(moving, slot);
+    }
+
+    /// <summary>ドラッグしたタブを、slot の位置へ並べ替える（null は列の末尾）</summary>
+    private void CommitTabDrop(BrowserTab moving, (BrowserTab Target, bool After)? drop)
+    {
         int from = _tabs.IndexOf(moving);
-        if (from < 0) return;
+        if (from < 0) return;   // 別のウィンドウのタブは、ドラッグ元が移す
+        // タブの上で離したとき：右半分なら右側へ、左半分なら左側へ入れる（ピン留めは左端の列の中だけで動かせる）
+        if (drop is { } slot)
+        {
+            if (moving.IsPinned == slot.Target.IsPinned) MoveTabBeside(moving, slot.Target, slot.After);
+            return;
+        }
+        // タブの無い所（右側の余白など）に落としたときは、列の末尾へ
         int to = moving.IsPinned ? PinnedCount - 1 : _tabs.Count - 1;
         if (from != to) _tabs.Move(from, to);
         if (!moving.IsPinned) { moving.Group = null; RefreshGroups(); }

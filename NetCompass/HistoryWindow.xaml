@@ -32,9 +32,11 @@
                     <MenuItem Header="開く(_O)" Click="Open_Click"/>
                     <MenuItem Header="新しいタブで開く(_T)" Click="OpenNewTab_Click"/>
                     <MenuItem Header="URLをコピー(_C)" Click="CopyUrl_Click"/>
+                        <MenuItem Header="このサイトで絞り込む(_S)" Click="FilterSite_Click"/>
                     <MenuItem Header="あとで読む(_L)" Click="ReadLater_Click"/>
                     <Separator/>
                     <MenuItem Header="削除(_D)" Click="DeleteSel_Click"/>
+                    <MenuItem Header="元に戻す(_Z)" Tag="undo" Click="Undo_Click"/>
                 </ContextMenu>
             </ListView.ContextMenu>
             <ListView.View>
@@ -51,24 +53,25 @@
                     </GridViewColumn>
                     <GridViewColumn Header="URL" Width="250" DisplayMemberBinding="{Binding Display}"/>
                     <GridViewColumn Header="本文の一致" Width="320" DisplayMemberBinding="{Binding Snippet}"/>
-                    <GridViewColumn Header="日時" Width="120" DisplayMemberBinding="{Binding Time, StringFormat='yyyy/MM/dd HH:mm'}"/>
+                    <GridViewColumn Header="日時" Width="120" DisplayMemberBinding="{Binding TimeText}"/>
                 </GridView>
             </ListView.View>
         </ListView>
 
         <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
             <Grid Margin="8,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <WrapPanel Grid.Row="1" HorizontalAlignment="Right">
                     <Button Style="{StaticResource DialogButton}" Content="開く(_O)" Click="Open_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="選択を削除(_D)" Click="DeleteSel_Click"/>
+                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した履歴を戻します（Ctrl+Z）" Click="Undo_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="すべて削除(_A)" Click="DeleteAll_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
-                </StackPanel>
+                </WrapPanel>
             </Grid>
         </Border>
     </Grid>

@@ -151,6 +151,6 @@ public partial class WatchNotifySettingsWindow : Window
 
         if (!d.WatchToastEnabled && !emailOn && !hookOn && d.WatchNotify)
             RetroMessage.Show(this, "通知先がすべてオフです。変化があっても、どこにも通知されません（通知の履歴には残ります）。", "ウォッチの通知先の設定");
-        DialogResult = true;
+        SubWindow.Accept(this);
     }
 }

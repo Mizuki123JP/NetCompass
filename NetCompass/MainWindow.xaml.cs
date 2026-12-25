@@ -67,6 +67,8 @@ public partial class MainWindow : Window
         // 最初のタブの準備で待つ時間が短くなる。失敗の案内は、これまでと同じ（GetEnvAsync の中で出す）
         _ = GetEnvAsync().ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
         InitializeComponent();
+        ApplyToolbarLayout();
+        SetupNavNewTab();
         AnnouncementStore.Changed += OnAnnouncementStoreChanged;
         Closed += (_, _) => AnnouncementStore.Changed -= OnAnnouncementStoreChanged;
         Loaded += (_, _) => UpdateAnnouncementsMenu();
@@ -947,8 +949,9 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
                 var root = doc.RootElement;
                 var t = root.GetProperty("t").GetString();
-                if (t == "end") { if (_hideTab == tab) _hideTab = null; return; }
+                if (t == "end") { tab.HidePicking = false; if (_hideTab == tab) _hideTab = null; return; }
                 if ((t != "hide" && t != "unhide") || IsStealth) return;
+                if (!tab.HidePicking) return;   // 利用者が選択モードを始めたタブの通知だけ受け付ける（ページが勝手にルールを増減できないように）
                 var host = HideHost(e.Source);
                 if (host == null || host != HideHost(core.PageUrl())) return;
                 var sel = root.GetProperty("sel").GetString() ?? "";
@@ -957,6 +960,8 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             }
             catch (Exception ignoredEx5) { Program.LogIgnored("MainWindow.WireCore", ignoredEx5); }
         };
+
+        core.ContentLoading += (_, _) => { if (tab.HostWindow == this && tab.WireToken == token) tab.HidePicking = false; };   // 別のページに移ったら、選択モードは終わり
 
         // 「ウォッチ」の場所選びからの通知（選んだ／やめた）
         core.WebMessageReceived += (_, e) =>
@@ -1575,8 +1580,8 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         _current.WebView.Focus();
     }
 
-    private void Back_Click(object s, RoutedEventArgs e) { if (_current?.WebView.CanGoBack == true) _current.WebView.GoBack(); }
-    private void Forward_Click(object s, RoutedEventArgs e) { if (_current?.WebView.CanGoForward == true) _current.WebView.GoForward(); }
+    private void Back_Click(object s, RoutedEventArgs e) { if (TryCtrlClickNav(s)) return; if (_current?.WebView.CanGoBack == true) _current.WebView.GoBack(); }
+    private void Forward_Click(object s, RoutedEventArgs e) { if (TryCtrlClickNav(s)) return; if (_current?.WebView.CanGoForward == true) _current.WebView.GoForward(); }
     private string DisplayUrl(BrowserTab tab)
         {
         var url = TabUrl(tab) ?? "";
@@ -1597,7 +1602,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         else core.Reload();
     }
 
-    private void Refresh_Click(object s, RoutedEventArgs e) => ReloadTab(_current);
+    private void Refresh_Click(object s, RoutedEventArgs e) { if (!TryCtrlClickNav(s)) ReloadTab(_current); }
     private void Stop_Click(object s, RoutedEventArgs e) => _current?.WebView.CoreWebView2?.Stop();
     private void Home_Click(object s, RoutedEventArgs e) => NavigateTo(App.Settings.Data.HomeUrl);
 

@@ -7,7 +7,7 @@ namespace NetCompass;
 
 public partial class MainWindow
 {
-    // ───────── 選択範囲の翻訳（Microsoft Translator） ─────────
+    // ───────── 選択範囲の翻訳（Microsoft Translator / DeepL） ─────────
     // 翻訳の入口はここだけ。Stealth・認証や決済のページ・入力フォームのあるページ・入力欄の内容は、ここで止める。
     // さらに通信の直前（TranslationService）でも、Stealth とURLを確かめ直す。
     // 将来のページ全体翻訳も、この ProbeForTranslate / TranslateBlockReason を通してから始めること。

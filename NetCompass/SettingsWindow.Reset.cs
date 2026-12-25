@@ -53,6 +53,7 @@ public partial class SettingsWindow
         RestoreSleepFormsCheck.IsChecked = d.RestoreSleepForms;
         FillChoices(NewTabPosBox, NewTabPosChoices, d.NewTabPosition);
         DoubleClickCloseCheck.IsChecked = d.DoubleClickCloseTab;
+        TabDragAnimationCheck.IsChecked = ThemeManager.IsMetro ? d.TabDragAnimationMetro : d.TabDragAnimation;
         MultiRowCheck.IsChecked = d.MultiRowTabs;
         FillNumbers(MaxRowsBox, RowChoices, d.MaxTabRows);
         FillNumbers(TabWidthBox, WidthChoices, d.TabWidth);
@@ -92,6 +93,7 @@ public partial class SettingsWindow
 
     private void LoadTranslate(SettingsData d)
     {
+        TranslatorEngineBox.SelectedIndex = d.TranslatorEngine switch { "deepl" => 1, "gas" => 2, _ => 0 };
         TranslateTargetBox.Items.Clear();
         foreach (var lang in TranslationLanguages.All) TranslateTargetBox.Items.Add(lang.Name);
         TranslateTargetBox.SelectedIndex = Math.Max(0, Array.FindIndex(TranslationLanguages.All, l => l.Code == d.TranslateTarget));

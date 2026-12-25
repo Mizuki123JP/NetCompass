@@ -106,7 +106,7 @@ public partial class MainWindow
     }, "MainWindow.OpenLinkInMiniView");
 
     /// <summary>タブを、閉じずに（WebView2 を破棄せずに）このウィンドウから外す</summary>
-    private void DetachTab(BrowserTab tab)
+    private void DetachTab(BrowserTab tab, bool refill = true)
     {
         int index = _tabs.IndexOf(tab);
         if (index < 0) return;
@@ -121,7 +121,7 @@ public partial class MainWindow
         {
             // 最後の1つのタブを MiniView にしても、NetCompass 本体は閉じない（空いたところに新しいタブを開く）
             _current = null;
-            if (!IsHiddenHost) _ = AddTabAsync(NewTabTarget);   // 画面に出ない入れ物のウィンドウは、空のままにする
+            if (refill && !IsHiddenHost) _ = AddTabAsync(NewTabTarget);   // 画面に出ない入れ物のウィンドウは、空のままにする
             return;
         }
         if (tab == _current)

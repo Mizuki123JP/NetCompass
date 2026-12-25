@@ -55,7 +55,7 @@ public partial class PasswordsWindow : Window
         try
         {
             if (!await PasswordAuth.VerifyAsync(owner)) return;
-            new PasswordsWindow { Owner = owner.IsLoaded ? owner : null }.ShowDialog();
+            SubWindow.Open(new PasswordsWindow { Owner = owner.IsLoaded ? owner : null });
         }
         catch (Exception ex) { Program.LogIgnored("PasswordsWindow.OpenVerified", ex); }
         finally { _opening = false; }
@@ -198,7 +198,7 @@ public partial class PasswordsWindow : Window
     {
         if (Selected is not { } row) return;
         // 環境設定から開いた場合もあるので、親をたどってメイン画面を探す
-        var w = Owner;
+        var w = SubWindow.OwnerOf(this);
         while (w != null && w is not MainWindow) w = w.Owner;
         var main = w as MainWindow ?? Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
         if (main == null) return;

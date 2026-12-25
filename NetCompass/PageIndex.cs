@@ -38,6 +38,7 @@ public static class PageIndex
     private static bool _loaded;
     private static int _lines;    // ファイルの行数（圧縮するかどうかの判断に使う）
     private static int _gen;      // Clear するたびに増える
+    private static int _purge;    // Clear・RemoveOrigin のたびに増える（消したものを戻さないため）
 
     private sealed class Line
     {
@@ -123,6 +124,37 @@ public static class PageIndex
         catch (Exception ex) { Program.LogIgnored("PageIndex.Remove", ex); }
     }
 
+    /// <summary>「元に戻す」のために、消す前の1ページぶんを控える（無ければ null）</summary>
+    public static (PageIndexEntry Entry, int Stamp)? Peek(string? url)
+    {
+        var key = KeyOf(url);
+        if (key.Length == 0) return null;
+        try
+        {
+            lock (Gate)
+            {
+                EnsureLoadedLocked();
+                return Items.TryGetValue(key, out var e) ? (e, _purge) : null;
+            }
+        }
+        catch (Exception ex) { Program.LogIgnored("PageIndex.Peek", ex); return null; }
+    }
+
+    /// <summary>控えた1ページぶんを戻す。控えたあとに、全削除やサイトごとの削除があったときは戻さない</summary>
+    public static void Restore((PageIndexEntry Entry, int Stamp) saved)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                if (saved.Stamp != _purge) return;
+                EnsureLoadedLocked();
+                if (Items.TryAdd(saved.Entry.Url, saved.Entry)) AppendLocked(saved.Entry, del: false);
+            }
+        }
+        catch (Exception ex) { Program.LogIgnored("PageIndex.Restore", ex); }
+    }
+
     /// <summary>あるサイト（オリジン）のページをすべて消す（サイトごとの設定で「索引しない」にしたとき）</summary>
     public static void RemoveOrigin(string? origin)
     {
@@ -131,6 +163,7 @@ public static class PageIndex
         {
             lock (Gate)
             {
+                _purge++;
                 EnsureLoadedLocked();
                 var gone = Items.Keys.Where(k => string.Equals(SiteStore.OriginOf(k), origin, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (gone.Count == 0) return;
@@ -149,6 +182,7 @@ public static class PageIndex
             lock (Gate)
             {
                 Interlocked.Increment(ref _gen);
+                _purge++;
                 Items.Clear();
                 _loaded = true;
                 _lines = 0;

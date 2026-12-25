@@ -351,5 +351,5 @@ public partial class MainWindow
     }
 
     private void ClearData_Click(object s, RoutedEventArgs e)
-        => new ClearDataWindow(_current?.WebView.CoreWebView2) { Owner = this }.ShowDialog();
+        => SubWindow.Open(new ClearDataWindow(_current?.WebView.CoreWebView2) { Owner = this });
 }

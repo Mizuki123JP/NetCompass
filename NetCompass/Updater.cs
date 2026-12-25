@@ -24,6 +24,17 @@ public static class Updater
     private static string PendingPath => Path.Combine(RootDir, "pending-update.json");
     private static bool _busy;
 
+    /// <summary>更新ウィザードが開いていれば、前に出して true を返す</summary>
+    public static bool ShowActiveWizard()
+    {
+        var wizard = Application.Current.Windows.OfType<UpdateWizardWindow>().FirstOrDefault();
+        if (wizard == null) return false;
+        if (wizard.Owner is { WindowState: WindowState.Minimized } owner) owner.WindowState = WindowState.Normal;
+        if (wizard.WindowState == WindowState.Minimized) wizard.WindowState = WindowState.Normal;
+        wizard.Activate();
+        return true;
+    }
+
     /// <summary>
     /// 更新のZIP（または exe）の署名を確かめるための公開鍵（ECDSA P-256 の SubjectPublicKeyInfo を Base64 にしたもの）。
     /// 公式サイトが乗っ取られても偽の更新を入れられないよう、ダウンロードするファイルに添えた署名（同じ場所の「ファイル名.sig」）を、この鍵で確かめる。
@@ -37,12 +48,6 @@ public static class Updater
         var app = Application.Current;
         return app?.Windows.OfType<MainWindow>().FirstOrDefault(w => w.IsActive)
                ?? app?.Windows.OfType<MainWindow>().FirstOrDefault();
-    }
-
-    private static void SetStatus(string value)
-    {
-        try { if (FindOwner() is MainWindow w) w.StatusText.Text = value; }
-        catch (Exception ex) { Program.LogIgnored("Updater.SetStatus", ex); }
     }
 
     private static bool CanWriteTo(string directory)
@@ -59,8 +64,10 @@ public static class Updater
 
     internal static async Task DownloadAndApplyAsync(UpdateInfo info)
     {
+        if (ShowActiveWizard()) return;
         if (_busy) { RetroMessage.Show(FindOwner(), "更新の処理中です。", "更新"); return; }
         _busy = true;
+        UpdateWizardWindow? wizard = null;
         var exe = Environment.ProcessPath;
         var targetDir = string.IsNullOrEmpty(exe) ? null : Path.GetDirectoryName(exe);
         try
@@ -81,8 +88,11 @@ public static class Updater
             TryDelete(ExePath);
             var downloadPath = DownloadPath(info);
 
-            SetStatus("更新をダウンロード中…");
-            using (var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15)))
+            wizard = new UpdateWizardWindow(FindOwner(), info);
+            wizard.Show();
+            using (var cts = CancellationTokenSource.CreateLinkedTokenSource(wizard.Token))
+            {
+            cts.CancelAfter(TimeSpan.FromMinutes(15));
             using (var response = await Http.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead, cts.Token))
             {
                 response.EnsureSuccessStatusCode();
@@ -103,13 +113,15 @@ public static class Updater
                     if (total > MaxZipBytes) throw new InvalidDataException("更新ファイルが大きすぎます。");
                     await destination.WriteAsync(buffer.AsMemory(0, count), cts.Token);
                     var percent = length is > 0 ? (int)(total * 100 / length.Value) : -1;
-                    if (percent != previous) { previous = percent; SetStatus(percent >= 0 ? $"更新をダウンロード中… {percent}%" : "更新をダウンロード中…"); }
+                    if (percent != previous) { previous = percent; wizard.ShowProgress(percent); }
                 }
                 await destination.FlushAsync(cts.Token);
             }
+            }
 
-            SetStatus("更新ファイルを確認中…");
+            wizard.ShowVerifying();
             await VerifySignatureAsync(info, downloadPath);
+            wizard.Token.ThrowIfCancellationRequested();
             string newExe;
             if (IsExeDownload(info)) newExe = downloadPath;   // exe そのものを取得したときは、展開せずにそのまま使う
             else
@@ -128,17 +140,23 @@ public static class Updater
             var replacementExe = exe + ".new";
             TryDelete(replacementExe);
 
-            // exe を入れ替える前に確かめる（取りやめたときは、何も変えない）
-            if (!App.ConfirmAbortDownloads())
+            // 勝手に閉じないよう、終了してよいかを確かめる。ダウンロード中の項目も確かめる（取りやめたときは、何も変えない）
+            // ダウンロード中の項目を残したいときは、ウィザードに戻って後でやり直せる
+            for (bool ask = true; ; ask = false)
             {
-                DeleteDir(StagingDir);
-                TryDelete(ZipPath);
-                TryDelete(ExePath);
-                SetStatus("更新を中止しました");
-                return;
+                if (!await wizard.WaitForInstallAsync(ask))
+                {
+                    DeleteDir(StagingDir);
+                    TryDelete(ZipPath);
+                    TryDelete(ExePath);
+                    wizard.Close();
+                    return;
+                }
+                if (App.ConfirmAbortDownloads()) break;
             }
 
-            SetStatus("NetCompass を更新中…");
+
+            wizard.ShowInstalling();
             var pending = new PendingUpdate(Path.GetFullPath(exe!), Path.GetFullPath(oldExe), "pending");
             WritePending(pending);
             try
@@ -166,11 +184,13 @@ public static class Updater
         }
         catch (Exception ex)
         {
-            Program.LogIgnored("Updater.DownloadAndApply", ex);
+            bool cancelled = ex is OperationCanceledException && wizard?.Token.IsCancellationRequested == true;
+            if (!cancelled) Program.LogIgnored("Updater.DownloadAndApply", ex);
+            wizard?.Close();
             DeleteDir(StagingDir);
             TryDelete(ZipPath);
             TryDelete(ExePath);
-            SetStatus("更新に失敗しました");
+            if (cancelled) return;   // ウィザードで中止した
             var message = ex is OperationCanceledException ? "ダウンロードに時間がかかりすぎました。" : ex.Message;
             if (RetroMessage.Show(FindOwner(), "更新できませんでした。\n" + message + "\n\n公式サイトを開きますか？", "更新", true)) UpdateNotifier.OpenPage();
         }

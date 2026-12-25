@@ -55,7 +55,7 @@
                     <Separator/>
                     <MenuItem Header="ページをメールで送信(_E)..." Click="SendMail_Click"/>
                     <MenuItem Header="このページのURLをQRコードで表示(_Q)..." Click="ShowQr_Click"/>
-                    <MenuItem Header="プロパティ(_R)" Click="PageProps_Click"/>
+                    <MenuItem Header="プロパティ(_I)" Click="PageProps_Click"/>
                     <Separator/>
                     <MenuItem Header="終了(_X)" Click="Exit_Click"/>
                 </MenuItem>
@@ -174,7 +174,7 @@
                     <MenuItem Header="ページのメディアを一覧(_M)..." Click="Media_Click"/>
                     <MenuItem Header="ページ内のリンク一覧(_R)..." Click="LinkList_Click"/>
                     <Separator/>
-                    <MenuItem x:Name="PopupBlockMenu" Header="ポップアップ ブロック(_P)" IsCheckable="True" Click="PopupBlock_Click"/>
+                    <MenuItem x:Name="PopupBlockMenu" Header="ポップアップ ブロック(_V)" IsCheckable="True" Click="PopupBlock_Click"/>
                     <MenuItem x:Name="AdBlockMenu" Header="広告ブロック(_A)" IsCheckable="True" Click="AdBlock_Click"/>
                     <MenuItem Header="要素の非表示(_H)">
                         <MenuItem Header="選択して要素を非表示(_H)" InputGestureText="Ctrl+Shift+H" Click="HideElement_Click"/>
@@ -188,7 +188,7 @@
                         <MenuItem Header="ウォッチの通知履歴(_F)..." Click="WatchNotifyLog_Click"/>
                         <MenuItem Header="ウォッチの通知先の設定(_X)..." Click="WatchNotifySettings_Click"/>
                     </MenuItem>
-                    <MenuItem Header="メモとハイライト(_M)">
+                    <MenuItem Header="メモとハイライト(_O)">
                         <MenuItem Header="このページにメモを追加(_M)" InputGestureText="Alt+M" Click="MemoAdd_Click"/>
                         <MenuItem Header="メモの一覧(_N)..." InputGestureText="Ctrl+Shift+M" Click="MemoList_Click"/>
                         <MenuItem Header="このページのメモをすべて削除(_L)" Click="MemoClear_Click"/>
@@ -199,13 +199,10 @@
                     </MenuItem>
                     <MenuItem Header="スクラップブック(_C)..." InputGestureText="Ctrl+Shift+B" Click="Scrapbook_Click"/>
                     <Separator/>
-                    <MenuItem Header="サイトごとの権限・設定(_S)..." Click="SiteSettings_Click"/>
-                    <MenuItem x:Name="UaMenu" Header="ユーザーエージェント(_U)" SubmenuOpened="UaMenu_SubmenuOpened">
+                    <MenuItem Header="サイトごとの権限・設定(_T)..." Click="SiteSettings_Click"/>
+                    <MenuItem x:Name="UaMenu" Header="ユーザーエージェント(_G)" SubmenuOpened="UaMenu_SubmenuOpened">
                         <MenuItem Header="(読み込み中)" IsEnabled="False"/>
                     </MenuItem>
-                    <Separator/>
-                    <MenuItem Header="閲覧データの削除(_B)..." InputGestureText="Ctrl+Shift+Delete" Click="ClearData_Click"/>
-                    <MenuItem Header="パスワードマネージャー(_P)..." Click="PasswordManager_Click"/>
                 </MenuItem>
                 <MenuItem Header="ヘルプ(H)">
                     <MenuItem x:Name="AnnouncementsMenuItem" Header="NetCompassからのお知らせ(_N)..." Click="Announcements_Click"/>
@@ -350,7 +347,7 @@
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconStop}"/>
                     </Button>
                     </Grid>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Home_Click" ToolTip="ホーム">
+                    <Button Style="{StaticResource ToolbarButton}" Click="Home_Click" ToolTip="ホーム" x:Name="HomeBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconHome}"/>
                     </Button>
                 </StackPanel>
@@ -545,15 +542,15 @@
                 <StackPanel x:Name="ToolRightPanel" SizeChanged="ToolBar_SizeChanged" Grid.Column="3" Orientation="Horizontal" Margin="2,0,6,0">
                     <Button x:Name="SyncScrollButton" Style="{StaticResource IconButton}" Width="Auto" Padding="6,0" FontSize="11"
                             FontFamily="{DynamicResource MainFont}" Visibility="Collapsed" Click="SyncScroll_Click" ToolTip="分割表示の同期スクロールを切り替え"/>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Downloads_Click" ToolTip="ダウンロード (Ctrl+J)">
+                    <Button Style="{StaticResource ToolbarButton}" Click="Downloads_Click" ToolTip="ダウンロード (Ctrl+J)" x:Name="DownloadsBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconDownload}"/>
                     </Button>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Print_Click" ToolTip="印刷">
+                    <Button Style="{StaticResource ToolbarButton}" Click="Print_Click" ToolTip="印刷" x:Name="PrintBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconPrint}"/>
                     </Button>
                     <Button x:Name="MenuMoreBtn" Style="{StaticResource ToolbarButton}" Visibility="Collapsed"
                             Click="MenuMore_Click" ToolTip="メニューバーを表示" AutomationProperties.Name="メニューバーを表示">
-                        <TextBlock Text="…" FontFamily="Segoe UI" FontSize="17" Foreground="{DynamicResource C_26364F}" Margin="0,-6,0,0"/>
+                        <TextBlock Text="…" FontFamily="Segoe UI" FontSize="17" Foreground="{DynamicResource C_4F5967}" Margin="0,-6,0,0"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -765,33 +762,38 @@
                                     <ContextMenu Style="{StaticResource NcContextMenu}" Opened="TabMenu_Opened">
                                         <MenuItem Header="再読み込み(_R)" Click="TabReload_Click"/>
                                         <MenuItem Header="タブを複製(_D)" Click="TabDuplicate_Click"/>
-                                        <MenuItem Header="タブの自動更新(_R)" Tag="autorefresh"><MenuItem Header="しない"/></MenuItem>
-                                        <MenuItem Header="重複タブを整理(_U)..." Click="DuplicateTabs_Click"/>
-                                        <MenuItem Header="追跡パラメータを除いてURLをコピー(_K)" Click="TabCopyCleanUrl_Click"/>
-                                        <MenuItem Header="このサイトの権限・設定(_S)..." Click="TabSiteSettings_Click"/>
+                                        <MenuItem Header="新しいウィンドウに移動(_W)" Tag="movewindow" Click="TabMoveToNewWindow_Click"/>
+                                        <MenuItem Header="タブの自動更新(_A)" Tag="autorefresh"><MenuItem Header="しない"/></MenuItem>
                                         <MenuItem Header="タブをピン留め(_N)" Tag="pin" Click="TabPin_Click"/>
                                         <MenuItem Header="タブグループ(_G)" Tag="group"/>
                                         <MenuItem Header="MiniViewで表示(_I)" Tag="miniview" Click="TabMiniView_Click"/>
                                         <MenuItem Header="MiniViewで再生(_J)" Tag="miniviewvideo" Click="TabMiniViewVideo_Click"/>
-                                        <MenuItem Header="タブを保護(_P)" Tag="protect" Click="TabProtect_Click"
-                                                  IsChecked="{Binding PlacementTarget.DataContext.IsProtected, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}"/>
-                                        <MenuItem Header="リンクを常に新しいタブで開く(_L)" Click="TabNavLock_Click"
-                                                  IsChecked="{Binding PlacementTarget.DataContext.IsNavLocked, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}"/>
                                         <MenuItem Header="タブをミュート(_M)" InputGestureText="Ctrl+M" Click="TabMute_Click"
                                                   IsChecked="{Binding PlacementTarget.DataContext.IsMuted, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}"/>
-                                        <MenuItem Header="他のタブをミュート(_O)" Click="TabMuteOthers_Click"/>
+                                        <MenuItem Header="タブの動作(_F)">
+                                            <MenuItem Header="タブを保護(_P)" Tag="protect" Click="TabProtect_Click"
+                                                  IsChecked="{Binding PlacementTarget.DataContext.IsProtected, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}"/>
+                                            <MenuItem Header="リンクを常に新しいタブで開く(_L)" Click="TabNavLock_Click"
+                                                  IsChecked="{Binding PlacementTarget.DataContext.IsNavLocked, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}"/>
+                                            <MenuItem Header="他のタブをミュート(_B)" Click="TabMuteOthers_Click"/>
+                                        </MenuItem>
                                         <MenuItem Header="分割表示(_H)">
                                             <MenuItem Header="左右に分割表示(_H)" Click="TabSplitRight_Click"/>
                                             <MenuItem Header="上下に分割表示(_V)" Click="TabSplitBottom_Click"/>
                                             <MenuItem Header="分割表示を解除(_U)" Click="SplitClose_Click"/>
                                         </MenuItem>
                                         <Separator/>
-                                        <MenuItem Header="休止(_S)">
+                                        <MenuItem Header="休止(_E)">
                                             <MenuItem Header="このタブを休止(_S)" Click="TabSleep_Click"/>
                                             <MenuItem Header="他のタブをすべて休止(_L)" Click="TabSleepOthers_Click"/>
                                             <MenuItem Header="休止前の戻る履歴(_B)" Tag="sleephist" Visibility="Collapsed"/>
                                         </MenuItem>
-                                        <MenuItem Header="同じサイトのタブを選択(_T)" Click="TabSelectSameSite_Click"/>
+                                        <MenuItem Header="その他(_V)">
+                                            <MenuItem Header="重複タブを整理(_U)..." Click="DuplicateTabs_Click"/>
+                                            <MenuItem Header="追跡パラメータを除いてURLをコピー(_K)" Click="TabCopyCleanUrl_Click"/>
+                                            <MenuItem Header="このサイトの権限・設定(_S)..." Click="TabSiteSettings_Click"/>
+                                            <MenuItem Header="同じサイトのタブを選択(_T)" Click="TabSelectSameSite_Click"/>
+                                        </MenuItem>
                                         <MenuItem Header="まとめて閉じる(_O)">
                                             <MenuItem Header="他のタブを閉じる(_O)" Click="TabCloseOthers_Click"/>
                                             <MenuItem Header="左側のタブをすべて閉じる(_L)" Click="TabCloseLeft_Click"/>
@@ -1077,8 +1079,6 @@
             <Canvas x:Name="SplitDropSnap" IsHitTestVisible="False" ClipToBounds="True"/>
             <Border x:Name="SplitDropHint" Visibility="Collapsed" IsHitTestVisible="False"
                     Background="{DynamicResource C_553B82F6}" BorderBrush="{DynamicResource C_3B82F6}" BorderThickness="2"/>
-            <TextBlock x:Name="SplitDropText" Text="ここにドロップして分割表示（左・右・上・下の端に近い側に並びます）" IsHitTestVisible="False"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource C_4A5568}" FontSize="14"/>
         </Grid>
 
         <!-- 「必要な時だけ表示」のときの、ページ左下の表示 -->

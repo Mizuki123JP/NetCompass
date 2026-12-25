@@ -117,6 +117,17 @@ public class ReadingListStore
 
     public void Remove(ReadingItem item) => Remove(item.Url);
 
+    /// <summary>消した項目を、登録日時の順（新しい順）の位置へ戻す。同じページが登録し直されていたら何もしない</summary>
+    public bool Restore(ReadingItem item)
+    {
+        if (Contains(item.Url)) return false;
+        int i = 0;
+        while (i < Items.Count && Items[i].Added > item.Added) i++;
+        Items.Insert(i, item);
+        _writer.Schedule();
+        return true;
+    }
+
     /// <summary>既読・未読を切り替える（順番はそのまま）</summary>
     public bool SetRead(string? url, bool read)
     {
