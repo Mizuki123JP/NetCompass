@@ -63,14 +63,14 @@
                     <MenuItem Header="切り取り(_T)" Click="Cut_Click"/>
                     <MenuItem Header="コピー(_C)" Click="Copy_Click"/>
                     <MenuItem Header="すべて選択(_A)" Click="SelectAll_Click"/>
-                    <MenuItem Header="追跡パラメータを除いてURLをコピー(_U)" Click="CopyCleanUrl_Click"/>
-                    <MenuItem Header="タイトルとURLをコピー(_L)" Click="CopyTitleUrl_Click"/>
-                    <MenuItem Header="追跡パラメータを除いてタイトルとURLをコピー(_K)" Click="CopyCleanTitleUrl_Click"/>
-                    <MenuItem Header="タイトルだけをコピー(_N)" Click="CopyTitleOnly_Click"/>
-                    <MenuItem Header="すべてのタブをコピー(_B)">
-                        <MenuItem Header="Markdown のリスト(_M)" Click="CopyTabsMarkdown_Click"/>
-                        <MenuItem Header="タイトルとURL(_T)" Click="CopyTabsText_Click"/>
-                        <MenuItem Header="URLだけ(_U)" Click="CopyTabsUrls_Click"/>
+                    <MenuItem Header="形式を選んでコピー(_F)">
+                        <MenuItem Header="URL(_U)" Click="CopyUrlFormat_Click"/>
+                        <MenuItem Header="タイトルとURL(_L)" Click="CopyTitleUrlFormat_Click"/>
+                        <MenuItem Header="タイトルだけ(_N)" Click="CopyTitleOnly_Click"/>
+                        <Separator/>
+                        <MenuItem Header="すべてのタブ: Markdown のリスト(_M)" Click="CopyTabsMarkdown_Click"/>
+                        <MenuItem Header="すべてのタブ: タイトルとURL(_T)" Click="CopyTabsText_Click"/>
+                        <MenuItem Header="すべてのタブ: URLだけ(_R)" Click="CopyTabsUrls_Click"/>
                         <Separator/>
                         <MenuItem x:Name="CopyTabsCleanMenu" Header="追跡パラメータを除く(_K)" IsCheckable="True" Click="CopyTabsClean_Click"/>
                     </MenuItem>
@@ -291,12 +291,12 @@
 
                 <StackPanel x:Name="NavPanel" SizeChanged="ToolBar_SizeChanged" Grid.Column="0" Orientation="Horizontal" Margin="4,0">
                     <Button x:Name="BackBtn" Style="{StaticResource RoundNavButton}"
-                            Click="Back_Click" ToolTip="戻る (Alt+←)"/>
+                            Click="Back_Click" ToolTip="戻る (Alt+←)" AutomationProperties.Name="戻る"/>
                     <Button x:Name="ForwardBtn" Style="{StaticResource RoundNavButton}" Tag="Forward"
-                            Click="Forward_Click" ToolTip="進む (Alt+→)"/>
+                            Click="Forward_Click" ToolTip="進む (Alt+→)" AutomationProperties.Name="進む"/>
                     <!-- 履歴ドロップダウン -->
                     <Button x:Name="HistoryBtn" Style="{StaticResource IconButton}"
-                            Width="16" FontSize="9" Margin="1,0,6,0" Click="HistoryBtn_Click" ToolTip="移動履歴">
+                            Width="16" FontSize="10" Margin="1,0,6,0" Click="HistoryBtn_Click" ToolTip="移動履歴" AutomationProperties.Name="移動履歴">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconDown}" Width="12" Height="12"/>
                     </Button>
                     <Popup x:Name="HistoryPopup" StaysOpen="False" AllowsTransparency="True"
@@ -318,11 +318,11 @@
                                                     <ColumnDefinition Width="20"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Marker}" Foreground="{DynamicResource C_2B5496}" FontSize="10"
+                                                <TextBlock Text="{Binding Marker}" Foreground="{DynamicResource C_2B5496}" FontSize="11"
                                                            VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="1">
                                                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
-                                                    <TextBlock Text="{Binding Url}" Foreground="{DynamicResource C_6B7A94}" FontSize="10"
+                                                    <TextBlock Text="{Binding Url}" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
                                                                TextTrimming="CharacterEllipsis" MaxWidth="420"/>
                                                 </StackPanel>
                                             </Grid>
@@ -339,15 +339,15 @@
                     <!-- 更新と中止は同じ場所に重ねて、読み込み中だけ切り替わる -->
                     <Grid>
                         <Button x:Name="RefreshBtn" Style="{StaticResource ToolbarButton}"
-                                Click="Refresh_Click" ToolTip="更新 (F5)">
+                                Click="Refresh_Click" ToolTip="更新 (F5)" AutomationProperties.Name="更新">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconRefresh}"/>
                     </Button>
                         <Button x:Name="StopBtn" Style="{StaticResource ToolbarButton}"
-                                Foreground="{DynamicResource C_C0392B}" Click="Stop_Click" Visibility="Collapsed" ToolTip="中止 (Esc)">
+                                Foreground="{DynamicResource C_C0392B}" Click="Stop_Click" Visibility="Collapsed" ToolTip="中止 (Esc)" AutomationProperties.Name="中止">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconStop}"/>
                     </Button>
                     </Grid>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Home_Click" ToolTip="ホーム" x:Name="HomeBtn">
+                    <Button Style="{StaticResource ToolbarButton}" Click="Home_Click" ToolTip="ホーム" AutomationProperties.Name="ホーム" x:Name="HomeBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconHome}"/>
                     </Button>
                 </StackPanel>
@@ -431,7 +431,7 @@
                                             <TextBlock x:Name="AddressCalcResult" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <Button x:Name="AddressCalcCopyBtn" Grid.Column="1" Style="{StaticResource FlatButton}" Focusable="False"
-                                                VerticalAlignment="Center" Padding="8,2" Content="コピー" ToolTip="計算結果をコピー"
+                                                VerticalAlignment="Center" Padding="8,2" Content="コピー" ToolTip="計算結果をコピー" AutomationProperties.Name="計算結果をコピー"
                                                 Click="CalcCopy_Click"/>
                                     </Grid>
                                 </Border>
@@ -450,7 +450,7 @@
                                                     <TextBlock Text="{Binding Display}" Foreground="{DynamicResource C_3B6EA8}" FontSize="11"
                                                                TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="{Binding Kind}" Foreground="{DynamicResource C_8A97AD}" FontSize="10"
+                                                <TextBlock Grid.Column="1" Text="{Binding Kind}" Foreground="{DynamicResource C_8A97AD}" FontSize="11"
                                                            Margin="8,0,0,0" VerticalAlignment="Center"/>
                                             </Grid>
                                         </DataTemplate>
@@ -475,7 +475,7 @@
                             <Image x:Name="ReadLaterImg" Width="16" Height="16" Source="{DynamicResource IconReadLater}"/>
                         </Button>
                         <Button x:Name="StarBtn" Grid.Column="5" Style="{StaticResource FlatButton}"
-                                Width="22" Padding="0" Margin="0,0,2,0" Click="Star_Click" ToolTip="お気に入りに追加 (Ctrl+D)">
+                                Width="22" Padding="0" Margin="0,0,2,0" Click="Star_Click" ToolTip="お気に入りに追加 (Ctrl+D)" AutomationProperties.Name="お気に入りに追加">
                             <Image x:Name="StarImg" Width="16" Height="16" Source="{DynamicResource IconStar}"/>
                         </Button>
                     </Grid>
@@ -512,7 +512,7 @@
                                             <TextBlock x:Name="SearchCalcResult" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <Button x:Name="SearchCalcCopyBtn" Grid.Column="1" Style="{StaticResource FlatButton}" Focusable="False"
-                                                VerticalAlignment="Center" Padding="8,2" Content="コピー" ToolTip="計算結果をコピー"
+                                                VerticalAlignment="Center" Padding="8,2" Content="コピー" ToolTip="計算結果をコピー" AutomationProperties.Name="計算結果をコピー"
                                                 Click="CalcCopy_Click"/>
                                     </Grid>
                                 </Border>
@@ -529,11 +529,11 @@
                             </Border>
                         </Popup>
                         <Button Grid.Column="1" Style="{StaticResource IconButton}"
-                                Width="16" Height="Auto" FontSize="9" Click="SearchEngine_Click" ToolTip="検索エンジンを選ぶ">
+                                Width="16" Height="Auto" FontSize="10" Click="SearchEngine_Click" ToolTip="検索エンジンを選ぶ" AutomationProperties.Name="検索エンジンを選ぶ">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconDown}" Width="12" Height="12"/>
                     </Button>
                         <Button Grid.Column="2" Style="{StaticResource IconButton}"
-                                Width="26" Height="Auto" FontSize="13" Click="Search_Click" ToolTip="検索">
+                                Width="26" Height="Auto" FontSize="13" Click="Search_Click" ToolTip="検索" AutomationProperties.Name="検索">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconSearch}"/>
                     </Button>
                     </Grid>
@@ -541,11 +541,11 @@
 
                 <StackPanel x:Name="ToolRightPanel" SizeChanged="ToolBar_SizeChanged" Grid.Column="3" Orientation="Horizontal" Margin="2,0,6,0">
                     <Button x:Name="SyncScrollButton" Style="{StaticResource IconButton}" Width="Auto" Padding="6,0" FontSize="11"
-                            FontFamily="{DynamicResource MainFont}" Visibility="Collapsed" Click="SyncScroll_Click" ToolTip="分割表示の同期スクロールを切り替え"/>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Downloads_Click" ToolTip="ダウンロード (Ctrl+J)" x:Name="DownloadsBtn">
+                            FontFamily="{DynamicResource MainFont}" Visibility="Collapsed" Click="SyncScroll_Click" ToolTip="分割表示の同期スクロールを切り替え" AutomationProperties.Name="分割表示の同期スクロールを切り替え"/>
+                    <Button Style="{StaticResource ToolbarButton}" Click="Downloads_Click" ToolTip="ダウンロード (Ctrl+J)" AutomationProperties.Name="ダウンロード" x:Name="DownloadsBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconDownload}"/>
                     </Button>
-                    <Button Style="{StaticResource ToolbarButton}" Click="Print_Click" ToolTip="印刷" x:Name="PrintBtn">
+                    <Button Style="{StaticResource ToolbarButton}" Click="Print_Click" ToolTip="印刷" AutomationProperties.Name="印刷" x:Name="PrintBtn">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconPrint}"/>
                     </Button>
                     <Button x:Name="MenuMoreBtn" Style="{StaticResource ToolbarButton}" Visibility="Collapsed"
@@ -619,7 +619,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="{DynamicResource IconFolder}" Width="14" Height="14" Margin="0,0,4,0"/>
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="▾" Margin="3,0,0,0" FontSize="10" Foreground="{DynamicResource C_4F5967}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="▾" Margin="3,0,0,0" FontSize="11" Foreground="{DynamicResource C_4F5967}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </Border>
@@ -629,7 +629,7 @@
 
                 <!-- 収まらないお気に入り：「»」を押すと一覧で出す。ドラッグ中に重ねても開く -->
                 <Button x:Name="FavMoreBtn" Grid.Column="2" Style="{StaticResource FlatButton}" Visibility="Collapsed"
-                        Padding="6,0" ToolTip="ほかのお気に入り" Click="FavMore_Click"
+                        Padding="6,0" ToolTip="ほかのお気に入り" AutomationProperties.Name="ほかのお気に入り" Click="FavMore_Click"
                         AllowDrop="True" DragEnter="FavMore_DragEnter">
                     <TextBlock Text="»" FontSize="15" Foreground="{DynamicResource C_26364F}" VerticalAlignment="Center" Margin="0,-3,0,0"/>
                 </Button>
@@ -703,7 +703,7 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <Image Source="{DynamicResource IconFolder}" Width="14" Height="14" Margin="0,0,8,0"/>
                                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                                                    <TextBlock Text="▸" Margin="6,0,0,0" FontSize="10" Foreground="{DynamicResource C_4F5967}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="▸" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource C_4F5967}" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Button>
                                         </Border>
@@ -833,7 +833,7 @@
                                                VerticalAlignment="Center" Padding="3,2" Visibility="Collapsed"
                                                ToolTip="このタブの音をミュート"
                                                MouseLeftButtonDown="TabSpeaker_MouseDown"/>
-                                    <Button x:Name="CloseBtn" Grid.Column="3" Style="{StaticResource FlatButton}" Content="×"
+                                    <Button x:Name="CloseBtn" AutomationProperties.Name="タブを閉じる" Grid.Column="3" Style="{StaticResource FlatButton}" Content="×"
                                             Padding="4,0" Click="TabClose_Click"/>
                                     <Rectangle x:Name="GroupBar" Grid.ColumnSpan="4" Height="3" Fill="{Binding Group.Brush}" VerticalAlignment="Top"
                                                Margin="-6,-1,-2,0" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -987,7 +987,7 @@
                                         </StackPanel>
                                         <Border Grid.Column="2" Background="{Binding GroupBrush}" Padding="5,1" Margin="8,0,0,0"
                                                 VerticalAlignment="Center" Visibility="{Binding GroupVis}">
-                                            <TextBlock Text="{Binding GroupName}" FontSize="10" Foreground="{Binding GroupText}"/>
+                                            <TextBlock Text="{Binding GroupName}" FontSize="11" Foreground="{Binding GroupText}"/>
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -999,7 +999,17 @@
         </Grid>
 
         <!-- ⑤ ページ内検索バー（Ctrl+F / Ctrl+G で表示） -->
-        <Border x:Name="FindBar" Grid.Row="4" Style="{StaticResource Band}" Visibility="Collapsed">
+        <StackPanel Grid.Row="4">
+        <Border x:Name="NoticeBar" Style="{StaticResource Band}" Visibility="Collapsed">
+            <DockPanel Margin="8,3">
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Content="×" ToolTip="閉じる"
+                        AutomationProperties.Name="お知らせを閉じる" Click="NoticeClose_Click"/>
+                <Button x:Name="NoticeAllowBtn" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="8,0" Margin="8,0"
+                        Content="このサイトは許可" Click="NoticeAllow_Click" Visibility="Collapsed"/>
+                <TextBlock x:Name="NoticeText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Border>
+        <Border x:Name="FindBar" Style="{StaticResource Band}" Visibility="Collapsed">
             <Grid Margin="6,3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -1011,25 +1021,26 @@
                         <TextBox x:Name="FindBox" BorderThickness="0" Margin="3,2"
                                  TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_KeyDown"/>
                     </Border>
-                    <Button Style="{StaticResource IconButton}" Width="26" Click="FindPrev_Click" ToolTip="前を検索 (Shift+Enter / Shift+F3)">
+                    <Button Style="{StaticResource IconButton}" Width="26" Click="FindPrev_Click" ToolTip="前を検索 (Shift+Enter / Shift+F3)" AutomationProperties.Name="前を検索">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconUp}" Width="12" Height="12"/>
                     </Button>
-                    <Button Style="{StaticResource IconButton}" Width="26" Click="FindNext_Click" ToolTip="次を検索 (Enter / F3)">
+                    <Button Style="{StaticResource IconButton}" Width="26" Click="FindNext_Click" ToolTip="次を検索 (Enter / F3)" AutomationProperties.Name="次を検索">
                         <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconDown}" Width="12" Height="12"/>
                     </Button>
                     <TextBlock x:Name="FindCount" VerticalAlignment="Center" Foreground="{DynamicResource C_4B5A75}" MinWidth="86" Margin="6,0"/>
                     <ToggleButton x:Name="FindCase" Style="{StaticResource ChipToggle}" Content="Aa" Click="FindOpt_Click"
-                                  ToolTip="大文字と小文字を区別する"/>
+                                  ToolTip="大文字と小文字を区別する" AutomationProperties.Name="大文字と小文字を区別する"/>
                     <ToggleButton x:Name="FindWord" Style="{StaticResource ChipToggle}" Content="単語" Click="FindOpt_Click"
-                                  ToolTip="単語単位で検索する"/>
+                                  ToolTip="単語単位で検索する" AutomationProperties.Name="単語単位で検索する"/>
                     <ToggleButton x:Name="FindRegex" Style="{StaticResource ChipToggle}" Content=".*" Click="FindOpt_Click"
-                                  ToolTip="正規表現で検索する"/>
+                                  ToolTip="正規表現で検索する" AutomationProperties.Name="正規表現で検索する"/>
                 </WrapPanel>
-                <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="26" Click="FindClose_Click" ToolTip="閉じる (Esc)" VerticalAlignment="Top">
+                <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="26" Click="FindClose_Click" ToolTip="閉じる (Esc)" AutomationProperties.Name="閉じる" VerticalAlignment="Top">
                     <Image Style="{StaticResource IconImg}" Source="{DynamicResource IconClose}" Width="14" Height="14"/>
                 </Button>
             </Grid>
         </Border>
+        </StackPanel>
 
         <!-- ⑥ Web表示領域（WebView2が動的に追加される） -->
         <Grid x:Name="ContentHost" Grid.Row="5" Background="White"/>
@@ -1104,7 +1115,7 @@
                                 <TextBlock x:Name="ZoneText" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource FlatButton}" Padding="4,0" Margin="0,0,4,0" ToolTip="クリックで倍率を変える（右クリックで100%に戻す）" Click="ZoomMenu_Click" MouseRightButtonUp="ZoomStatus_RightClick">
+                        <Button Style="{StaticResource FlatButton}" Padding="4,0" Margin="0,0,4,0" ToolTip="クリックで倍率を変える（右クリックで100%に戻す）" AutomationProperties.Name="クリックで倍率を変える" Click="ZoomMenu_Click" MouseRightButtonUp="ZoomStatus_RightClick">
                             <TextBlock x:Name="ZoomText" Text="100%"/>
                         </Button>
                     </StackPanel>

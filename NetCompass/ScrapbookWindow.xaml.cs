@@ -183,6 +183,7 @@ public partial class ScrapbookWindow : Window
         var sel = PageList.SelectedItems.OfType<PageRow>().ToList();
         CountText.Text = _summary + (sel.Count > 0 ? $"　／　{sel.Count} ページを選択中（書き出し・コピーは選んだページだけ）" : "");
 
+        PageHeader.Visibility = sel.Count == 1 ? Visibility.Visible : Visibility.Collapsed;
         if (sel.Count != 1)
         {
             ItemList.ItemsSource = null;
@@ -195,6 +196,8 @@ public partial class ScrapbookWindow : Window
         }
 
         var p = sel[0].Page;
+        HeaderTitle.Text = sel[0].Title;
+        HeaderUrl.Text = sel[0].Sub;
         var o = Options;
         var items = new List<ItemRow>();
 
@@ -204,6 +207,7 @@ public partial class ScrapbookWindow : Window
             items.Add(new ItemRow
             {
                 Page = p, Kind = "あとで読む", IsLater = true,
+                Edge = MakeBrush("#8FB2E3"),
                 Text = (r.Read ? "既読" : "未読") + "：" + r.Title,
                 FullText = r.Url,
                 Time = Scrapbook.FormatTime(r.Added),

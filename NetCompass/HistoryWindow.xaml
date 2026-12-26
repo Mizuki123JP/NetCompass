@@ -68,7 +68,7 @@
                 <WrapPanel Grid.Row="1" HorizontalAlignment="Right">
                     <Button Style="{StaticResource DialogButton}" Content="開く(_O)" Click="Open_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="選択を削除(_D)" Click="DeleteSel_Click"/>
-                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した履歴を戻します（Ctrl+Z）" Click="Undo_Click"/>
+                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した履歴を戻します（Ctrl+Z）" AutomationProperties.Name="削除した履歴を戻します" Click="Undo_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="すべて削除(_A)" Click="DeleteAll_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
                 </WrapPanel>

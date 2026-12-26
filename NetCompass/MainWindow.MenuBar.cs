@@ -10,7 +10,7 @@ namespace NetCompass;
 
 // 「メニューバーを隠す」（v1.10.5）。隠している間は、Alt キーだけを押して離すと出て、もう一度押すか、ほかの場所に移ると隠れる。
 // ページ（WebView2）にフォーカスがあると、WPF 標準の Alt・Alt+F の処理は働かないので、隠していないときも含めて、ここで受け持つ。
-// Alt の単体押しは、実際のキーの状態を見張って判定する
+// Alt の単体押しは、InputHook.cs のキーボードフックで判定する
 public partial class MainWindow
 {
     /// <summary>いまのテーマでメニューバーを隠す設定か（MetroUI と、それ以外で別々に覚える）</summary>
@@ -23,26 +23,18 @@ public partial class MainWindow
     private IInputElement? _menuPrevFocus;    // 出す前にフォーカスがあった所
     private long _menuPeekSince;
     private bool _menuOutsidePress;           // 出している間に、メニューバーの外でマウスを押した
-    private bool _altDown;                    // Alt を押している
-    private bool _altSpoiled;                 // ほかのキーやマウスと一緒に使ったので、単体押しではない
     private int _menuAnimId;                  // 古いアニメーションの完了通知を無視するための番号
 
     private void InitMenuBar()
     {
         ThemeManager.Changed += ApplyMenuBarVisibility;
         Closed += (_, _) => ThemeManager.Changed -= ApplyMenuBarVisibility;
-        Activated += (_, _) =>
-        {
-            if (IsAltDown()) { _altDown = true; _altSpoiled = true; }   // Alt+Tab で戻ってきた直後の Alt は数えない
-            UpdateMenuKeyTimer();
-        };
+        Activated += (_, _) => UpdateMenuKeyTimer();
         Deactivated += (_, _) =>
         {
             _menuKeyTimer?.Stop();
-            _altDown = _altSpoiled = false;
             HideMenuPeek(animate: false, restoreFocus: false);
         };
-        PreviewMouseWheel += (_, _) => { if (IsAltDown()) _altSpoiled = true; };
         PreviewKeyUp += (_, e) => { if (IsAltKey(e)) e.Handled = true; };   // WPF 標準の Alt の処理と重ならないように
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(MenuKeyHook);
         MainMenu.AddHandler(MenuItem.ClickEvent, new RoutedEventHandler(MenuBarItem_Click));
@@ -95,34 +87,14 @@ public partial class MainWindow
         _menuKeyTimer.Start();
     }
 
-    private static bool IsAltDown() => (NativeGetAsyncKeyState(0x12) & 0x8000) != 0;
-
-    /// <summary>Alt 以外のキーやマウスのボタンが押されているか</summary>
-    private static bool IsOtherInputDown()
+    private void OnAltTap()
     {
-        for (int vk = 1; vk < 255; vk++)
-        {
-            // Alt 自身と、日本語キーボードで「押したまま」と残ることがあるキー（0xF0～0xF6）は除く
-            if (vk is 0x12 or 0xA4 or 0xA5 or (>= 0xF0 and <= 0xF6)) continue;
-            if ((NativeGetAsyncKeyState(vk) & 0x8000) != 0) return true;
-        }
-        return false;
+        if (!_windowClosed && IsEnabled) ToggleMenuPeek();
     }
 
     private void MenuKeyTick()
     {
         if (_windowClosed || !IsActive) { _menuKeyTimer?.Stop(); return; }
-        if (IsAltDown())
-        {
-            _altDown = true;
-            if (!_altSpoiled && IsOtherInputDown()) _altSpoiled = true;
-        }
-        else
-        {
-            bool tap = _altDown && !_altSpoiled;
-            _altDown = _altSpoiled = false;
-            if (tap) ToggleMenuPeek();
-        }
 
         // 出したあとは、フォーカスの有無では隠さない（ページにフォーカスが戻ると、すぐ閉じてしまうため）。
         // メニューバーの外をクリックしたときだけ、ここで隠す
@@ -170,7 +142,6 @@ public partial class MainWindow
             e.Handled = true;
             return true;
         }
-        if (IsAltDown()) _altSpoiled = true;   // Alt+M などは単体押しにしない
         if (!_menuPeek && !MainMenu.IsKeyboardFocusWithin) return false;
         if (_menuPeek && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))   // Ctrl+L などを使うときは、引っ込める
         {

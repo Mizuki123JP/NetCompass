@@ -70,6 +70,7 @@ public static class FastDownloadProbe
             uri = op.Uri ?? "";
             if (!uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 && !uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;   // blob: や data: は、ページの中にあるので取りにいけない
+            if (PostRequestLog.WasPosted(uri)) return false;   // フォーム送信の結果は、GET で取り直さない
             total = (long)(op.TotalBytesToReceive ?? 0);
             mime = op.MimeType ?? "";
             // 大きさが分からないものは標準で受け取る。GET で取り直すと、別の内容（POST の結果でないもの）でも見分けられないため
@@ -93,11 +94,26 @@ public static class FastDownloadProbe
         return new HttpClient(h, true) { Timeout = Timeout.InfiniteTimeSpan };
     }
 
+    /// <summary>
+    /// 送る Referer を、宛先ごとに決める（ブラウザーの標準 strict-origin-when-cross-origin と同じ）。
+    /// 同じサイトにはページのアドレス、別のサイトにはサイト名まで、https から http へは何も送らない
+    /// </summary>
+    internal static string RefererFor(string referer, string url)
+    {
+        if (!Uri.TryCreate(referer, UriKind.Absolute, out var from) || !Uri.TryCreate(url, UriKind.Absolute, out var to)) return "";
+        if (from.Scheme == Uri.UriSchemeHttps && to.Scheme != Uri.UriSchemeHttps) return "";
+        bool same = from.Scheme == to.Scheme && from.Port == to.Port && string.Equals(from.Host, to.Host, StringComparison.OrdinalIgnoreCase);
+        return same
+            ? from.GetComponents(UriComponents.SchemeAndServer | UriComponents.PathAndQuery, UriFormat.UriEscaped)
+            : from.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped) + "/";
+    }
+
     internal static HttpRequestMessage BuildRequest(string url, string ua, string referer, string cookie)
     {
         // HTTP/1.1 に固定する（HTTP/2 だと1本の接続に相乗りしてしまい、分けても速くならないため）
         var r = new HttpRequestMessage(HttpMethod.Get, url) { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
         if (ua.Length > 0) r.Headers.TryAddWithoutValidation("User-Agent", ua);
+        referer = RefererFor(referer, url);
         if (referer.Length > 0) r.Headers.TryAddWithoutValidation("Referer", referer);
         if (cookie.Length > 0) r.Headers.TryAddWithoutValidation("Cookie", cookie);
         r.Headers.TryAddWithoutValidation("Accept", "*/*");
@@ -164,6 +180,13 @@ public static class FastDownloadProbe
                 var mt = resp.Content.Headers.ContentType?.MediaType ?? "";
                 if (mt.Equals("text/html", StringComparison.OrdinalIgnoreCase) && !knownMime.Contains("html", StringComparison.OrdinalIgnoreCase))
                     return null;   // ファイルではなく、案内やログインのページが返ってきている
+                // 1回限りの URL ではないことを、もう一度取りにいって確かめる（使えなければ、標準のダウンロードのまま）
+                using (var again = BuildRequest(cur.AbsoluteUri, ua, referer, cookie))
+                {
+                    again.Headers.Range = new RangeHeaderValue(0, 0);
+                    using var second = await http.SendAsync(again, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                    if ((int)second.StatusCode != 206 || second.Content.Headers.ContentRange?.Length != total) return null;
+                }
                 var etag = resp.Headers.ETag;
                 return new FastPlan
                 {

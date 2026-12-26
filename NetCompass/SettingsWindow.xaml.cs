@@ -63,6 +63,7 @@ public partial class SettingsWindow : Window
         };
         RestoreBoundsFromSettings();
         LoadAllCategories(App.Settings.Data);
+        _shown = Snapshot(App.Settings.Data);
         HookReaderPreview();
     }
 
@@ -312,6 +313,7 @@ public partial class SettingsWindow : Window
     private void SaveSettings()
     {
         var d = App.Settings.Data;
+        var current = Snapshot(d);
         var before = (d.ProxyServer, d.Language, d.DisableGpu, d.AutoplayPolicy, d.FontStandard, d.FontSerif, d.FontSansSerif, d.FontFixed, d.FontMath, d.BlockWebRtcIp, d.DisableQuic, d.DisableSmoothScroll, d.NoBackgroundThrottle, d.DisableMediaKeys);   // 再起動が必要な項目が変わったか調べるため
         var home = HomeBox.Text.Trim();
         d.HomeUrl = home.Length == 0 ? "https://www.bing.com/" : PortalPage.IsPortal(home) ? PortalPage.Marker : home;
@@ -320,7 +322,7 @@ public partial class SettingsWindow : Window
         else d.NewTabMode = NewTabBlank.IsChecked == true ? "Blank"
                      : NewTabCustom.IsChecked == true && d.NewTabUrl.Length > 0 ? "Custom" : "Home";
         d.SearchEngine = EngineBox.SelectedItem as string ?? "Bing";
-        if (ThemeManager.IsMetro) d.HideMenuBarMetro = HideMenuBarCheck.IsChecked == true;
+        if (_menuBarMetro) d.HideMenuBarMetro = HideMenuBarCheck.IsChecked == true;
         else d.HideMenuBar = HideMenuBarCheck.IsChecked == true;
         d.ShowMenuMoreButton = MenuMoreCheck.IsChecked == true;
         d.MetroMenuStagger = MetroMenuStaggerRadio.IsChecked == true;
@@ -382,6 +384,7 @@ public partial class SettingsWindow : Window
         d.DownloadFolder = DownloadFolderBox.Text.Trim();
         d.AskDownloadLocation = AskDownloadCheck.IsChecked == true;
         d.MiddleWheelTabSwitch = MiddleWheelCheck.IsChecked == true;
+        d.TranslateContinue = TranslateContinueCheck.IsChecked == true;
         d.FastDownload = FastDownloadCheck.IsChecked == true;
         d.FastDownloadConnections = Picked(FastConnBox, 8);
         var proxy = ProxyBox.Text.Trim();
@@ -413,7 +416,7 @@ public partial class SettingsWindow : Window
 
         // 多段タブ（オンにした状態も、各項目の値も、ここで保存される）
         d.DoubleClickCloseTab = DoubleClickCloseCheck.IsChecked == true;
-        if (ThemeManager.IsMetro) d.TabDragAnimationMetro = TabDragAnimationCheck.IsChecked == true;
+        if (_tabDragMetro) d.TabDragAnimationMetro = TabDragAnimationCheck.IsChecked == true;
         else d.TabDragAnimation = TabDragAnimationCheck.IsChecked == true;
         d.MultiRowTabs = MultiRowCheck.IsChecked == true;
         d.MaxTabRows = Picked(MaxRowsBox, d.MaxTabRows);
@@ -422,6 +425,7 @@ public partial class SettingsWindow : Window
         d.StretchTabs = StretchCheck.IsChecked == true;
         d.SelectedRowToBottom = RowToBottomCheck.IsChecked == true;
         SaveReader(d);
+        KeepExternalChanges(d, current);
         App.Settings.Save();
         if (before != (d.ProxyServer, d.Language, d.DisableGpu, d.AutoplayPolicy, d.FontStandard, d.FontSerif, d.FontSansSerif, d.FontFixed, d.FontMath, d.BlockWebRtcIp, d.DisableQuic, d.DisableSmoothScroll, d.NoBackgroundThrottle, d.DisableMediaKeys))
             RetroMessage.Show(this, "プロキシ・言語・自動再生・ハードウェアアクセラレーション・規定フォント・詳細設定の通信と動作の変更は、NetCompass を再起動すると反映されます。", "環境設定");

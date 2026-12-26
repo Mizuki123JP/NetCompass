@@ -26,7 +26,7 @@ public partial class MainWindow
             return;
         }
         _watchPickTab = tab;
-        _ = core.ExecuteScriptAsync(WatchScript.Pick());
+        _ = IsoWorld.EvalAsync(core, WatchScript.Pick());   // ページのスクリプトが偽の通知を送れないように、隔離環境で動かす
         tab.WebView.Focus();   // メニューから開始するとフォーカスがページに無く、Esc がページに届かないため
     }
 

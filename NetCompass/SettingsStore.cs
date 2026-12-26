@@ -79,6 +79,7 @@ public class SettingsData
     public string NewTabPosition { get; set; } = "End";     // 新しいタブの位置: End=末尾 / Next=現在のタブの右
     public string DownloadFolder { get; set; } = "";        // 空なら標準のダウンロードフォルダー
     public bool AskDownloadLocation { get; set; } = false;  // ダウンロードのたびに保存先を尋ねる
+    public bool TranslateContinue { get; set; } = true;   // 翻訳したタブでは、移動先のページも翻訳する
     public bool MiddleWheelTabSwitch { get; set; } = true;   // 中ボタンを押しながらホイールでタブを移動
     public bool FastDownload { get; set; } = true;          // 高速ダウンロード（複数の接続に分けて同時に受け取る）
     public int FastDownloadConnections { get; set; } = 8;   // 高速ダウンロードの接続の数（2・4・8・16）

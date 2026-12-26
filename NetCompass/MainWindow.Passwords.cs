@@ -53,18 +53,32 @@ public partial class MainWindow
         {
             var nonce = PwNonceOf(core);
             if (nonce == null) return;   // 本体側の登録が済んでいない WebView2 では、iframe の入力も受け付けない
-            frame.WebMessageReceived += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e, frame); };
+            {
+                EventHandler<CoreWebView2WebMessageReceivedEventArgs> onEvent = (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e, frame); };
+                frame.WebMessageReceived += onEvent;
+                tab.Unwire.Add(() => frame.WebMessageReceived -= onEvent);
+            }
             PwLog("iframe作成: name=" + frame.Name);
-            frame.Destroyed += (_, _) => { _pwFramesAlive.Remove(frame); _pwFramesPolling.Remove(frame); };
-            frame.NavigationStarting += (_, a) => PwLog("iframe移動開始: " + a.Uri);
+            {
+                EventHandler<object> onEvent = (_, _) => { tab.PwFramesAlive.Remove(frame); tab.PwFramesPolling.Remove(frame); };
+                frame.Destroyed += onEvent;
+                tab.Unwire.Add(() => frame.Destroyed -= onEvent);
+            }
+            {
+                EventHandler<CoreWebView2NavigationStartingEventArgs> onEvent = (_, a) => PwLog("iframe移動開始: " + a.Uri);
+                frame.NavigationStarting += onEvent;
+                tab.Unwire.Add(() => frame.NavigationStarting -= onEvent);
+            }
             // スクリプトが差し込まれなかった iframe は、NetCompass 側から読み取る（nonce 入りのスクリプトは、あとから実行しない）
-            frame.DOMContentLoaded += (_, _) => { if (_pwFramesPolling.Add(frame)) _ = PwPollFrameAsync(tab, core, frame, token); };
+            {
+                EventHandler<CoreWebView2DOMContentLoadedEventArgs> onEvent = (_, _) => { if (tab.PwFramesPolling.Add(frame)) _ = PwPollFrameAsync(tab, core, frame, token); };
+                frame.DOMContentLoaded += onEvent;
+                tab.Unwire.Add(() => frame.DOMContentLoaded -= onEvent);
+            }
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.HookPasswordFrame", ex); }
     }
 
-    private readonly HashSet<CoreWebView2Frame> _pwFramesAlive = new();     // スクリプトからの通知が届いた iframe
-    private readonly HashSet<CoreWebView2Frame> _pwFramesPolling = new();   // NetCompass 側から読み取っている iframe
 
     /// <summary>
     /// iframe の中のスクリプトから通知が届かない iframe（Apple のログイン欄など。ExecuteScriptAsync は動くが、postMessage が届かない）は、
@@ -80,7 +94,7 @@ public partial class MainWindow
         try
         {
             await Task.Delay(2000);
-            if (_pwFramesAlive.Contains(frame)) { PwLog("iframe: 通知が届いているため読み取りは不要"); return; }
+            if (tab.PwFramesAlive.Contains(frame)) { PwLog("iframe: 通知が届いているため読み取りは不要"); return; }
             PwLog("iframe: 通知が届かないため、NetCompass 側から読み取ります");
             (string origin, string user, string pass)? last = null;
             var idleSince = DateTime.UtcNow;   // パスワード欄が最後に見えた（または読み取りを始めた）時刻
@@ -133,7 +147,7 @@ public partial class MainWindow
             }
         }
         catch (Exception ex) { Program.LogIgnored("MainWindow.PwPollFrame", ex); PwLog("iframe 読み取りのエラー: " + ex.Message); }
-        finally { _pwFramesPolling.Remove(frame); }
+        finally { if (tab.WireToken == token) tab.PwFramesPolling.Remove(frame); }   // 移した先で始め直した分は残す
     }
 
     /// <summary>「https://example.com」のような送信元。http/https 以外は null</summary>
@@ -155,7 +169,7 @@ public partial class MainWindow
             if (IsStealth || tab.IsStealth || !App.Settings.Data.SaveAutofill) { PwDbg("受信したが、Stealth または設定オフのため無視"); return; }   // Stealth は保存も入力もしない
             if (tab.ShowingPortal || tab.WebView.CoreWebView2 != core) return;
             var origin = PwOrigin(e.Source);
-            if (frame != null && origin != null) _pwFramesAlive.Add(frame);
+            if (frame != null && origin != null) tab.PwFramesAlive.Add(frame);
             if (origin == null || (frame == null && origin != PwOrigin(core.PageUrl()))) { PwDbg($"送信元が違うため無視 ({e.Source} / {core.PageUrl()})"); return; }   // いま表示しているページ自身からのものだけ
 
             // 証明書エラーを無視して開いているサイトでは、入力も保存もしない（通信を乗っ取った偽ページに、本物のパスワードを渡さない）

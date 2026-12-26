@@ -42,16 +42,19 @@ public partial class MainWindow
         string newUri = "";
         try { newUri = op.Uri ?? ""; }
         catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.OnDownloadStarting.Uri", ex); }
+        var signature = DownloadSignature(op);
         foreach (var d in App.Downloads)
         {
             if (d is WebViewDownloadItem wd && ReferenceEquals(wd.Op, op)) return;
             if (newUri.Length > 0
                 && ReferenceEquals(d.StartedFrom, tab)
                 && string.Equals(d.SourceUri, newUri, StringComparison.Ordinal)
-                && (DateTime.UtcNow - d.StartedAt).TotalSeconds < 4)
+                && string.Equals(d.Signature, signature, StringComparison.Ordinal)
+                && (DateTime.UtcNow - d.StartedAt).TotalSeconds < 1.5)
             {
                 e.Cancel = true;
                 tab.LastDownloadStarted = DateTime.UtcNow;
+                StatusText.Text = "同じダウンロードが続けて要求されたため、1件だけにしました";
                 return;
             }
         }
@@ -100,6 +103,12 @@ public partial class MainWindow
     }
 
     private static readonly HashSet<CoreWebView2DownloadOperation> PendingDownloads = new();
+
+    private static string DownloadSignature(CoreWebView2DownloadOperation op)
+    {
+        try { return op.ContentDisposition + "|" + op.MimeType + "|" + op.TotalBytesToReceive; }
+        catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.Signature", ex); return ""; }
+    }
 
     /// <summary>保存先を決めて、ダウンロードの一覧に加える（OnDownloadStarting の後半）</summary>
     private void FinishDownloadStart(BrowserTab tab, CoreWebView2 core, CoreWebView2DownloadStartingEventArgs e,
@@ -162,6 +171,7 @@ public partial class MainWindow
             catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.WorkPath", ex); }
 
             tab.LastDownloadStarted = DateTime.UtcNow;
+            var signature = DownloadSignature(op);   // Cancel する前に控える
             if (plan != null && finalPath.Length > 0)
             {
                 // WebView2 の受信は止めて（Cancel）、同じ内容を NetCompass が複数の接続に分けて受け取る。
@@ -169,13 +179,13 @@ public partial class MainWindow
                 string srcUri = "";
                 try { srcUri = op.Uri ?? ""; } catch (Exception ex) { Program.LogIgnored("MainWindow.Permissions.FastUri", ex); }
                 e.Cancel = true;
-                var fastItem = new FastDownloadItem(plan, finalPath, srcUri) { IsStealth = IsStealth, StartedFrom = tab };
+                var fastItem = new FastDownloadItem(plan, finalPath, srcUri) { IsStealth = IsStealth, StartedFrom = tab, Signature = signature };
                 App.Downloads.Insert(0, fastItem);
                 fastItem.Start();
             }
             else
             {
-                App.Downloads.Insert(0, new WebViewDownloadItem(op, finalPath) { IsStealth = IsStealth, OwnerTab = tab, StartedFrom = tab });
+                App.Downloads.Insert(0, new WebViewDownloadItem(op, finalPath) { IsStealth = IsStealth, OwnerTab = tab, StartedFrom = tab, Signature = signature });
             }
             StatusText.Text = "ダウンロードを開始しました";
             DownloadWindow.ShowWindow(other != null ? null : this);   // MiniView・ポップアップを閉じても一緒に閉じないよう、持ち主なしで開く

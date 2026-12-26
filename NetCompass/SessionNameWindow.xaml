@@ -17,8 +17,6 @@
             <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,6">
                 <TextBox x:Name="NameBox" BorderThickness="0" Margin="3,3" MaxLength="40"/>
             </Border>
-            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
-                       Text="名前を付けたバックアップは、自動では消えません（不要になったら、メニューから削除してください）。"/>
         </StackPanel>
     </DockPanel>
 </Window>

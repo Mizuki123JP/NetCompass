@@ -26,8 +26,11 @@ public partial class MainWindow
     {
         // PDF も通常ページと同じ検索バーを使う（検索そのものは FindAsync がビューワー側の全ページ検索へ回す）
         FindBar.Visibility = Visibility.Visible;
+        // ページからの返事を待つ前に検索欄へ移る（直後に打った文字が、ページ側に行かないように）
+        var typed = FindBox.Text;
         FindBox.Focus();
-        // ページ上で文字を選んでいれば、それを検索語にする
+        FindBox.SelectAll();
+        // ページ上で文字を選んでいれば、それを検索語にする（待っている間に入力していたら、入力を優先する）
         var core = _current?.WebView.CoreWebView2;
         if (core != null)
         {
@@ -35,12 +38,15 @@ public partial class MainWindow
             {
                 var r = await core.ExecuteScriptAsync("window.getSelection().toString()");
                 var sel = (JsonSerializer.Deserialize<string>(r) ?? "").Trim();
-                if (sel.Length > 0 && sel.Length <= 200 && !sel.Contains('\n')) FindBox.Text = sel;
+                if (sel.Length > 0 && sel.Length <= 200 && !sel.Contains('\n')
+                    && FindBar.Visibility == Visibility.Visible && FindBox.Text == typed)
+                {
+                    FindBox.Text = sel;
+                    FindBox.SelectAll();
+                }
             }
             catch (Exception ignoredEx1) { Program.LogIgnored("MainWindow.Find.OpenFind", ignoredEx1); }
         }
-        FindBox.Focus();
-        FindBox.SelectAll();
     }, "MainWindow.OpenFind");
 
     private void CloseFind()

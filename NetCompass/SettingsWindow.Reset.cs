@@ -7,6 +7,8 @@ namespace NetCompass;
 //   ・初期化は画面の上だけで行い、OK を押すと保存される（キャンセルで取り消せる）
 public partial class SettingsWindow
 {
+    private bool _menuBarMetro, _tabDragMetro;   // 表示したときのテーマ（開いたまま切り替えても、そのテーマ側に保存する）
+
     private void LoadAllCategories(SettingsData d)
     {
         LoadGeneral(d);
@@ -32,7 +34,7 @@ public partial class SettingsWindow
         NewTabPortal.IsChecked = portalNewTab;
         NewTabCustom.IsChecked = d.NewTabMode == "Custom" && !portalNewTab;
         if (portalNewTab) NewTabBox.Text = "";
-        HideMenuBarCheck.IsChecked = ThemeManager.IsMetro ? d.HideMenuBarMetro : d.HideMenuBar;
+        HideMenuBarCheck.IsChecked = (_menuBarMetro = ThemeManager.IsMetro) ? d.HideMenuBarMetro : d.HideMenuBar;
         MenuMoreCheck.IsChecked = d.ShowMenuMoreButton;
         MetroMenuAppBar.IsChecked = !d.MetroMenuStagger;
         MetroMenuStaggerRadio.IsChecked = d.MetroMenuStagger;
@@ -53,7 +55,7 @@ public partial class SettingsWindow
         RestoreSleepFormsCheck.IsChecked = d.RestoreSleepForms;
         FillChoices(NewTabPosBox, NewTabPosChoices, d.NewTabPosition);
         DoubleClickCloseCheck.IsChecked = d.DoubleClickCloseTab;
-        TabDragAnimationCheck.IsChecked = ThemeManager.IsMetro ? d.TabDragAnimationMetro : d.TabDragAnimation;
+        TabDragAnimationCheck.IsChecked = (_tabDragMetro = ThemeManager.IsMetro) ? d.TabDragAnimationMetro : d.TabDragAnimation;
         MultiRowCheck.IsChecked = d.MultiRowTabs;
         FillNumbers(MaxRowsBox, RowChoices, d.MaxTabRows);
         FillNumbers(TabWidthBox, WidthChoices, d.TabWidth);
@@ -93,6 +95,7 @@ public partial class SettingsWindow
 
     private void LoadTranslate(SettingsData d)
     {
+        TranslateContinueCheck.IsChecked = d.TranslateContinue;
         TranslatorEngineBox.SelectedIndex = d.TranslatorEngine switch { "deepl" => 1, "gas" => 2, _ => 0 };
         TranslateTargetBox.Items.Clear();
         foreach (var lang in TranslationLanguages.All) TranslateTargetBox.Items.Add(lang.Name);

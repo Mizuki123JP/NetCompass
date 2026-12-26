@@ -96,6 +96,23 @@ public partial class MainWindow
 
     private CancellationTokenSource? _pageTranslateCts;   // 翻訳中の1件（同時に走らせるのは1つだけ）
 
+    private BrowserTab? _pageTranslateTab;   // 翻訳中の1件のタブ
+
+    /// <summary>翻訳を使ったタブで次のページを読み込み終えたら、続けて翻訳する（環境設定でオフにできる）</summary>
+    private void ContinueTranslation(BrowserTab tab, CoreWebView2 core) => AsyncHandler.Run(async () =>
+    {
+        int seq = ++tab.TranslateSeq;
+        if (!tab.TranslateContinues || !App.Settings.Data.TranslateContinue) return;
+        if (_pageTranslateTab == tab) _pageTranslateCts?.Cancel();   // 前のページの翻訳はやめる
+        var url = core.PageUrl();
+        await Task.Delay(500);   // 読み込み直後に組み立てられる本文と、自動のリーダーモードを待つ
+        for (int i = 0; _pageTranslateCts != null && i < 300; i++) await Task.Delay(200);   // ほかのタブの翻訳が終わるのを待つ
+        if (seq != tab.TranslateSeq || _pageTranslateCts != null || !_tabs.Contains(tab) || tab.HostWindow != this) return;
+        if (!tab.TranslateContinues || !App.Settings.Data.TranslateContinue || tab.ReaderOn || tab.ShowingPortal || tab.IsSleeping) return;
+        if (tab.WebView.CoreWebView2 != core || core.PageUrl() != url) return;
+        StartTranslatePage(tab, core, auto: true);
+    }, "MainWindow.ContinueTranslation");
+
     /// <summary>右クリックメニューに「ページ全体を翻訳」（翻訳済みなら「翻訳を元に戻す」）を足す</summary>
     private void AddTranslatePageItem(ContextMenu cm, BrowserTab tab, CoreWebView2 core, Action finish)
     {
@@ -106,7 +123,7 @@ public partial class MainWindow
         if (tab.PageTranslated)   // 翻訳済みかは、ページに問い合わせず、タブ側の印で持つ。元に戻すだけなら何も送らないので、いつでも出す
         {
             var back = new MenuItem { Header = "翻訳を元に戻す" };
-            back.Click += (_, _) => { finish(); tab.PageTranslated = false; RestorePageTranslation(core); };
+            back.Click += (_, _) => { finish(); tab.PageTranslated = false; tab.TranslateContinues = false; RestorePageTranslation(core); };
             cm.Items.Add(back);
             return;
         }
@@ -128,10 +145,14 @@ public partial class MainWindow
     }, "MainWindow.RestorePageTranslation");
 
     /// <summary>ページ全体を翻訳する。安全確認 → 本文の文だけ取り出す → C#側で翻訳 → 文字だけ書き戻す</summary>
-    private void StartTranslatePage(BrowserTab tab, CoreWebView2 core) => AsyncHandler.Run(async () =>
+    private void StartTranslatePage(BrowserTab tab, CoreWebView2 core, bool auto = false) => AsyncHandler.Run(async () =>
     {
         if (_pageTranslateCts != null) { StatusText.Text = "ページを翻訳している最中です"; return; }
         var cts = _pageTranslateCts = new CancellationTokenSource();
+        _pageTranslateTab = tab;
+        bool reloaded = false;   // 翻訳中の再読み込み・移動（同じ URL でも別の文書になる）
+        EventHandler<CoreWebView2ContentLoadingEventArgs> onLoading = (_, _) => reloaded = true;
+        core.ContentLoading += onLoading;
         try
         {
             bool stealth = IsStealth || tab.IsStealth;
@@ -140,6 +161,7 @@ public partial class MainWindow
             var probe = await ProbeForTranslate(core, 1500);
             var block = TranslateBlockReason(stealth, url, probe);
             if (block != null) { StatusText.Text = block; return; }
+            if (!auto) tab.TranslateContinues = true;
 
             StatusText.Text = "ページを翻訳しています...";
             var json = await core.ExecuteScriptAsync(TranslatePageScript.Collect);
@@ -149,7 +171,7 @@ public partial class MainWindow
             {
                 var root = doc.RootElement;
                 if (root.ValueKind != JsonValueKind.Object) { StatusText.Text = "このページの文章を取り出せませんでした"; return; }
-                if (root.TryGetProperty("already", out var al) && al.ValueKind == JsonValueKind.True) { StatusText.Text = "このページはすでに翻訳しています"; return; }
+                if (root.TryGetProperty("already", out var al) && al.ValueKind == JsonValueKind.True) { tab.PageTranslated = true; StatusText.Text = "このページはすでに翻訳しています"; return; }
                 truncated = root.TryGetProperty("truncated", out var tr) && tr.ValueKind == JsonValueKind.True;
                 if (root.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array)
                     foreach (var it in arr.EnumerateArray())
@@ -164,7 +186,7 @@ public partial class MainWindow
             catch { await SafeRestore(core); throw; }   // 失敗したら、取り出しのための控えを片付ける
 
             // 書き戻す直前の確認：別のページに移った・タブを閉じた・翻訳できない状態になった、のいずれでも書き戻さない
-            if (!_tabs.Contains(tab) || core.PageUrl() != url) { await SafeRestore(core); return; }
+            if (reloaded || !_tabs.Contains(tab) || core.PageUrl() != url) { await SafeRestore(core); return; }
             var again = TranslateBlockReason(stealth, url, await ProbeForTranslate(core, 1500));
             if (again != null) { await SafeRestore(core); StatusText.Text = again; return; }
 
@@ -176,6 +198,7 @@ public partial class MainWindow
             }
             var pairs = items.Select((x, i) => new KeyValuePair<int, string>(x.Key, res.Texts[i]));
             await core.ExecuteScriptAsync(TranslatePageScript.Apply(pairs));
+            if (reloaded) return;
             tab.PageTranslated = true;
             StatusText.Text = "ページを翻訳しました（" + TranslationLanguages.NameOf(App.Settings.Data.TranslateTarget) + "）"
                 + (res.DetectedLanguage != null ? " ・原文の言語: " + TranslationLanguages.NameOf(res.DetectedLanguage) : "")
@@ -186,7 +209,9 @@ public partial class MainWindow
         catch (TranslateException ex)
         {
             StatusText.Text = "翻訳できませんでした: " + ex.Message;
-            if (ex.Kind is TranslateError.NotConfigured or TranslateError.Unauthorized or TranslateError.Forbidden
+            bool setup = ex.Kind is TranslateError.NotConfigured or TranslateError.Unauthorized or TranslateError.Forbidden;
+            if (setup) tab.TranslateContinues = false;
+            if (setup && !auto
                 && RetroMessage.Show(this, ex.Message + "\n\n環境設定を開きますか？", "翻訳", confirm: true))
                 Settings_Click(this, new RoutedEventArgs());
         }
@@ -195,7 +220,14 @@ public partial class MainWindow
             Program.LogIgnored("MainWindow.Translate.StartTranslatePage", ex);   // 翻訳した文章は記録しない
             StatusText.Text = "ページの翻訳中に問題が起きました";
         }
-        finally { _pageTranslateCts = null; cts.Dispose(); }
+        finally
+        {
+            try { core.ContentLoading -= onLoading; }
+            catch (Exception ex) { Program.LogIgnored("MainWindow.Translate.Unhook", ex); }   // タブを閉じた後は外せない
+            _pageTranslateCts = null;
+            _pageTranslateTab = null;
+            cts.Dispose();
+        }
     }, "MainWindow.StartTranslatePage");
 
     private static async Task SafeRestore(CoreWebView2 core)

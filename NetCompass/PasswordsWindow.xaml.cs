@@ -243,7 +243,7 @@ public partial class PasswordsWindow : Window
     private void ExportCsv_Click(object s, RoutedEventArgs e) => AsyncHandler.Run(async () =>
     {
         if (!await ConfirmSensitiveActionAsync()) return;
-        if (!RetroMessage.Show(this, "CSVにはパスワードが平文（暗号化されていない状態）で保存されます。\nファイルを安全な場所に保存し、取り込み後は不要なCSVを削除してください。\n\n書き出しますか？", "パスワードの書き出し - セキュリティ警告", confirm: true)) return;
+        if (!RetroMessage.Show(this, "CSVにはパスワードが平文（暗号化されていない状態）で保存されます。\nファイルを安全な場所に保存し、取り込み後は不要なCSVを削除してください。\nまた、このCSVは Excel などの表計算ソフトで開かないでください（「=」などで始まるパスワードが、数式として扱われることがあります）。\n\n書き出しますか？", "パスワードの書き出し - セキュリティ警告", confirm: true)) return;
         var dlg = new SaveFileDialog { Title = "パスワードCSVの書き出し", Filter = "CSVファイル (*.csv)|*.csv", FileName = "NetCompass_Passwords.csv", DefaultExt = ".csv" };
         if (dlg.ShowDialog(this) != true) return;
         var path = dlg.FileName;

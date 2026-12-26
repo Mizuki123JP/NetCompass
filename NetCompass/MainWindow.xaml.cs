@@ -120,10 +120,7 @@ public partial class MainWindow : Window
         // MiniView の「元に戻す」で、タブを戻す先（最後に触ったウィンドウ）を覚える
         _activationOrder.Add(this);
         Activated += (_, _) => { _activationOrder.Remove(this); _activationOrder.Add(this); };
-        // 中ボタン＋ホイールでのタブ移動（このウィンドウが手前にある間だけ）
-        Activated += (_, _) => StartMiddleWheel();
-        Deactivated += (_, _) => StopMiddleWheel();
-        Closed += (_, _) => StopMiddleWheel();
+        InitInputHook();   // Alt の単体押し・中ボタン＋ホイール
         PreviewMouseUp += MiddleWheel_MouseUp;
         // 本体のショートカットが以前の形式なら、同じ AppUserModelID を付けて作り直す
         Loaded += (_, _) =>
@@ -276,6 +273,7 @@ public partial class MainWindow : Window
             options.IsInPrivateModeEnabled = true;
             await wv.EnsureCoreWebView2Async(env, options);
         }
+        PostRequestLog.Attach(wv.CoreWebView2);
         try { await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PasskeyHookScript); }
         catch (Exception ex) { Program.LogIgnored("MainWindow.PasskeyHook", ex); }
     }
@@ -409,13 +407,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnNewWindowRequested(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e)
     {
-        bool auth = AuthFlow.IsKnownAuthUrl(e.Uri);
         e.Handled = true;
-        // ポップアップをブロックするかは、サイトごとの設定が先、無ければ環境設定に従う
-        bool? sitePopups = SiteStore.PopupsAllowed(SiteStore.OriginOf(from.WebView.CoreWebView2?.PageUrl()));
-        bool blockPopups = sitePopups.HasValue ? !sitePopups.Value : App.Settings.Data.BlockPopups;
-        if (blockPopups && !e.IsUserInitiated && !auth)
+        if (IsPopupBlocked(from.WebView.CoreWebView2?.PageUrl(), e))
         {
+            _blockedPopupOrigin = SiteStore.OriginOf(from.WebView.CoreWebView2?.PageUrl());
             StatusText.Text = "ポップアップをブロックしました: " + UrlHelper.ToDisplay(e.Uri);
             return;
         }
@@ -424,6 +419,15 @@ public partial class MainWindow : Window
         bool popupStyle = e.WindowFeatures.HasSize || e.WindowFeatures.HasPosition;
         var deferral = e.GetDeferral();
         _ = OpenNewWindowAsync(from, e, deferral, popupStyle);
+    }
+
+    /// <summary>新しいウィンドウの要求をブロックするか（タブ・小窓・サイトアプリで共通）。
+    /// ユーザー操作でない要求が対象。サイトごとの設定が先、無ければ環境設定に従う。認証の画面は通す</summary>
+    internal static bool IsPopupBlocked(string? pageUrl, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        if (e.IsUserInitiated || AuthFlow.IsKnownAuthUrl(e.Uri)) return false;
+        bool? site = SiteStore.PopupsAllowed(SiteStore.OriginOf(pageUrl));
+        return site.HasValue ? !site.Value : App.Settings.Data.BlockPopups;
     }
 
     private async Task OpenNewWindowAsync(BrowserTab from, CoreWebView2NewWindowRequestedEventArgs e,
@@ -906,7 +910,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             StatusText.Text = _current?.IsLoading == true ? "読み込み中..." : "完了";
         };
         var property = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock));
-        EventHandler changed = (_, _) => { timer.Stop(); timer.Start(); };
+        EventHandler changed = (_, _) => { timer.Stop(); timer.Start(); ShowNoticeIfImportant(StatusText.Text); };
         property.AddValueChanged(StatusText, changed);
         Closed += (_, _) => { timer.Stop(); property.RemoveValueChanged(StatusText, changed); };
         InitStatusBarMode();
@@ -919,17 +923,33 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
         // このタブのイベント処理は、最後に WireCore したものだけが有効（A→MiniView→B→MiniView→A と経由しても、A 用の処理が二重にならない）
         var token = new object();
         tab.WireToken = token;
+        // 前のウィンドウの処理は外す（残ると、閉じたウィンドウがメモリから解放されない）
+        foreach (var unwire in tab.Unwire)
+        {
+            try { unwire(); }
+            catch (Exception ex) { Program.LogIgnored("MainWindow.Unwire", ex); }   // 閉じた iframe など
+        }
+        tab.Unwire.Clear();
         SyncWebStatusBar(tab);
         // 閉じたあと開き直したタブで辿れるように、「戻る」側の履歴を控えておく
-        core.HistoryChanged += (_, _) => AsyncHandler.Run(async () =>
+        {
+            EventHandler<object> onEvent = (_, _) => AsyncHandler.Run(async () =>
         {
             if (tab.HostWindow != this || tab.WireToken != token || IsStealth || !App.Settings.Data.SaveHistory) return;
             var back = await CaptureBackHistoryAsync(core);
             if (back != null && tab.WireToken == token) tab.LiveBackHistory = back;
         }, "MainWindow.HistoryChanged");
-        core.PermissionRequested += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnPermissionRequested(e, null); };
+            core.HistoryChanged += onEvent;
+            tab.Unwire.Add(() => core.HistoryChanged -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2PermissionRequestedEventArgs> onEvent = (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnPermissionRequested(e, null); };
+            core.PermissionRequested += onEvent;
+            tab.Unwire.Add(() => core.PermissionRequested -= onEvent);
+        }
 
-        core.DownloadStarting += (_, e) =>
+        {
+            EventHandler<CoreWebView2DownloadStartingEventArgs> onEvent = (_, e) =>
         {
             // タブがすでに一覧から外れていても（ダウンロード中なので破棄を待っているタブ）、必ずここで受け持つ。
             // 受け持たないと Handled にならず、標準（Edge と同じ）のダウンロード表示が出てしまう
@@ -937,44 +957,51 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (tab.InMiniView) return;   // MiniView の表示中は、MiniView 側が受け持つ（保存先の確認などの親ウィンドウが MiniView になる）
             OnDownloadStarting(tab, core, e, null);
         };
+            core.DownloadStarting += onEvent;
+            tab.Unwire.Add(() => core.DownloadStarting -= onEvent);
+        }
 
         // 「外部のアプリを開きますか？」の確認が出る移動は、読み込みの中断として通知されるので、エラー扱いにしない
         // 「選択して要素を非表示」からの通知（隠した/元に戻したセレクターの保存、モード終了）
-        core.WebMessageReceived += (_, e) =>
+        void OnHideMessage(string json, string source)
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
             {
                 if (tab.ShowingPortal || tab.WebView.CoreWebView2 != core) return;
-                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
                 var root = doc.RootElement;
                 var t = root.GetProperty("t").GetString();
                 if (t == "end") { tab.HidePicking = false; if (_hideTab == tab) _hideTab = null; return; }
                 if ((t != "hide" && t != "unhide") || IsStealth) return;
                 if (!tab.HidePicking) return;   // 利用者が選択モードを始めたタブの通知だけ受け付ける（ページが勝手にルールを増減できないように）
-                var host = HideHost(e.Source);
+                var host = HideHost(source);
                 if (host == null || host != HideHost(core.PageUrl())) return;
                 var sel = root.GetProperty("sel").GetString() ?? "";
                 if (t == "hide") HideStore.Add(host, sel);
                 else { HideStore.Remove(host, sel); ApplyHideRules(core, true); }
             }
             catch (Exception ignoredEx5) { Program.LogIgnored("MainWindow.WireCore", ignoredEx5); }
-        };
+        }
 
-        core.ContentLoading += (_, _) => { if (tab.HostWindow == this && tab.WireToken == token) tab.HidePicking = false; };   // 別のページに移ったら、選択モードは終わり
+        {   // 別のページに移ったら、選択モードは終わり
+            EventHandler<CoreWebView2ContentLoadingEventArgs> onEvent = (_, _) => { if (tab.HostWindow == this && tab.WireToken == token) tab.HidePicking = false; };
+            core.ContentLoading += onEvent;
+            tab.Unwire.Add(() => core.ContentLoading -= onEvent);
+        }
 
         // 「ウォッチ」の場所選びからの通知（選んだ／やめた）
-        core.WebMessageReceived += (_, e) =>
+        void OnWatchPickMessage(string json, string source)
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
             {
                 if (tab.ShowingPortal || tab.WebView.CoreWebView2 != core || IsStealth) return;
-                using var doc = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson);
-                OnWatchMessage(tab, core, e.Source, doc.RootElement);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                OnWatchMessage(tab, core, source, doc.RootElement);
             }
             catch (Exception ignoredExW1) { Program.LogIgnored("MainWindow.WireCore", ignoredExW1); }
-        };
+        }
 
         // 「ページに貼るメモ」からの通知（メモ一覧の保存、メモの右クリック）
         void OnMemoMessage(string json, string source)
@@ -1084,8 +1111,12 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             catch (Exception ignoredEx8) { Program.LogIgnored("MainWindow.WireCore", ignoredEx8); }
         }
 
-        core.WebMessageReceived += (_, e) => OnHighlightMessage(e.WebMessageAsJson, e.Source, false);   // ズームのキー・アンカー
-        // メモ・ハイライト・リーダーモードは、ページのスクリプトが触れない隔離環境で動かし、通知もそこからだけ受ける
+        {   // ズームのキー・アンカー
+            EventHandler<CoreWebView2WebMessageReceivedEventArgs> onEvent = (_, e) => OnHighlightMessage(e.WebMessageAsJson, e.Source, false);
+            core.WebMessageReceived += onEvent;
+            tab.Unwire.Add(() => core.WebMessageReceived -= onEvent);
+        }
+        // メモ・ハイライト・リーダーモード・要素の非表示とウォッチの場所選びは、ページのスクリプトが触れない隔離環境で動かし、通知もそこからだけ受ける
         IsoWorld.Init(core, json =>
         {
             string source;
@@ -1098,10 +1129,13 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             OnMemoMessage(json, source);
             OnHighlightMessage(json, source, true);
             OnReaderMessage(json, source);
+            OnHideMessage(json, source);
+            OnWatchPickMessage(json, source);
         });
 
         // ポータル（netcompass://newtab）の検索窓からの、検索候補の問い合わせ。ほかのページからのメッセージは無視する
-        core.WebMessageReceived += (_, e) => AsyncHandler.Run(async () =>
+        {
+            EventHandler<CoreWebView2WebMessageReceivedEventArgs> onEvent = (_, e) => AsyncHandler.Run(async () =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
@@ -1135,17 +1169,41 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             }
             catch (Exception ignoredEx9) { Program.LogIgnored("MainWindow.WireCore", ignoredEx9); }
         }, "MainWindow.WireCore.PortalMessage");
+            core.WebMessageReceived += onEvent;
+            tab.Unwire.Add(() => core.WebMessageReceived -= onEvent);
+        }
 
         // 独自のパスワード保存（ログインフォームの送信の検知・保存済みの自動入力）
-        core.WebMessageReceived += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e); };
+        {
+            EventHandler<CoreWebView2WebMessageReceivedEventArgs> onEvent = (_, e) => { if (tab.HostWindow != this || tab.WireToken != token) return; OnPasswordMessage(tab, core, e); };
+            core.WebMessageReceived += onEvent;
+            tab.Unwire.Add(() => core.WebMessageReceived -= onEvent);
+        }
         WatchProcessFailure(tab, core, token);
-        core.FrameCreated += (_, fe) => TrackFrame(tab, core, fe.Frame);
-        core.FrameCreated += (_, fe) => HookPasswordFrame(tab, core, fe.Frame, token);   // ログイン欄が iframe の中にあるサイト（Apple など）
+        {
+            EventHandler<CoreWebView2FrameCreatedEventArgs> onEvent = (_, fe) => TrackFrame(tab, core, fe.Frame);
+            core.FrameCreated += onEvent;
+            tab.Unwire.Add(() => core.FrameCreated -= onEvent);
+        }
+        {   // ログイン欄が iframe の中にあるサイト（Apple など）
+            EventHandler<CoreWebView2FrameCreatedEventArgs> onEvent = (_, fe) => HookPasswordFrame(tab, core, fe.Frame, token);
+            core.FrameCreated += onEvent;
+            tab.Unwire.Add(() => core.FrameCreated -= onEvent);
+        }
         tab.PasswordHook = HookPasswordsAsync(core);
+        // すでにある iframe（タブを移す前からのもの）も、このウィンドウにつなぎ直す
+        foreach (var (frameCore, frame) in tab.Frames.ToList())
+        {
+            if (frameCore != core) continue;
+            HookPasswordFrame(tab, core, frame, token);
+            if (tab.PwFramesPolling.Contains(frame)) _ = PwPollFrameAsync(tab, core, frame, token);
+        }
 
         core.Settings.IsBuiltInErrorPageEnabled = false;   // 最初の移動から、標準のエラー画面を出さない
         // WebView2 のエラー分類は大まかなので、詳しい理由は DevTools の通知から受け取る
-        core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
+        {
+            var receiver = core.GetDevToolsProtocolEventReceiver("Network.loadingFailed");
+            EventHandler<CoreWebView2DevToolsProtocolEventReceivedEventArgs> onEvent = (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try
@@ -1157,9 +1215,13 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             }
             catch (Exception ex) { Program.LogIgnored("MainWindow.LoadingFailed", ex); }
         };
+            receiver.DevToolsProtocolEventReceived += onEvent;
+            tab.Unwire.Add(() => receiver.DevToolsProtocolEventReceived -= onEvent);
+        }
         AsyncHandler.Run(async () => await core.CallDevToolsProtocolMethodAsync("Network.enable", "{}"), "MainWindow.NetworkEnable");
 
-        core.LaunchingExternalUriScheme += (_, e) =>
+        {
+            EventHandler<CoreWebView2LaunchingExternalUriSchemeEventArgs> onEvent = (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             tab.LastExternalLaunch = DateTime.UtcNow;
@@ -1168,15 +1230,23 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (e.Uri.StartsWith(ErrorPage.ProceedPrefix, StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; return; }
             if (App.Settings.Data.BlockExternalApps) e.Cancel = true;   // 環境設定で「外部アプリを開かない」にしているとき
         };
+            core.LaunchingExternalUriScheme += onEvent;
+            tab.Unwire.Add(() => core.LaunchingExternalUriScheme -= onEvent);
+        }
 
-        core.DocumentTitleChanged += (_, _) =>
+        {
+            EventHandler<object> onEvent = (_, _) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             if (tab.WebView != wv) return;   // 休止で WebView2 が入れ替わったあとの通知
             tab.Title = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "新しいタブ" : core.DocumentTitle;
             if (tab == _current) UpdateWindowTitle();
         };
-        core.FaviconChanged += (_, _) => AsyncHandler.Run(async () =>
+            core.DocumentTitleChanged += onEvent;
+            tab.Unwire.Add(() => core.DocumentTitleChanged -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) => AsyncHandler.Run(async () =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             var icon = await LoadFaviconAsync(core);
@@ -1188,29 +1258,57 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (tab.Favicon != null && !string.IsNullOrEmpty(core.PageUrl()))
                 App.Favorites.SetIconIfMissing(core.PageUrl(), tab.Favicon);
         }, "MainWindow.WireCore.FaviconChanged");
+            core.FaviconChanged += onEvent;
+            tab.Unwire.Add(() => core.FaviconChanged -= onEvent);
+        }
         // 音: 鳴っているタブにスピーカーを出す。ミュートは休止して作り直しても引き継ぐ
         if (tab.IsMuted) core.IsMuted = true;
-        core.IsDocumentPlayingAudioChanged += (_, _) =>
+        {
+            EventHandler<object> onEvent = (_, _) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try { if (tab.WebView == wv) tab.IsPlayingAudio = core.IsDocumentPlayingAudio; } catch (Exception ignoredEx10) { Program.LogIgnored("MainWindow.WireCore", ignoredEx10); }
         };
-        core.IsMutedChanged += (_, _) =>
+            core.IsDocumentPlayingAudioChanged += onEvent;
+            tab.Unwire.Add(() => core.IsDocumentPlayingAudioChanged -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             try { if (tab.WebView == wv) tab.IsMuted = core.IsMuted; } catch (Exception ignoredEx11) { Program.LogIgnored("MainWindow.WireCore", ignoredEx11); }
         };
-        core.ContextMenuRequested += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; ShowPageContextMenu(tab, core, e, null); };
-        core.ContainsFullScreenElementChanged += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnHtmlFullScreen(tab, core); };
-        core.NewWindowRequested += (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnNewWindowRequested(tab, e); };
-        core.WindowCloseRequested += (_, _) =>
+            core.IsMutedChanged += onEvent;
+            tab.Unwire.Add(() => core.IsMutedChanged -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2ContextMenuRequestedEventArgs> onEvent = (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; ShowPageContextMenu(tab, core, e, null); };
+            core.ContextMenuRequested += onEvent;
+            tab.Unwire.Add(() => core.ContextMenuRequested -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnHtmlFullScreen(tab, core); };
+            core.ContainsFullScreenElementChanged += onEvent;
+            tab.Unwire.Add(() => core.ContainsFullScreenElementChanged -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2NewWindowRequestedEventArgs> onEvent = (_, e) => { if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return; OnNewWindowRequested(tab, e); };
+            core.NewWindowRequested += onEvent;
+            tab.Unwire.Add(() => core.NewWindowRequested -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token || !_tabs.Contains(tab)) return;
             // window.close()：スクリプトで開かれたタブだけ閉じる（普通のタブはページから閉じさせない）
             if (tab.OpenedByScript)
                 Dispatcher.BeginInvoke(new Action(() => { if (_tabs.Contains(tab)) CloseTab(tab); }));   // ピン留め・保護中は CloseTab が断る。先に閉じられていたら何もしない
         };
-        core.SourceChanged += (_, se) =>
+            core.WindowCloseRequested += onEvent;
+            tab.Unwire.Add(() => core.WindowCloseRequested -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2SourceChangedEventArgs> onEvent = (_, se) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             if (!se.IsNewDocument) ApplyUserScripts(core, false, cleanupStale: true);   // ページ内の移動（pushState など）：古い登録を整理して、新しい URL に合うスクリプトを実行
@@ -1222,14 +1320,22 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             ApplyAnchors(tab, core);      // アンカーの目印も同様
             if (tab.ReaderOn) _ = IsoWorld.EvalAsync(core, ReaderScript.Close);   // 別の記事に移ったら、古い本文の表示を閉じる
         };
+            core.SourceChanged += onEvent;
+            tab.Unwire.Add(() => core.SourceChanged -= onEvent);
+        }
         // 証明書にエラーがあるサイト：利用者が「危険を承知で開く」を選んだサイトだけ通す。
         // それ以外は止めて、NetCompass のエラー画面（選択肢つき）を出す
-        core.ServerCertificateErrorDetected += (_, e) =>
+        {
+            EventHandler<CoreWebView2ServerCertificateErrorDetectedEventArgs> onEvent = (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             ErrorPage.HandleCertError(e, IsStealth || tab.IsStealth);
         };
-        core.NavigationStarting += (_, e) =>
+            core.ServerCertificateErrorDetected += onEvent;
+            tab.Unwire.Add(() => core.ServerCertificateErrorDetected -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2NavigationStartingEventArgs> onEvent = (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             if (WebViewUi.IsBlockedPage(e.Uri))   // 内部ページは開かない（取り消しは WebViewUi 側でも行う）
@@ -1286,9 +1392,21 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (tab == _current && e.Uri.StartsWith("about:blank", StringComparison.OrdinalIgnoreCase) && !AddressBox.IsKeyboardFocusWithin)
                 AddressBox.Text = DisplayUrl(tab);   // about:blank へ移動中は、すぐに「about:blank」と見せる
         };
-        core.ContentLoading += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; tab.MemoLive = false; tab.HighlightLive = false; tab.PageTranslated = false; ApplyNavLock(tab, core); tab.Target = Math.Max(tab.Target, 55); ApplyHideRules(core); ApplyUserScripts(core, true); };
-        core.DOMContentLoaded += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; tab.Target = Math.Max(tab.Target, 85); ApplyNavLock(tab, core); ApplyHideRules(core); ApplyMemos(tab, core); ApplyHighlights(tab, core); ApplyAnchors(tab, core); ApplyUserScripts(core, false); };
-        core.NavigationCompleted += (_, e) =>
+            core.NavigationStarting += onEvent;
+            tab.Unwire.Add(() => core.NavigationStarting -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2ContentLoadingEventArgs> onEvent = (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; tab.MemoLive = false; tab.HighlightLive = false; tab.PageTranslated = false; ApplyNavLock(tab, core); tab.Target = Math.Max(tab.Target, 55); ApplyHideRules(core); ApplyUserScripts(core, true); };
+            core.ContentLoading += onEvent;
+            tab.Unwire.Add(() => core.ContentLoading -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2DOMContentLoadedEventArgs> onEvent = (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; tab.Target = Math.Max(tab.Target, 85); ApplyNavLock(tab, core); ApplyHideRules(core); ApplyMemos(tab, core); ApplyHighlights(tab, core); ApplyAnchors(tab, core); ApplyUserScripts(core, false); };
+            core.DOMContentLoaded += onEvent;
+            tab.Unwire.Add(() => core.DOMContentLoaded -= onEvent);
+        }
+        {
+            EventHandler<CoreWebView2NavigationCompletedEventArgs> onEvent = (_, e) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             tab.IsLoading = false;
@@ -1306,6 +1424,7 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
                 if (tab.SavedStateJson != null) _ = RestoreTabStateAsync(tab, core);
                 else AutoScrollToAnchor(tab, core);   // 休止から戻したタブは、保存したスクロール位置を優先する
                 AutoReader(tab, core);
+                ContinueTranslation(tab, core);
             }
             else
             {
@@ -1324,14 +1443,29 @@ return /(^|\s)(ssl|safe-browsing|https-only|captive-portal|bad-clock)/i.test(c);
             if (!e.IsSuccess && ErrorPage.ShouldReplace(e.WebErrorStatus) && tab.ErrorUrl == null)
                 _ = ShowErrorUnlessDownloadAsync(tab, core, core.PageUrl(), e.WebErrorStatus, tab.NavStartedAt);
         };
-        core.HistoryChanged += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; if (tab == _current) RefreshState(); };
-        core.StatusBarTextChanged += (_, _) =>
+            core.NavigationCompleted += onEvent;
+            tab.Unwire.Add(() => core.NavigationCompleted -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) => { if (tab.HostWindow != this || tab.WireToken != token) return; if (tab == _current) RefreshState(); };
+            core.HistoryChanged += onEvent;
+            tab.Unwire.Add(() => core.HistoryChanged -= onEvent);
+        }
+        {
+            EventHandler<object> onEvent = (_, _) =>
         {
             if (tab.HostWindow != this || tab.WireToken != token) return;
             if (tab == _current)
                 StatusText.Text = string.IsNullOrEmpty(core.StatusBarText) ? "完了" : core.StatusBarText;
         };
-        wv.ZoomFactorChanged += (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || tab.WebView != wv) return; bool byUser = tab.ProgrammaticZoom is not { } own || Math.Abs(own - Math.Round(wv.ZoomFactor, 3)) >= 0.001; OnZoomChanged(tab, wv); if (tab == _current) { if (byUser) ShowZoomStatus(wv.ZoomFactor); UpdateZoomText(); Dispatcher.BeginInvoke(new Action(() => { if (tab == _current) UpdateZoomText(); }), System.Windows.Threading.DispatcherPriority.ContextIdle); } };
+            core.StatusBarTextChanged += onEvent;
+            tab.Unwire.Add(() => core.StatusBarTextChanged -= onEvent);
+        }
+        {
+            EventHandler<EventArgs> onEvent = (_, _) => { if (tab.HostWindow != this || tab.WireToken != token || tab.WebView != wv) return; bool byUser = tab.ProgrammaticZoom is not { } own || Math.Abs(own - Math.Round(wv.ZoomFactor, 3)) >= 0.001; OnZoomChanged(tab, wv); if (tab == _current) { if (byUser) ShowZoomStatus(wv.ZoomFactor); UpdateZoomText(); Dispatcher.BeginInvoke(new Action(() => { if (tab == _current) UpdateZoomText(); }), System.Windows.Threading.DispatcherPriority.ContextIdle); } };
+            wv.ZoomFactorChanged += onEvent;
+            tab.Unwire.Add(() => wv.ZoomFactorChanged -= onEvent);
+        }
     }
 
     /// <summary>自作ポータル（netcompass://newtab）を表示する。毎回その場で組み立てるので、いつも最新の内容になる</summary>

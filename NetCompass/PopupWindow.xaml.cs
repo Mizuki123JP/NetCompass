@@ -74,6 +74,7 @@ public partial class PopupWindow : Window
         {
             // ポップアップの中からさらに開かれたものは、メインのタブで開く
             ev.Handled = true;
+            if (MainWindow.IsPopupBlocked(core.PageUrl(), ev)) return;
             if (!string.IsNullOrEmpty(ev.Uri) && ev.Uri != "about:blank")
             {
                 if (_main.IsHiddenHost) NetCompass.App.OpenExternal(new List<string> { ev.Uri });

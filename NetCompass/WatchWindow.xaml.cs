@@ -31,6 +31,9 @@ public partial class WatchWindow : Window
     private readonly Action<string> _openMini;
     private DispatcherTimer? _snoozeTimer;
     private bool _refreshing;
+    private bool _quietError;        // おやすみ時間のエラー表示中（二重に出さない）
+    private string _notice = "";     // 操作の結果の文。一覧を更新しても、少しの間は残す
+    private long _noticeUntil;
 
     /// <param name="openPage">ページを開く（URL を受け取る）</param>
     /// <param name="openMini">MiniView に「ウォッチ専用の小窓」として出す（項目の Id を受け取る）</param>
@@ -51,8 +54,27 @@ public partial class WatchWindow : Window
         QuietStartBox.Text = App.Settings.Data.WatchQuietStart;
         QuietEndBox.Text = App.Settings.Data.WatchQuietEnd;
         Refresh();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+        };
+        SearchBox.PreviewKeyDown += (_, e) =>
+        {
+            // 文字があるときの Esc は、ウィンドウを閉じずに検索を消す
+            if (e.Key == Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Clear(); e.Handled = true; }
+            else if (e.Key == Key.Down && WatchList.Items.Count > 0)
+            {
+                if (WatchList.SelectedIndex < 0) WatchList.SelectedIndex = 0;
+                WatchList.ScrollIntoView(WatchList.SelectedItem);
+                WatchList.UpdateLayout();
+                (WatchList.ItemContainerGenerator.ContainerFromItem(WatchList.SelectedItem) as UIElement)?.Focus();
+                e.Handled = true;
+            }
+        };
         WatchList.PreviewMouseRightButtonUp += ShowRowMenu;
         WatchStore.Changed += OnStoreChanged;
+        // 入力欄にいるまま閉じても、正しい時刻なら保存する
+        Closing += (_, _) => SaveQuietHours(showError: false);
         Closed += (_, _) => { WatchStore.Changed -= OnStoreChanged; _snoozeTimer?.Stop(); };
     }
 
@@ -95,7 +117,10 @@ public partial class WatchWindow : Window
         try
         {
             var selected = WatchList.SelectedItems.OfType<Row>().Select(r => r.Id).ToHashSet();
-            var rows = WatchStore.All()
+            var all = WatchStore.All().ToList();
+            var terms = SearchBox.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var rows = all
+                .Where(w => terms.All(t => Matches(w, t)))
                 .Select(w => new Row
                 {
                     Id = w.Id,
@@ -116,11 +141,27 @@ public partial class WatchWindow : Window
                 .ToList();
             WatchList.ItemsSource = rows;
             foreach (var r in rows) if (selected.Contains(r.Id)) WatchList.SelectedItems.Add(r);
-            ScheduleSnoozeRefresh(rows.Select(r => r.SnoozeUntil));
-            int unread = rows.Count(r => r.Unread);
-            CountText.Text = $"{rows.Count} 件" + (unread > 0 ? $"（未確認の変化 {unread} 件 ●）" : "") + (WatchService.IsBusy ? "　確認中…" : "");
+            ScheduleSnoozeRefresh(all.Select(w => w.SnoozeUntil));
+            int unread = all.Count(w => w.Unread);
+            CountText.Text = (terms.Length > 0 ? $"{all.Count} 件中 {rows.Count} 件を表示" : $"{all.Count} 件") + (unread > 0 ? $"（未確認の変化 {unread} 件 ●）" : "") + (WatchService.IsBusy ? "　確認中…" : "")
+                + (Environment.TickCount64 < _noticeUntil ? "　" + _notice : "");
         }
         finally { _refreshing = false; }
+    }
+
+    private static bool Matches(WatchItem w, string term)
+    {
+        bool C(string? s) => s != null && s.Contains(term, StringComparison.OrdinalIgnoreCase);
+        return C(w.Label) || C(w.LastText) || C(w.Url) || C(UrlHelper.ToDisplay(w.Url));
+    }
+
+    private void Search_Changed(object s, TextChangedEventArgs e) => Refresh();
+
+    private void Settings_Click(object s, RoutedEventArgs e)
+    {
+        bool open = SettingsPanel.Visibility != Visibility.Visible;
+        SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SettingsBtn.Content = open ? "設定(_G) ▲" : "設定(_G) ▼";
     }
 
     private void ScheduleSnoozeRefresh(IEnumerable<long> deadlines)
@@ -144,8 +185,17 @@ public partial class WatchWindow : Window
 
     private List<Row> Selected() => WatchList.SelectedItems.OfType<Row>().ToList();
 
+    private void ShowNotice(string text)
+    {
+        _notice = text;
+        _noticeUntil = Environment.TickCount64 + 5000;
+        CountText.Text = text;
+    }
+
     private void List_SelectionChanged(object s, SelectionChangedEventArgs e)
     {
+        // 1件にしか使えないボタンは、複数選んでいる間は押せなくする（右クリックメニューと同じ）
+        OpenBtn.IsEnabled = EditBtn.IsEnabled = WatchList.SelectedItems.Count <= 1;
         if (_refreshing) return;
         // 選ぶと「変化に気づいた」ことにして、● を消す
         var ids = Selected().Where(r => r.Unread).Select(r => r.Id).ToList();
@@ -214,7 +264,11 @@ public partial class WatchWindow : Window
         if (!TryClock(QuietStartBox.Text, out var start) || !TryClock(QuietEndBox.Text, out var end) || start == end)
         {
             if (showError)
-                RetroMessage.Show(this, "開始と終了は HH:mm（00:00〜23:59）で入力し、同じ時刻は指定しないでください。", "ウォッチのおやすみ時間");
+            {
+                _quietError = true;
+                try { RetroMessage.Show(this, "開始と終了は HH:mm（00:00〜23:59）で入力し、同じ時刻は指定しないでください。", "ウォッチのおやすみ時間"); }
+                finally { _quietError = false; }
+            }
             return false;
         }
         QuietStartBox.Text = start;
@@ -235,6 +289,8 @@ public partial class WatchWindow : Window
 
     private void QuietTime_LostKeyboardFocus(object s, KeyboardFocusChangedEventArgs e)
     {
+        // 開始と終了の間を移るときは、まだ確かめない（両方を直してから確かめる）
+        if (_quietError || e.NewFocus == QuietStartBox || e.NewFocus == QuietEndBox) return;
         if (!SaveQuietHours(showError: true))
         {
             QuietStartBox.Text = App.Settings.Data.WatchQuietStart;
@@ -249,18 +305,33 @@ public partial class WatchWindow : Window
         e.Handled = true;
     }
 
-    private void Snooze_Click(object s, RoutedEventArgs e)
+    /// <summary>下の「その他」ボタン：ときどき使う操作をまとめて出す</summary>
+    private void More_Click(object s, RoutedEventArgs e)
     {
         var rows = Selected();
-        if (rows.Count == 0) { RetroMessage.Show(this, "通知をスヌーズする項目を、一覧から選んでください。", "ウォッチ"); return; }
-        var menu = new ContextMenu();
-        AddSnoozeItems(menu, rows);
-        menu.PlacementTarget = s as UIElement;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        menu.IsOpen = true;
+        var cm = new ContextMenu { Style = (Style)FindResource("NcContextMenu") };
+        MenuItem Add(string header, RoutedEventHandler? click, bool enabled)
+        {
+            var mi = new MenuItem { Header = header, IsEnabled = enabled };
+            if (click != null) mi.Click += click;
+            cm.Items.Add(mi);
+            return mi;
+        }
+        bool one = rows.Count == 1;
+        bool any = rows.Count > 0;
+        Add("MiniViewで見る(_I)", Mini_Click, one);
+        Add("変更履歴(_H)...", History_Click, one);
+        AddSnoozeItems(Add("通知をスヌーズ(_S)", null, any), rows);
+        Add("一時停止/再開(_P)", Toggle_Click, any);
+        cm.Items.Add(new Separator());
+        Add("通知履歴(_N)...", NotifyLog_Click, true);
+        Add("通知先(_T)...", NotifySettings_Click, true);
+        cm.PlacementTarget = s as UIElement;
+        cm.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        cm.IsOpen = true;
     }
 
-    /// <summary>スヌーズの選択肢を足す（下の「通知をスヌーズ」ボタンと、右クリックメニューで共通）</summary>
+    /// <summary>スヌーズの選択肢を足す（下の「その他」と、右クリックメニューで共通）</summary>
     private void AddSnoozeItems(ItemsControl menu, List<Row> rows)
     {
         foreach (var (minutes, label) in new[] { (30, "30分"), (60, "1時間"), (180, "3時間") })
@@ -271,7 +342,7 @@ public partial class WatchWindow : Window
             {
                 long until = WatchStore.Now() + duration * 60_000L;
                 foreach (var r in rows) WatchStore.Update(r.Id, w => w.SnoozeUntil = until);
-                CountText.Text = $"選んだ {rows.Count} 件の通知を {label} スヌーズしました（確認は続きます）";
+                ShowNotice($"選んだ {rows.Count} 件の通知を {label} スヌーズしました（確認は続きます）");
             };
             menu.Items.Add(mi);
         }
@@ -280,7 +351,7 @@ public partial class WatchWindow : Window
         cancel.Click += (_, _) =>
         {
             foreach (var r in rows) WatchStore.Update(r.Id, w => w.SnoozeUntil = 0);
-            CountText.Text = $"選んだ {rows.Count} 件のスヌーズを解除しました";
+            ShowNotice($"選んだ {rows.Count} 件のスヌーズを解除しました");
         };
         menu.Items.Add(cancel);
     }
@@ -329,9 +400,9 @@ public partial class WatchWindow : Window
         if (rows.Count == 0) return;
         int skipped = WatchService.CheckNow(rows.Select(r => r.Id));
         int started = rows.Count - skipped;
-        CountText.Text = started > 0
+        ShowNotice(started > 0
             ? $"{started} 件の確認を始めました。終わると一覧が更新されます" + (skipped > 0 ? $"（MiniView で開いている {skipped} 件は、小窓が確認中のため除きました）" : "")
-            : $"MiniView で開いている {skipped} 件は、小窓が確認中のため、ここでは確認しません";
+            : $"MiniView で開いている {skipped} 件は、小窓が確認中のため、ここでは確認しません");
     }
 
     private void Mini_Click(object s, RoutedEventArgs e)
@@ -371,7 +442,10 @@ public partial class WatchWindow : Window
 
     private void Toggle_Click(object s, RoutedEventArgs e)
     {
-        foreach (var r in Selected()) WatchStore.Update(r.Id, w => w.Enabled = !r.Enabled);
+        var rows = Selected();
+        // 1件でも動いていれば全部を一時停止、すべて止まっていれば全部を再開（混ざっていても入れ替わらない）
+        bool enable = !rows.Any(r => r.Enabled);
+        foreach (var r in rows) WatchStore.Update(r.Id, w => w.Enabled = enable);
     }
 
     private void Delete_Click(object s, RoutedEventArgs e)

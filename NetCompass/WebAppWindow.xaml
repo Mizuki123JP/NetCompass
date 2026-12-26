@@ -11,17 +11,17 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Band}">
             <DockPanel Margin="2,2">
                 <Button x:Name="BackBtn" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE72B;" ToolTip="戻る（Alt+←）" Click="Back_Click" IsEnabled="False"/>
+                        FontSize="11" Content="&#xE72B;" ToolTip="戻る（Alt+←）" AutomationProperties.Name="戻る" Click="Back_Click" IsEnabled="False"/>
                 <Button x:Name="ForwardBtn" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE72A;" ToolTip="進む（Alt+→）" Click="Forward_Click" IsEnabled="False"/>
+                        FontSize="11" Content="&#xE72A;" ToolTip="進む（Alt+→）" AutomationProperties.Name="進む" Click="Forward_Click" IsEnabled="False"/>
                 <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE72C;" ToolTip="再読み込み（F5）" Click="Reload_Click"/>
+                        FontSize="11" Content="&#xE72C;" ToolTip="再読み込み（F5）" AutomationProperties.Name="再読み込み" Click="Reload_Click"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE8A7;" ToolTip="このページを NetCompass のタブで開く（Ctrl+Shift+O）" Click="OpenInBrowser_Click"/>
+                        FontSize="11" Content="&#xE8A7;" ToolTip="このページを NetCompass のタブで開く（Ctrl+Shift+O）" AutomationProperties.Name="このページを NetCompass のタブで開く" Click="OpenInBrowser_Click"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE80F;" ToolTip="アプリの最初のページへ（Alt+Home）" Click="Home_Click"/>
+                        FontSize="11" Content="&#xE80F;" ToolTip="アプリの最初のページへ（Alt+Home）" AutomationProperties.Name="アプリの最初のページへ" Click="Home_Click"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="24" Height="22"
-                        FontSize="11" Content="&#xE73F;" ToolTip="MiniViewで表示" Click="Mini_Click"/>
+                        FontSize="11" Content="&#xE73F;" ToolTip="MiniViewで表示" AutomationProperties.Name="MiniViewで表示" Click="Mini_Click"/>
                 <!-- アプリの範囲の外のページを開いているときだけ、接続先を知らせる（ログイン画面の偽装対策） -->
                 <StackPanel x:Name="OutOfScope" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed">
                     <TextBlock x:Name="ScopeLabel" Text="アプリの外のページ: " Foreground="{DynamicResource C_4B5A75}"/>

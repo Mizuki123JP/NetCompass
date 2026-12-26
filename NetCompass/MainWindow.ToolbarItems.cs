@@ -97,7 +97,7 @@ public partial class MainWindow
     private void TranslateButton_Click(object s, System.Windows.RoutedEventArgs e)
     {
         if (_current is not { } tab || tab.WebView.CoreWebView2 is not { } core) return;
-        if (tab.PageTranslated) { tab.PageTranslated = false; RestorePageTranslation(core); return; }
+        if (tab.PageTranslated) { tab.PageTranslated = false; tab.TranslateContinues = false; RestorePageTranslation(core); return; }
         var block = TranslationGuard.BlockReason(IsStealth || tab.IsStealth, core.PageUrl());
         if (block != null || tab.ReaderOn) { StatusText.Text = block ?? "リーダーモード中は翻訳できません"; return; }
         StartTranslatePage(tab, core);

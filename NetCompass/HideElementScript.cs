@@ -20,7 +20,7 @@ var H=window.__ncHide;
 if(H){H.stop();return;}
 H=window.__ncHide={stack:[]};
 var save=window.__ncHideSave===true;
-function post(o){try{window.chrome.webview.postMessage(o);}catch(e){}}
+function post(o){try{o.src=location.href;window.__ncPost(JSON.stringify(o));}catch(e){}}
 var box=document.createElement('div');
 box.style.cssText='position:fixed;z-index:2147483646;pointer-events:none;background:rgba(255,80,80,.25);outline:2px solid #D00;display:none;';
 var bar=document.createElement('div');
@@ -48,6 +48,7 @@ var s=p.join('>');
 try{return document.querySelector(s)===o?s:'';}catch(e){return '';}
 }
 function move(e){
+if(!e.isTrusted)return;
 var cur=pick(e);
 if(!cur){box.style.display='none';return;}
 var r=cur.getBoundingClientRect(),b=box.style;
@@ -55,6 +56,7 @@ b.display='block';b.left=r.left+'px';b.top=r.top+'px';b.width=r.width+'px';b.hei
 }
 function block(e){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();}
 function click(e){
+if(!e.isTrusted){block(e);return;}
 block(e);
 var el=pick(e);
 if(!el)return;
@@ -65,6 +67,7 @@ box.style.display='none';
 if(save&&s)post({t:'hide',sel:s});
 }
 function key(e){
+if(!e.isTrusted)return;
 if(e.key==='Escape'){e.preventDefault();H.stop();}
 else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
 e.preventDefault();var u=H.stack.pop();

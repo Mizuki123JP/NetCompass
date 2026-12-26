@@ -115,7 +115,7 @@
                     <Button x:Name="ReadBtn" Style="{StaticResource DialogButton}" Content="既読にする(_K)" Click="MarkRead_Click"/>
                     <Button x:Name="UnreadBtn" Style="{StaticResource DialogButton}" Content="未読に戻す(_U)" Click="MarkUnread_Click"/>
                     <Button x:Name="DeleteBtn" Style="{StaticResource DialogButton}" Content="削除(_D)" Click="DeleteSel_Click"/>
-                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した項目を戻します（Ctrl+Z）" Click="Undo_Click"/>
+                    <Button x:Name="UndoBtn" Style="{StaticResource DialogButton}" Content="元に戻す(_Z)" IsEnabled="False" ToolTip="削除した項目を戻します（Ctrl+Z）" AutomationProperties.Name="削除した項目を戻します" Click="Undo_Click"/>
                     <Button x:Name="DeleteReadBtn" Style="{StaticResource DialogButton}" Content="既読をすべて削除(_A)" Click="DeleteRead_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
                 </WrapPanel>

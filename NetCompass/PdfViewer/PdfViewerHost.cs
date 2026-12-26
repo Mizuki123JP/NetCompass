@@ -12,6 +12,8 @@ namespace NetCompass;
 internal static class PdfViewerHost
 {
     private const string Host = "https://ncpdf.invalid/";
+    // これより大きい PDF は、全体をメモリに読まずに、Edge の標準のビューワーに任せる
+    private const long MaxViewerBytes = 100L * 1024 * 1024;
 
     private sealed class State
     {
@@ -91,7 +93,8 @@ internal static class PdfViewerHost
         core.NavigationStarting += (_, e) =>
         {
             if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || !u.IsFile
-                || !u.LocalPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(u.LocalPath)) return;
+                || !u.LocalPath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(u.LocalPath)
+                || new FileInfo(u.LocalPath).Length > MaxViewerBytes) return;
             e.Cancel = true;
             state.Allowed.Add(e.Uri);   // Web ページは file:// へ移動できないので、ここに来たものだけを開ける
             string internalUrl = Host + "local/" + Uri.EscapeDataString(Path.GetFileName(u.LocalPath)) + "?f=" + Uri.EscapeDataString(e.Uri);
@@ -109,7 +112,9 @@ internal static class PdfViewerHost
         state.Order.Enqueue(token);
         state.Tokens.Enqueue(token);
         while (state.Tokens.Count > 100) state.Tokens.Dequeue();
-        while (state.Order.Count > 3) state.Data.Remove(state.Order.Dequeue());
+        // 3件まで、かつ合計が上限まで（いま表示する分は残す）
+        while (state.Order.Count > 3 || (state.Order.Count > 1 && state.Data.Values.Sum(v => (long)v.Length) > MaxViewerBytes))
+            state.Data.Remove(state.Order.Dequeue());
         // スクロールバーの CSS は取り除く（テーマ色を入れたものを ScrollBarScript が付ける）
         string html = Encoding.UTF8.GetString(Resource("viewer.html"));
         int a = html.IndexOf(ScrollBarMark, StringComparison.Ordinal);
@@ -140,6 +145,7 @@ internal static class PdfViewerHost
         try
         {
             string type = "", disposition = "";
+            long length = 0;
             var original = new List<(string Name, string Value)>();
             if (p.TryGetProperty("responseHeaders", out var headers))
                 foreach (var h in headers.EnumerateArray())
@@ -147,28 +153,33 @@ internal static class PdfViewerHost
                     string n = h.GetProperty("name").GetString()!.ToLowerInvariant();
                     original.Add((n, h.GetProperty("value").GetString()!));
                     if (n == "content-type") type = h.GetProperty("value").GetString()!.Trim().ToLowerInvariant();
+                    if (n == "content-length") long.TryParse(h.GetProperty("value").GetString(), out length);
                     if (n == "content-disposition") disposition = h.GetProperty("value").GetString()!.Trim().ToLowerInvariant();
                 }
             // ダウンロード指定（attachment）の PDF は、これまでどおりダウンロードする
             if (p.TryGetProperty("responseStatusCode", out var code) && code.GetInt32() == 200
-                && type.StartsWith("application/pdf") && !disposition.StartsWith("attachment"))
+                && type.StartsWith("application/pdf") && !disposition.StartsWith("attachment") && length <= MaxViewerBytes)
             {
                 string body = await core.CallDevToolsProtocolMethodAsync("Fetch.getResponseBody", idJson);
                 using var b = JsonDocument.Parse(body);
                 string text = b.RootElement.GetProperty("body").GetString()!;
-                string html = Page(state, b.RootElement.GetProperty("base64Encoded").GetBoolean()
-                    ? Convert.FromBase64String(text) : Encoding.UTF8.GetBytes(text));
-
-                await core.CallDevToolsProtocolMethodAsync("Fetch.fulfillRequest", JsonSerializer.Serialize(new
+                bool base64 = b.RootElement.GetProperty("base64Encoded").GetBoolean();
+                // 大きさが知らされていなかったときは、受け取ったあとで確かめる（大きければ、そのまま続行する）
+                if (text.Length <= (base64 ? (MaxViewerBytes + 2) / 3 * 4 : MaxViewerBytes))
                 {
-                    requestId = id,
-                    responseCode = 200,
-                    responseHeaders = ViewerHeaders(original),
-                    body = Convert.ToBase64String(Encoding.UTF8.GetBytes(html)),
-                }));
-                fulfilled = true;
-                state.Url = p.GetProperty("request").GetProperty("url").GetString();
-                return;
+                    string html = Page(state, base64 ? Convert.FromBase64String(text) : Encoding.UTF8.GetBytes(text));
+
+                    await core.CallDevToolsProtocolMethodAsync("Fetch.fulfillRequest", JsonSerializer.Serialize(new
+                    {
+                        requestId = id,
+                        responseCode = 200,
+                        responseHeaders = ViewerHeaders(original),
+                        body = Convert.ToBase64String(Encoding.UTF8.GetBytes(html)),
+                    }));
+                    fulfilled = true;
+                    state.Url = p.GetProperty("request").GetProperty("url").GetString();
+                    return;
+                }
             }
         }
         catch (Exception ex) { Program.LogIgnored("PdfViewerHost.OnPaused", ex); }

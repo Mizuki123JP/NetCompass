@@ -84,14 +84,12 @@
                         <TextBlock Text="権限" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
                         <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
                         <StackPanel x:Name="PermPanel"/>
-                        <TextBlock Text="「確認する」は、サイトが使いたがったときに毎回たずねます。変更は、開いているページを再読み込みすると反映されます。"
-                                   Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,18"/>
+                        <Border Margin="0,0,0,18"/>
 
                         <TextBlock Text="ページの動作" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
                         <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
                         <StackPanel x:Name="PagePanel"/>
-                        <TextBlock Text="「環境設定に従う」を選ぶと、環境設定（Ctrl+,）の値が使われます。"
-                                   Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,18"/>
+                        <Border Margin="0,0,0,18"/>
 
                         <TextBlock Text="サイトのデータ" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
                         <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>

@@ -192,7 +192,7 @@ public partial class MainWindow
         if (tab == null || core == null || tab.ShowingPortal) return;
         _hideTab = tab;
         tab.HidePicking = true;
-        _ = core.ExecuteScriptAsync(HideElementScript.Start(HideHost(core.PageUrl()) != null && !IsStealth));
+        _ = IsoWorld.EvalAsync(core, HideElementScript.Start(HideHost(core.PageUrl()) != null && !IsStealth));
         tab.WebView.Focus();   // メニューから開始するとフォーカスがページに無く、Esc がページに届かないため
     }
 
@@ -200,7 +200,7 @@ public partial class MainWindow
     /// 隠したセレクターの保存は、タブの持ち主のウィンドウ（WireCore の通知の受け取り）が行う</summary>
     private void HideElementInMini(BrowserTab tab, Microsoft.Web.WebView2.Core.CoreWebView2 core)
     {
-        _ = core.ExecuteScriptAsync(HideElementScript.Start(HideHost(core.PageUrl()) != null && !tab.IsStealth));
+        _ = IsoWorld.EvalAsync(core, HideElementScript.Start(HideHost(core.PageUrl()) != null && !tab.IsStealth));
         tab.HidePicking = true;
         tab.WebView.Focus();   // メニューから開始するとフォーカスがページに無く、Esc がページに届かないため
     }

@@ -33,6 +33,8 @@ public class BrowserTab : INotifyPropertyChanged
     public bool HighlightLive { get; set; }
     /// <summary>いまのページを全体翻訳した状態か（右クリックのたびにページへ問い合わせないための印。新しいページの読み込み開始で false）</summary>
     public bool PageTranslated { get; set; }
+    public bool TranslateContinues { get; set; }   // このタブでは、次のページも続けて翻訳する
+    public int TranslateSeq;   // 読み込みの世代（古いページの予約を捨てる）
     public DateTime LastPortalShown { get; set; }
 
     // ── サイトごとの拡大率 ──
@@ -89,6 +91,10 @@ public class BrowserTab : INotifyPropertyChanged
 
     /// <summary>このタブの WebView2 のイベントを、いま有効に受け持っている WireCore の印（古い WireCore のイベント処理を無効にする）</summary>
     public object? WireToken { get; set; }
+    /// <summary>いまのウィンドウがつないだイベント処理を外す操作（別のウィンドウへ移すときに使う）</summary>
+    internal List<Action> Unwire { get; } = new();
+    internal HashSet<Microsoft.Web.WebView2.Core.CoreWebView2Frame> PwFramesAlive { get; } = new();     // スクリプトからの通知が届いた iframe
+    internal HashSet<Microsoft.Web.WebView2.Core.CoreWebView2Frame> PwFramesPolling { get; } = new();   // NetCompass 側から読み取っている iframe
     /// <summary>パスワード用スクリプトの登録。終わるまで最初のページを開かない</summary>
     public Task PasswordHook { get; set; } = Task.CompletedTask;
 

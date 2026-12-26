@@ -188,11 +188,22 @@ public partial class MainWindow
     {
         var curUrl = _current?.WebView.CoreWebView2?.PageUrl();
         if (curUrl == null || AnchorPageKey(curUrl) != AnchorPageKey(a.Url) || _current!.IsSleeping || _current.ShowingPortal)   // 「#」以降だけ違う同じページなら、開き直さない
-            await AddTabAsync(a.Url);
-        var tab = _current;
-        if (tab == null) return;
-        tab.AnchorAutoKey = AnchorPageKey(a.Url);   // 開いたあとの自動スクロールと二重に動かないように
-        await ScrollToAnchorAsync(tab, a, false);
+        {
+            var before = _tabs.ToHashSet();
+            var adding = AddTabAsync(a.Url);
+            var added = _tabs.FirstOrDefault(t => !before.Contains(t));   // タブは最初の await より前に一覧へ入る
+            await adding;
+            // 待っている間にタブを切り替えても、開いたタブを対象にする（閉じた・別のウィンドウへ移したときは何もしない）
+            if (added != null && _tabs.Contains(added)) await ScrollAsync(added);
+            return;
+        }
+        if (_current is { } current) await ScrollAsync(current);
+
+        async Task ScrollAsync(BrowserTab tab)
+        {
+            tab.AnchorAutoKey = AnchorPageKey(a.Url);   // 開いたあとの自動スクロールと二重に動かないように
+            await ScrollToAnchorAsync(tab, a, false);
+        }
     }, "MainWindow.Anchor.Open");
 
     /// <summary>ページを開いたとき、そのページに最後に打ったアンカーの位置まで自動でスクロールする（設定がオンのときだけ）</summary>

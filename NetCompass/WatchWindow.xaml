@@ -12,12 +12,30 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 上：全体の設定と、選んだ項目の確認間隔 -->
+        <!-- 上：検索と、よく使う設定。あまり変えない設定は「設定」で開く -->
         <Border Grid.Row="0" Style="{StaticResource Band}">
             <StackPanel Margin="10,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*" MinWidth="80"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="検索:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border Grid.Column="1" VerticalAlignment="Center" Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <TextBox x:Name="SearchBox" BorderThickness="0" Margin="3,2" TextChanged="Search_Changed"
+                                 ToolTip="名前・アドレス・いまの値から探します（空白で区切ると、すべてを含むものだけ）。Ctrl+F で移動、Esc で消去"/>
+                    </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,0,0">
+                        <CheckBox x:Name="EnabledCheck" Content="バックグラウンドで確認する" VerticalAlignment="Center" Margin="0,0,14,0"
+                                  Click="Enabled_Click"/>
+                        <TextBlock Text="選んだ項目の確認間隔:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="IntervalBox" Width="120" VerticalAlignment="Center" SelectionChanged="Interval_Changed"/>
+                        <Button x:Name="SettingsBtn" Style="{StaticResource DialogButton}" Content="設定(_G) ▼" Margin="10,0,0,0" Click="Settings_Click"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Margin="0,4,0,0">
                 <WrapPanel>
-                <CheckBox x:Name="EnabledCheck" Content="バックグラウンドで確認する" VerticalAlignment="Center" Margin="0,2,16,2"
-                          Click="Enabled_Click"/>
                 <CheckBox x:Name="SoundCheck" Content="通知の音を鳴らす" VerticalAlignment="Center" Margin="0,2,16,2"
                           Click="Sound_Click"/>
                 <CheckBox x:Name="NotifyCheck" Content="変化を通知する" VerticalAlignment="Center" Margin="0,2,16,2"
@@ -28,8 +46,6 @@
                 <CheckBox x:Name="AutoCheck" Content="Windowsにログインしたら、ウィンドウを開かずに確認を始める（「終了」しても確認を続ける）" VerticalAlignment="Center" Margin="0,2,16,2"
                           ToolTip="オンにすると、パソコンを起動・ログインしただけで通知領域に常駐して確認と通知を始めます。完全に止めるときは、通知領域のアイコンの「終了」を選ぶか、このチェックを外してください"
                           Click="Auto_Click"/>
-                <TextBlock Text="選んだ項目の確認間隔:" VerticalAlignment="Center" Margin="0,2,6,2"/>
-                <ComboBox x:Name="IntervalBox" Width="120" Margin="0,2,0,2" SelectionChanged="Interval_Changed"/>
                 </WrapPanel>
                 <WrapPanel Margin="0,3,0,0" VerticalAlignment="Center">
                     <CheckBox x:Name="QuietCheck" Content="おやすみ時間中は通知しない" VerticalAlignment="Center" Margin="0,2,10,2"
@@ -46,6 +62,7 @@
                     </Border>
                     <TextBlock Text="（24時間表記。日付をまたぐ設定もできます）" VerticalAlignment="Center" Opacity="0.75" Margin="0,2"/>
                 </WrapPanel>
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -72,18 +89,13 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0"/>
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0" TextWrapping="Wrap"/>
                 <WrapPanel Grid.Column="1" Orientation="Horizontal">
                     <Button Style="{StaticResource DialogButton}" Content="今すぐ確認(_C)" Click="CheckNow_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="MiniViewで見る(_I)" Click="Mini_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="ページを開く(_O)" Click="Open_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="変更履歴(_H)..." Click="History_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="通知履歴(_N)..." Click="NotifyLog_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="通知先(_T)..." Click="NotifySettings_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="名前・間隔・条件(_E)..." Click="Edit_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="通知をスヌーズ(_S)..." Click="Snooze_Click"/>
-                    <Button Style="{StaticResource DialogButton}" Content="一時停止/再開(_P)" Click="Toggle_Click"/>
+                    <Button Style="{StaticResource DialogButton}" x:Name="OpenBtn" Content="ページを開く(_O)" Click="Open_Click"/>
+                    <Button Style="{StaticResource DialogButton}" x:Name="EditBtn" Content="名前・間隔・条件(_E)..." Click="Edit_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="削除(_D)" Click="Delete_Click"/>
+                    <Button Style="{StaticResource DialogButton}" Content="その他(_M) ▼" Click="More_Click"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる" IsCancel="True" Click="Close_Click"/>
                 </WrapPanel>
             </Grid>

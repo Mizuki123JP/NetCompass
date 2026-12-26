@@ -54,9 +54,6 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock VerticalAlignment="Center" Margin="4,0,12,0" TextWrapping="Wrap" FontSize="11"
-                           Foreground="{DynamicResource C_6B7A94}"
-                           Text="左のチェックでスクリプトの ON / OFF を切り替えます。変更は次にページを読み込んだときから反映されます。"/>
                 <Button Grid.Column="1" Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
             </Grid>
         </Border>

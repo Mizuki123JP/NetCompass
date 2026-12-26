@@ -34,11 +34,9 @@
                          VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" TextChanged="Sites_Changed"/>
             </Border>
             <TextBlock Margin="20,3,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
-                       Text="すべてのサイト … どのページでも動かします。&#10;特定のサイト … 上の欄に書いたサイトのページだけで動かします（1行に1つ）。"/>
-            <TextBlock Margin="20,3,0,0" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
-                       Text="書き方の例:&#10;example.com … example.com と、そのサブドメイン（www.example.com など）すべて&#10;https://example.com/news/* … そのアドレスに当てはまるページだけ（* は任意の文字）"/>
+                       Text="例（1行に1つ）: example.com / https://example.com/news/*"/>
             <TextBlock Margin="20,3,0,8" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource C_6B7A94}"
-                       Text="※ スクリプトの @exclude に当てはまるページでは、どちらを選んでも動きません。&#10;※ GM_setValue の値はサイト側の localStorage に保存され、そのサイトから読めます。APIキーなどは保存しないでください。"/>
+                       Text="GM_setValue の値はサイトから読めます。APIキーなどは保存しないでください。"/>
             <Grid>
                 <TextBlock Text="スクリプト（冒頭の ==UserScript== ブロックを読み取ります）" FontWeight="Bold"
                            Foreground="{DynamicResource C_2A5090}" VerticalAlignment="Center"/>

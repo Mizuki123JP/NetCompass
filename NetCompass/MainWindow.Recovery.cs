@@ -11,13 +11,17 @@ public partial class MainWindow
     /// <summary>WebView2 の異常終了・応答なしを受けて、再起動や再読み込みを案内する（MiniView に出したタブも対象）</summary>
     private void WatchProcessFailure(BrowserTab tab, CoreWebView2 core, object token)
     {
-        core.ProcessFailed += (_, e) =>
+        {
+            EventHandler<CoreWebView2ProcessFailedEventArgs> onEvent = (_, e) =>
         {
             if (tab.WireToken != token) return;
             var kind = e.ProcessFailedKind;
             // イベントの中でダイアログを開くと WebView2 が再入するので、後で開く
             Dispatcher.BeginInvoke(new Action(() => HandleProcessFailure(tab, core, kind)));
         };
+            core.ProcessFailed += onEvent;
+            tab.Unwire.Add(() => core.ProcessFailed -= onEvent);
+        }
     }
 
     private void HandleProcessFailure(BrowserTab tab, CoreWebView2 core, CoreWebView2ProcessFailedKind kind)
@@ -51,8 +55,12 @@ public partial class MainWindow
     private static void TrackFrame(BrowserTab tab, CoreWebView2 core, CoreWebView2Frame frame)
     {
         tab.Frames.Add((core, frame));
-        frame.Destroyed += (_, _) => tab.Frames.RemoveAll(f => f.Frame == frame);
+        frame.Destroyed += OnTrackedFrameDestroyed(tab, frame);
     }
+
+    // ウィンドウを参照しない形にしておく（タブを移しても、前のウィンドウが残らないように）
+    private static EventHandler<object> OnTrackedFrameDestroyed(BrowserTab tab, CoreWebView2Frame frame)
+        => (_, _) => tab.Frames.RemoveAll(f => f.Frame == frame);
 
     /// <summary>入力途中の内容があるか。時間切れや失敗で調べられないときも true（休止を見送る）</summary>
     private static async Task<bool> MayHaveUnsavedInputAsync(BrowserTab tab, CoreWebView2 core)

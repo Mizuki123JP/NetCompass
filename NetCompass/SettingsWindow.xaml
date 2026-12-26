@@ -62,8 +62,8 @@
                                    Margin="7,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
-                <Button Grid.Column="1" Content="▲" Width="24" Margin="6,0,0,0" Click="SettingsSearchPrev_Click" ToolTip="前の項目（Shift+Enter）"/>
-                <Button Grid.Column="2" Content="▼" Width="24" Margin="2,0,0,0" Click="SettingsSearchNext_Click" ToolTip="次の項目（Enter）"/>
+                <Button Grid.Column="1" Content="▲" Width="24" Margin="6,0,0,0" Click="SettingsSearchPrev_Click" ToolTip="前の項目（Shift+Enter）" AutomationProperties.Name="前の項目"/>
+                <Button Grid.Column="2" Content="▼" Width="24" Margin="2,0,0,0" Click="SettingsSearchNext_Click" ToolTip="次の項目（Enter）" AutomationProperties.Name="次の項目"/>
                 <TextBlock x:Name="SettingsSearchStatus" Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource C_4B5A75}"/>
             </Grid>
@@ -108,14 +108,14 @@
             <TextBlock Text="ホームページ"/>
             <DockPanel Margin="0,3,0,12">
                 <Button Content="NetCompass ポータル" DockPanel.Dock="Right" Margin="6,0,0,0" Padding="10,2" Click="UsePortalHome_Click"
-                        ToolTip="自作ポータル（netcompass://newtab）をホームページにします"/>
+                        ToolTip="自作ポータル（netcompass://newtab）をホームページにします" AutomationProperties.Name="自作ポータルをホームページにします"/>
                 <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
                     <TextBox x:Name="HomeBox" BorderThickness="0" Margin="3,3"/>
                 </Border>
             </DockPanel>
 
             <CheckBox x:Name="HideMenuBarCheck" Content="メニューバーを隠す（Alt キーだけを押すと表示）" Margin="0,0,0,2"/>
-            <TextBlock TextWrapping="Wrap" Text="MetroUI テーマ（初期値はオン）と、そのほかのテーマ（初期値はオフ）で、別々に覚えます。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,8"/>
+            <Border Margin="0,0,0,8"/>
             <CheckBox x:Name="MenuMoreCheck" Content="隠している間は、ツールバーの右端に「…」ボタンを表示する" Margin="20,0,0,8"/>
             <StackPanel Margin="20,0,0,12">
                 <TextBlock Text="MetroUI テーマで、隠したメニューバーを出すときの動き" Margin="0,0,0,4"/>
@@ -147,14 +147,10 @@
             <Grid Margin="0,0,0,8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Button Style="{StaticResource DialogButton}" Content="既定のブラウザーに設定..." Margin="0" Click="DefaultBrowser_Click"/>
-                <TextBlock Grid.Column="1" Text="他のアプリのリンクや .html ファイルを NetCompass で開けるようにします" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
-                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0"/>
             </Grid>
             <Grid Margin="0,0,0,18">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Button Style="{StaticResource DialogButton}" Content="スタートメニューに登録" Margin="0" Click="StartMenu_Click"/>
-                <TextBlock Grid.Column="1" Text="Windows の検索（「netcompass」など）にアプリとして表示されるようになります" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
-                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0"/>
             </Grid>
             </StackPanel>
 
@@ -180,8 +176,6 @@
                     <TextBlock TextWrapping="Wrap" Grid.Column="2" Text="分" Foreground="{DynamicResource C_6B7A94}" FontSize="11"
                                VerticalAlignment="Center" Margin="6,0,0,0"/>
                 </Grid>
-                <TextBlock Text="休止したタブは、ブラウザー側のメモリを手放し、選ぶと読み込み直します。表示中・読み込み中・音を出している・保護されたタブは、自動では休止しません。タブの右クリックから、すぐに休止することもできます。"
-                           Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap"/>
             </StackPanel>
             <CheckBox x:Name="RestoreSleepStateCheck" Content="休止から再開するとき、タブの状態（スクロール位置など）を復元する" Margin="0,0,0,6"/>
             <CheckBox x:Name="RestoreSleepFormsCheck" Content="入力途中のフォーム内容も保存して復元する（パスワード・カード番号などは除外）"
@@ -225,8 +219,6 @@
                 </Grid>
                 <CheckBox x:Name="StretchCheck" Content="段がいっぱいのとき、タブを幅いっぱいに広げる" Margin="0,0,0,6"/>
                 <CheckBox x:Name="RowToBottomCheck" Content="選択したタブのある段を、一番下（ページ側）に移動する" Margin="0,0,0,6"/>
-                <TextBlock Text="段数が最大段数を超えるときは、タブを最小幅まで細くして収めます。それでも収まらないときは、タブバーの上でマウスホイールを回すと段を切り替えられます。「タブの幅」を超える最小幅は指定できません。"
-                           Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap"/>
             </StackPanel>
             </StackPanel>
 
@@ -249,7 +241,7 @@
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
             </Border>
             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,18"
-                       Text="例: y https://www.youtube.com/results?search_query={q} と登録すると、アドレスバーに「y 猫」と入れて Enter で、YouTube で「猫」を検索します（キーワードと検索語の間は空白。全角の空白も使えます）。キーワードは20文字まで、:  /  ?  # は使えません。URL は http / https で、形式の正しくない行は保存されません。"/>
+                       Text="例: y https://www.youtube.com/results?search_query={q}"/>
             </StackPanel>
 
             <!-- ===== ブラウズ ===== -->
@@ -282,7 +274,7 @@
             <CheckBox x:Name="DevToolsCheck" Content="開発者ツール（F12）を使えるようにする" Margin="0,0,0,10"/>
             <CheckBox x:Name="PopupCheck" Content="ポップアップ（勝手に開く新しいウィンドウ）をブロックする" Margin="0,0,0,10"/>
             <CheckBox x:Name="BlockNotifyCheck" Content="サイトからの通知をすべてブロックする（許可の確認も出しません）" Margin="0,0,0,2"/>
-            <TextBlock TextWrapping="Wrap" Text="サイトごとの「許可」より優先します。開いているページには、再読み込みのあとに反映されます。ウォッチと公式お知らせの通知は対象外です。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,10"/>
+            <Border Margin="0,0,0,10"/>
             <CheckBox x:Name="AdBlockCheck" Content="広告をブロックする（簡易版: 広告配信サーバーへの通信を止めます）" Margin="0,0,0,10"/>
             <CheckBox x:Name="AutoUpdateCheck" Content="起動後に、新しいバージョンがないか確認して知らせる" Margin="0,0,0,10"/>
             <CheckBox x:Name="AnnounceToastOffCheck" Content="NetCompassからのお知らせの右下通知をオフにする（受信は続けます）" Margin="0,0,0,10"/>
@@ -292,8 +284,7 @@
             <StackPanel x:Name="Section4" Tag="リーダーモード" Visibility="Collapsed">
             <TextBlock Text="リーダーモード" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
             <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
-            <TextBlock Text="記事の本文だけを取り出して、広告やメニューを省いた読みやすい形で表示します（F9 / アドレスバーのボタン / 右クリック）。表示中も、上のバーの「Aa」から見た目を変えられます。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <Border Margin="0,0,0,10"/>
 
             <Border x:Name="ReaderPreview" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                     MinHeight="110" MaxHeight="280" ClipToBounds="True" Margin="0,0,0,4" Padding="16,10">
@@ -304,7 +295,7 @@
                                Text="吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。吾輩はここで始めて人間というものを見た。"/>
                 </StackPanel>
             </Border>
-            <TextBlock x:Name="ReaderPreviewNote" Text="プレビュー（縦書きは、実際の画面でだけ縦に表示されます）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10"/>
+            <TextBlock x:Name="ReaderPreviewNote" Visibility="Collapsed" Text="プレビュー（縦書きは、実際の画面でだけ縦に表示されます）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10"/>
 
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -327,7 +318,7 @@
                 </Border>
                 <Border x:Name="ReaderFgSwatch" Grid.Column="5" Width="16" Height="16" BorderBrush="{DynamicResource C_8090A8}" BorderThickness="1" Margin="4,0,0,0"/>
             </Grid>
-            <TextBlock TextWrapping="Wrap" Text="「カスタム」のときに使う色を #RRGGBB で指定します（例: #FAF7F0）" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,8"/>
+            <Border Margin="0,0,0,8"/>
 
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -388,8 +379,7 @@
                 <TextBox x:Name="ReaderAutoBox" BorderThickness="0" Margin="3,3" Height="64" AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"/>
             </Border>
-            <TextBlock Text="リーダーモードの「Aa」→「このサイトは常にリーダーモードで開く」でも追加できます。本文が見つからないページでは、自動では切り替わりません。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Border Margin="0,0,0,8"/>
             <Button Style="{StaticResource DialogButton}" Content="リーダーモードの設定を初期値に戻す" Margin="0,0,0,18"
                     HorizontalAlignment="Left" Click="ReaderReset_Click"/>
             </StackPanel>
@@ -400,8 +390,7 @@
             <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,3,0,10"/>
             <Button Style="{StaticResource DialogButton}" Content="ユーザースクリプトを管理..." Margin="0,0,0,6"
                     HorizontalAlignment="Left" Click="UserScripts_Click"/>
-            <TextBlock Text="Greasy Fork などで配布されている .user.js を追加して、ページに自動で実行できます。スクリプトごとに、名前・ON/OFF・適用するサイト（すべて／特定のサイト）を決められます。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,18"/>
+            <Border Margin="0,0,0,18"/>
             </StackPanel>
 
             <!-- ===== 翻訳 ===== -->
@@ -430,7 +419,8 @@
             <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,3,0,2">
                 <TextBox x:Name="TranslatorRegionBox" BorderThickness="0" Margin="3,3"/>
             </Border>
-            <TextBlock Text="APIキーはこのPCのWindowsユーザーだけが読める形（DPAPI）で暗号化して保存します。選択した文章だけが選んだ翻訳サービス（Microsoft、DeepL、Google）に送られ、Stealth ウィンドウ、ログイン・決済などのページ、入力欄の内容は翻訳しません。"
+            <CheckBox x:Name="TranslateContinueCheck" Content="翻訳したタブでは、移動先のページも続けて翻訳する" Margin="0,0,0,8"/>
+            <TextBlock Text="翻訳する文章は、選んだ翻訳サービスに送られます。"
                        Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,18"/>
             </StackPanel>
 
@@ -456,15 +446,11 @@
                 <Button Style="{StaticResource DialogButton}" Content="サイトごとの権限・設定..." Margin="0" Click="SiteSettings_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="許可をリセット" Margin="6,0,0,0" Click="ResetPermissions_Click"/>
             </StackPanel>
-            <TextBlock Text="カメラ・マイク・位置情報などの許可、ポップアップ・広告ブロック・拡大率を、サイトごとに確認・変更できます。「許可をリセット」は、許可・ブロックの記憶だけを忘れさせます。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,0,0,10" TextWrapping="Wrap"/>
+            <Border Margin="0,0,0,10"/>
             <CheckBox x:Name="HistoryCheck" Content="閲覧履歴を保存する" Margin="0,0,0,4"/>
             <CheckBox x:Name="IndexPageTextCheck" Content="開いたページの本文も端末内に保存して、履歴の検索で本文も探せるようにする" Margin="20,0,0,4"
                       IsEnabled="{Binding IsChecked, ElementName=HistoryCheck}"/>
-            <TextBlock Text="本文の先頭の一部（約4,000文字まで・新しい1,500ページまで）を、この端末の中だけに保存します。Stealth のタブ、パスワード入力欄のあるページ、サイトごとの設定で除外したサイトは保存しません。「閲覧データの削除」で履歴と一緒に消えます。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="40,0,0,6" TextWrapping="Wrap"/>
-            <TextBlock Text="保存済みの履歴などは、メニューの「履歴」→「閲覧データの削除」で消せます。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,0,0,10" TextWrapping="Wrap"/>
+            <Border Margin="0,0,0,10"/>
             <TextBlock TextWrapping="Wrap" Text="終了時に削除する（閲覧履歴は終了時に消します。Cookie とキャッシュは、次に起動したときに実行されます）"/>
             <StackPanel Margin="20,4,0,18">
                 <CheckBox x:Name="ClearHistoryCheck" Content="閲覧履歴" Margin="0,0,0,4"/>
@@ -509,8 +495,7 @@
             </Grid>
             <CheckBox x:Name="ForceFontKeepCodeCheck" Content="コード・固定幅の表示（code・pre など）は、サイト側の指定のままにする" Margin="20,0,0,4"
                       IsEnabled="{Binding IsChecked, ElementName=ForceFontCheck}"/>
-            <TextBlock Text="アイコン用のフォントと、SVG・数式は除きます。設定はすぐに反映されます（開いているページで直らないときは、読み込み直してください）。強制するフォントが空欄のときは、強制しません。"
-                       Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="20,2,0,14" TextWrapping="Wrap"/>
+            <Border Margin="0,0,0,14"/>
 
             <TextBlock TextWrapping="Wrap" Text="ページの規定フォント（変更後は NetCompass の再起動が必要です。空欄なら標準のまま。一覧から選ぶか、フォント名を直接入力します）"/>
             <Grid Margin="0,4,0,0">
@@ -529,7 +514,7 @@
                 <TextBlock Grid.Row="4" Text="数式（数字）フォント" VerticalAlignment="Center" Margin="0,0,0,4"/>
                 <ComboBox x:Name="FontMathBox" Grid.Row="4" Grid.Column="1" IsEditable="True" Margin="0,0,0,4"/>
             </Grid>
-            <TextBlock Text="日本語のページにも反映されます。サイト側でフォントが指定されているページは、そちらが優先されます（サイトの指定を無効にしたいときは、上の「強制する」を使います）。" Foreground="{DynamicResource C_6B7A94}" FontSize="11" Margin="0,2,0,18" TextWrapping="Wrap"/>
+            <Border Margin="0,0,0,18"/>
             </StackPanel>
 
             <!-- ===== 詳細設定 ===== -->

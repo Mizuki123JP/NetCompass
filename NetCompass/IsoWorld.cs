@@ -5,7 +5,7 @@ using Microsoft.Web.WebView2.Core;
 namespace NetCompass;
 
 /// <summary>
-/// メモ・ハイライト・リーダーモードを動かす、ページから隔離した JavaScript の実行環境（DevTools の isolated world）。
+/// メモ・ハイライト・リーダーモード・要素の非表示とウォッチの場所選びを動かす、ページから隔離した JavaScript の実行環境（DevTools の isolated world）。
 /// DOM はページと共有するが、変数や組み込み関数は別なので、ページのスクリプトは中身を読めず、
 /// 通知の関数 __ncPost も呼べない。
 /// </summary>
@@ -26,6 +26,7 @@ internal static class IsoWorld
 
     private sealed class State
     {
+        public Action<string>? OnMessage;
         public Task Ready = Task.CompletedTask;
         public Task<int>? Context;   // いまの文書の実行環境
         public int ContextId;
@@ -35,13 +36,14 @@ internal static class IsoWorld
 
     public static void Init(CoreWebView2 core, Action<string> onMessage)
     {
-        if (States.TryGetValue(core, out _)) return;
-        var st = new State();
+        // 2回目以降（タブを別のウィンドウに移したとき）は、通知先だけを新しいウィンドウの処理に差し替える
+        if (States.TryGetValue(core, out var old)) { old.OnMessage = onMessage; return; }
+        var st = new State { OnMessage = onMessage };
         States.Add(core, st);
-        st.Ready = SetupAsync(core, st, onMessage);
+        st.Ready = SetupAsync(core, st);
     }
 
-    private static async Task SetupAsync(CoreWebView2 core, State st, Action<string> onMessage)
+    private static async Task SetupAsync(CoreWebView2 core, State st)
     {
         try
         {
@@ -51,7 +53,7 @@ internal static class IsoWorld
                 {
                     using var d = JsonDocument.Parse(e.ParameterObjectAsJson);
                     if (d.RootElement.GetProperty("name").GetString() == Binding)
-                        onMessage(d.RootElement.GetProperty("payload").GetString() ?? "");
+                        st.OnMessage?.Invoke(d.RootElement.GetProperty("payload").GetString() ?? "");
                 }
                 catch (Exception ex) { Program.LogIgnored("IsoWorld.Binding", ex); }
             };

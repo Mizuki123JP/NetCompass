@@ -15,8 +15,7 @@
 
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="18,12,18,14">
-            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}" Margin="0,0,0,8"
-                       Text="ウォッチの変化を知らせる先を選びます。ウォッチの一覧の「変化を通知する」がオフの間は、どこにも通知しません。送った結果は「ウォッチの通知履歴」で確かめられます。"/>
+            <Border Margin="0,0,0,8"/>
 
             <!-- ===== 画面の通知 ===== -->
             <TextBlock Text="画面の通知" FontWeight="Bold" Foreground="{DynamicResource C_2A5090}"/>
@@ -100,7 +99,7 @@
                 </StackPanel>
             </Grid>
             <TextBlock Margin="18,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
-                       Text="URL は、知っていれば誰でもそのチャンネルに投稿できるので、パスワードと同じように、暗号化して保存します（画面には表示しません）。Discord は https://discord.com/api/webhooks/...、Slack は https://hooks.slack.com/services/... の形のものだけ使えます。"/>
+                       Text="URL を知る人は誰でも投稿できます。https://discord.com/api/webhooks/... か https://hooks.slack.com/services/... の形で入力します。"/>
             <Button x:Name="TestHookBtn" Style="{StaticResource DialogButton}" Content="テスト送信(_W)" HorizontalAlignment="Left"
                     Margin="18,6,0,14" Click="TestHook_Click"/>
 
@@ -108,11 +107,11 @@
             <CheckBox x:Name="IncludeTextCheck" Margin="0,0,0,4"
                       Content="メール・Webhook に、ページの文字（変わったところの抜粋）を含める"/>
             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
-                       Text="オンの間は、監視しているページの文字の一部が、メールのサーバーや Discord・Slack に送られます。ログインが必要なページなど、外に出したくない内容を監視しているときは、オフにしてください（ウォッチの名前とページのアドレスは、オフでも送られます）。"/>
+                       Text="オンにすると、ページの文字の一部がメール・Discord・Slack に送られます。"/>
             <CheckBox x:Name="ScreenshotCheck" Margin="0,10,0,4"
                       Content="メール・Webhook に、変わった場所のスクリーンショットを添付する"/>
             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource C_4B5A75}"
-                       Text="値が変わったときに、監視している場所を画像にして添付します（メールと Discord。Slack は画像を受け取れないため、文字だけ送ります）。画像が撮れなかったときや、添付して送れなかったときも、文字の通知はそのまま送ります。オンの間は、確認のときに画像とフォントも読み込むので、少し重くなります。画像にはページの内容がそのまま写るので、外に出したくないページではオフにしてください。"/>
+                       Text="画像にはページの内容がそのまま写ります（Slack は文字のみ）。"/>
         </StackPanel>
         </ScrollViewer>
     </DockPanel>

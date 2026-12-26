@@ -229,8 +229,7 @@ public partial class MainWindow
         else if (ctrl && shift && code == Key.D) { ReadLaterAdd_Click(s, e); e.Handled = true; }
         else if (ctrl && shift && code == Key.L) { ReadingList_Click(s, e); e.Handled = true; }
         else if (ctrl && shift && code == Key.B) { Scrapbook_Click(s, e); e.Handled = true; }
-        else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && !ctrl && !shift
-                 && ((e.Key == Key.System && e.SystemKey == Key.H) || (e.Key == Key.ImeProcessed && e.ImeProcessedKey == Key.H)))
+        else if (alt && !ctrl && !shift && sysKey == Key.H)
         { HighlightShortcut(); e.Handled = true; }   // Alt+H：ハイライト（すでに引いてあれば解除）
         else if (ctrl && code == Key.Tab) { SwitchTab(shift ? -1 : 1); e.Handled = true; }
         else if (ctrl && code >= Key.D1 && code <= Key.D9)
@@ -246,7 +245,7 @@ public partial class MainWindow
         else if (ctrl && code == Key.E) { FsReveal(); FocusSearch(); e.Handled = true; }
         else if (ctrl && code == Key.R) { Refresh_Click(s, e); e.Handled = true; }
         else if (code == Key.F6) { FsReveal(); AddressBox.Focus(); e.Handled = true; }
-        else if (alt && e.Key == Key.System && e.SystemKey == Key.Home) { Home_Click(s, e); e.Handled = true; }
+        else if (alt && sysKey == Key.Home) { Home_Click(s, e); e.Handled = true; }
         else if (ctrl && shift && code == Key.T) { ReopenTab_Click(s, e); e.Handled = true; }
         else if (ctrl && code == Key.T) { NewTab_Click(s, e); e.Handled = true; }
         else if (ctrl && shift && code == Key.N) { NewStealth_Click(s, e); e.Handled = true; }
@@ -275,13 +274,13 @@ public partial class MainWindow
         else if (ctrl && (code == Key.OemPlus || code == Key.Add)) { ZoomKey(1, false); e.Handled = true; }
         else if (ctrl && (code == Key.OemMinus || code == Key.Subtract)) { ZoomKey(-1, false); e.Handled = true; }
         else if (ctrl && (code == Key.D0 || code == Key.NumPad0)) { ZoomKey(2, false); e.Handled = true; }
-        else if (alt && e.Key == Key.System && e.SystemKey == Key.Left) { Back_Click(s, e); e.Handled = true; }
-        else if (alt && e.Key == Key.System && e.SystemKey == Key.Right) { Forward_Click(s, e); e.Handled = true; }
+        else if (alt && sysKey == Key.Left) { Back_Click(s, e); e.Handled = true; }
+        else if (alt && sysKey == Key.Right) { Forward_Click(s, e); e.Handled = true; }
         else if (code == Key.Escape)
         {
             if (_hideTab != null && _hideTab == _current)
             {
-                _ = _hideTab.WebView.CoreWebView2?.ExecuteScriptAsync("window.__ncHide&&window.__ncHide.stop()");
+                if (_hideTab.WebView.CoreWebView2 is { } hc) _ = IsoWorld.EvalAsync(hc, "window.__ncHide&&window.__ncHide.stop()");
                 _hideTab = null;
             }
             else if (_htmlFsTab != null) ExitHtmlFullScreen();

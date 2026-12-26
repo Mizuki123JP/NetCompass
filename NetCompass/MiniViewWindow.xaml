@@ -27,7 +27,7 @@
                         <!-- 【廃止】透過表示・クリック透過のボタン（うまく動作しないため無効化。コードは残してある）
                         <!- - 透明度（スライダーの小窓を開く） - ->
                         <Button x:Name="OpacityBtn" Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}"
-                                ToolTip="透明度（Ctrl+Alt+PageUp / PageDown でも変えられます）" Click="Opacity_Click">
+                                ToolTip="透明度（Ctrl+Alt+PageUp / PageDown でも変えられます）" AutomationProperties.Name="透明度" Click="Opacity_Click">
                             <Grid Width="10" Height="10">
                                 <Ellipse StrokeThickness="1" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 <Path Data="M5,0.5 A4.5,4.5 0 0 1 5,9.5 Z"
@@ -36,7 +36,7 @@
                         </Button>
                         <!- - クリック透過（オン・オフ） - ->
                         <Button x:Name="ClickThroughBtn" Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}"
-                                ToolTip="クリック透過：オンにすると、背後のウィンドウを操作できます（Ctrl+Alt+T で切り替え）" Click="ClickThrough_Click">
+                                ToolTip="クリック透過：オンにすると、背後のウィンドウを操作できます（Ctrl+Alt+T で切り替え）" AutomationProperties.Name="クリック透過：オンにすると、背後のウィンドウを操作できます" Click="ClickThrough_Click">
                             <Path Width="9" Height="11" StrokeThickness="1" StrokeLineJoin="Round" SnapsToDevicePixels="True"
                                   Data="M0.5,0.5 L0.5,9.5 L2.8,7.4 L4.4,10.4 L5.8,9.7 L4.3,6.8 L7.6,6.6 Z"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -44,7 +44,7 @@
                         -->
                         <!-- 動画のアスペクト比にウィンドウを合わせる（黒帯をなくす） -->
                         <Button x:Name="AspectBtn" Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}"
-                                ToolTip="アスペクト比に合わせる（動画の縦横比にウィンドウの形を合わせて、黒帯をなくします）" Click="Aspect_Click">
+                                ToolTip="アスペクト比に合わせる（動画の縦横比にウィンドウの形を合わせて、黒帯をなくします）" AutomationProperties.Name="アスペクト比に合わせる" Click="Aspect_Click">
                             <!-- Segoe MDL2 Assets の「アスペクト比」（E799） -->
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE799;" FontSize="12"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -52,7 +52,7 @@
                         </Button>
                         <!-- 四隅へ配置 -->
                         <Button x:Name="CornerBtn" Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}"
-                                ToolTip="画面の四隅へ配置（ドラッグして隅に近づけても吸着します。Ctrl を押しながらだと吸着しません）" Click="Corner_Click">
+                                ToolTip="画面の四隅へ配置（ドラッグして隅に近づけても吸着します。Ctrl を押しながらだと吸着しません）" AutomationProperties.Name="画面の四隅へ配置" Click="Corner_Click">
                             <Grid Width="11" Height="9">
                                 <Rectangle StrokeThickness="1" SnapsToDevicePixels="True"
                                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -60,7 +60,7 @@
                                            Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Grid>
                         </Button>
-                        <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="最小化" Click="Min_Click">
+                        <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="最小化" AutomationProperties.Name="最小化" Click="Min_Click">
                             <Grid>
                                 <!-- MetroUI（Windows 8.1 型）は、本体のウィンドウと同じ太い横線 -->
                                 <Rectangle Width="9" Height="3" Margin="0,5,0,0" VerticalAlignment="Bottom"
@@ -71,12 +71,12 @@
                                            Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Grid>
                         </Button>
-                        <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="元に戻す（NetCompass のタブに戻す）" Click="Restore_Click">
+                        <Button Style="{StaticResource CaptionButton}" Width="{DynamicResource NcMiniCapW}" Height="{DynamicResource NcMiniCapH}" ToolTip="元に戻す（NetCompass のタブに戻す）" AutomationProperties.Name="元に戻す" Click="Restore_Click">
                             <Path Width="10" Height="9" StrokeThickness="1" SnapsToDevicePixels="True"
                                   Data="M0.5,0.5 H9.5 V8.5 H0.5 Z M0.5,2.5 H9.5 M7,7 L3,3.5 M3,6 V3.5 H5.5"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
-                        <Button x:Name="MiniCloseBtn" Style="{StaticResource CaptionCloseButton}" Width="{DynamicResource NcMiniCloseW}" Height="{DynamicResource NcMiniCapH}" ToolTip="閉じる" Click="Close_Click">
+                        <Button x:Name="MiniCloseBtn" Style="{StaticResource CaptionCloseButton}" Width="{DynamicResource NcMiniCloseW}" Height="{DynamicResource NcMiniCapH}" ToolTip="閉じる" AutomationProperties.Name="閉じる" Click="Close_Click">
                             <Grid>
                                 <Path Width="10" Height="8" Visibility="{DynamicResource NcWin8Vis}"
                                       Data="M0,0 H2 L5,3 L8,0 H10 L6,4 L10,8 H8 L5,5 L2,8 H0 L4,4 Z"
@@ -97,7 +97,7 @@
                             <StackPanel Width="170">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="6,0" Height="20"
-                                            Content="100%" ToolTip="不透明に戻す" Click="OpacityReset_Click"/>
+                                            Content="100%" ToolTip="不透明に戻す" AutomationProperties.Name="不透明に戻す" Click="OpacityReset_Click"/>
                                     <TextBlock x:Name="OpacityText" VerticalAlignment="Center" Foreground="{DynamicResource C_16233B}"/>
                                 </DockPanel>
                                 <Slider x:Name="OpacitySlider" Minimum="20" Maximum="100" Value="100" SmallChange="5" LargeChange="10"
@@ -113,33 +113,33 @@
                         <Border Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_3F5273}" BorderThickness="1" Padding="4">
                             <!-- 旧：アイコンフォントに矢印の文字がなく四角（豆腐）になっていたためコメントアウト
                             <UniformGrid Columns="2" Rows="2">
-                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2196;" ToolTip="左上" Tag="TopLeft" Click="CornerPick_Click"/>
-                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2197;" ToolTip="右上" Tag="TopRight" Click="CornerPick_Click"/>
-                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2199;" ToolTip="左下" Tag="BottomLeft" Click="CornerPick_Click"/>
-                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2198;" ToolTip="右下" Tag="BottomRight" Click="CornerPick_Click"/>
+                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2196;" ToolTip="左上" AutomationProperties.Name="左上" Tag="TopLeft" Click="CornerPick_Click"/>
+                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2197;" ToolTip="右上" AutomationProperties.Name="右上" Tag="TopRight" Click="CornerPick_Click"/>
+                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2199;" ToolTip="左下" AutomationProperties.Name="左下" Tag="BottomLeft" Click="CornerPick_Click"/>
+                                <Button Style="{StaticResource IconButton}" Width="34" Height="26" FontSize="14" Content="&#x2198;" ToolTip="右下" AutomationProperties.Name="右下" Tag="BottomRight" Click="CornerPick_Click"/>
                             </UniformGrid>
                             -->
                             <UniformGrid Columns="2" Rows="2">
                                 <Button Style="{StaticResource FlatButton}" Width="34" Height="26" Margin="1" Padding="0" Focusable="False"
-                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="左上" Tag="TopLeft" Click="CornerPick_Click">
+                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="左上" AutomationProperties.Name="左上" Tag="TopLeft" Click="CornerPick_Click">
                                     <Path Width="12" Height="12" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           Data="M1,1 L11,1 M1,1 L1,11 M1,1 L10,10"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
                                 <Button Style="{StaticResource FlatButton}" Width="34" Height="26" Margin="1" Padding="0" Focusable="False"
-                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="右上" Tag="TopRight" Click="CornerPick_Click">
+                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="右上" AutomationProperties.Name="右上" Tag="TopRight" Click="CornerPick_Click">
                                     <Path Width="12" Height="12" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           Data="M11,1 L1,1 M11,1 L11,11 M11,1 L2,10"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
                                 <Button Style="{StaticResource FlatButton}" Width="34" Height="26" Margin="1" Padding="0" Focusable="False"
-                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="左下" Tag="BottomLeft" Click="CornerPick_Click">
+                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="左下" AutomationProperties.Name="左下" Tag="BottomLeft" Click="CornerPick_Click">
                                     <Path Width="12" Height="12" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           Data="M1,11 L11,11 M1,11 L1,1 M1,11 L10,2"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
                                 <Button Style="{StaticResource FlatButton}" Width="34" Height="26" Margin="1" Padding="0" Focusable="False"
-                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="右下" Tag="BottomRight" Click="CornerPick_Click">
+                                        Foreground="{DynamicResource C_2F4F7F}" ToolTip="右下" AutomationProperties.Name="右下" Tag="BottomRight" Click="CornerPick_Click">
                                     <Path Width="12" Height="12" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           Data="M11,11 L1,11 M11,11 L11,1 M11,11 L2,2"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -153,11 +153,11 @@
             <Border x:Name="NavBar" DockPanel.Dock="Top" Style="{StaticResource Band}">
                 <DockPanel Margin="2,2">
                     <Button x:Name="BackBtn" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                            FontSize="11" Content="&#xE72B;" ToolTip="戻る" Click="Back_Click"/>
+                            FontSize="11" Content="&#xE72B;" ToolTip="戻る" AutomationProperties.Name="戻る" Click="Back_Click"/>
                     <Button x:Name="ForwardBtn" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                            FontSize="11" Content="&#xE72A;" ToolTip="進む" Click="Forward_Click"/>
+                            FontSize="11" Content="&#xE72A;" ToolTip="進む" AutomationProperties.Name="進む" Click="Forward_Click"/>
                     <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="24" Height="22"
-                            FontSize="11" Content="&#xE72C;" ToolTip="再読み込み" Click="Reload_Click"/>
+                            FontSize="11" Content="&#xE72C;" ToolTip="再読み込み" AutomationProperties.Name="再読み込み" Click="Reload_Click"/>
                     <Border BorderBrush="{DynamicResource BandEdgeBrush}" BorderThickness="1" Background="{DynamicResource C_FFFFFF}" Margin="3,0,1,0">
                         <TextBox x:Name="AddressBox" BorderThickness="0" Background="Transparent" Padding="3,0"
                                  VerticalContentAlignment="Center" FontSize="12" KeyDown="AddressBox_KeyDown"

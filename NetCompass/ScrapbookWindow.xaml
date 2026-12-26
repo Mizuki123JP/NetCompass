@@ -54,15 +54,44 @@
                         <GridViewColumn Header="ページ" Width="216">
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel ToolTip="{Binding Sub}">
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Sub}" TextTrimming="CharacterEllipsis" FontSize="10" Opacity="0.6"/>
+                                    <StackPanel ToolTip="{Binding Sub}" Margin="0,3">
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding Sub}" TextTrimming="CharacterEllipsis" FontSize="11" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource C_4B5A75}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
-                        <GridViewColumn Header="ハイライト" Width="66" DisplayMemberBinding="{Binding Hl}"/>
-                        <GridViewColumn Header="メモ" Width="40" DisplayMemberBinding="{Binding Memo}"/>
+                        <GridViewColumn Header="ハイライト" Width="66">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Box" Background="#FFF2A8" BorderBrush="#D9BE00" BorderThickness="1" Padding="6,0"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Hl}" Foreground="#111111"/>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Hl}" Value="">
+                                            <Setter TargetName="Box" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="メモ" Width="40">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Box" Background="#D2EEC9" BorderBrush="#8DBF80" BorderThickness="1" Padding="6,0"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Memo}" Foreground="#111111"/>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Memo}" Value="">
+                                            <Setter TargetName="Box" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
                         <GridViewColumn Header="あとで" Width="48" DisplayMemberBinding="{Binding Later}"/>
                     </GridView>
                 </ListView.View>
@@ -71,7 +100,15 @@
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource LineBrush}"/>
 
             <!-- 右：選んだページの書き込み -->
-            <Grid Grid.Column="2">
+            <DockPanel Grid.Column="2">
+                <Border x:Name="PageHeader" DockPanel.Dock="Top" Style="{StaticResource Band}" Visibility="Collapsed">
+                    <StackPanel Margin="10,6">
+                        <TextBlock x:Name="HeaderTitle" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="HeaderUrl" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource C_4B5A75}"/>
+                    </StackPanel>
+                </Border>
+                <Grid>
                 <ListView x:Name="ItemList" BorderThickness="0" SelectionMode="Extended"
                           SelectionChanged="Item_SelectionChanged" MouseDoubleClick="Item_DoubleClick" KeyDown="Item_KeyDown"
                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -85,45 +122,60 @@
                     </ListView.ContextMenu>
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="色" Width="34">
+                            <GridViewColumn Header="種類" Width="86">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border Width="16" Height="16" Background="{Binding Back}" BorderBrush="{Binding Edge}" BorderThickness="1"
-                                                HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                        <!-- ハイライト・メモは、付けた色の札にする -->
+                                        <Border x:Name="Tag" Background="{Binding Back}" BorderBrush="{Binding Edge}" BorderThickness="1" Padding="4,1"
+                                                Margin="0,4" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                            <TextBlock x:Name="TagText" Text="{Binding Kind}" FontSize="11" Foreground="#111111"/>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsLater}" Value="True">
+                                                <Setter TargetName="Tag" Property="Background" Value="{DynamicResource C_DCE8F8}"/>
+                                                <Setter TargetName="TagText" Property="Foreground" Value="{DynamicResource NcTextBrush}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="種類" Width="70" DisplayMemberBinding="{Binding Kind}"/>
-                            <GridViewColumn Header="内容" Width="330">
+                            <GridViewColumn Header="日時" Width="112">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Time}" Margin="0,5" VerticalAlignment="Top" Foreground="{DynamicResource C_4B5A75}"/>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="日時" Width="110" DisplayMemberBinding="{Binding Time}"/>
+                            <GridViewColumn Header="内容" Width="260">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" Margin="0,4" VerticalAlignment="Top"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                         </GridView>
                     </ListView.View>
                 </ListView>
                 <TextBlock x:Name="DetailHint" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                            Margin="20" Opacity="0.6" IsHitTestVisible="False"/>
-            </Grid>
+                </Grid>
+            </DockPanel>
         </Grid>
 
         <Border Grid.Row="2" Style="{StaticResource Band}" BorderThickness="0,1,0,0">
             <Grid Margin="8,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="CountText" Margin="4,2" TextWrapping="Wrap"/>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="OpenBtn" Style="{StaticResource DialogButton}" Content="ページを開く(_O)" Click="Open_Click"/>
                     <Button x:Name="DeleteBtn" Style="{StaticResource DialogButton}" Content="選択した書き込みを削除(_D)" Click="DeleteItems_Click"/>
                     <Button x:Name="CopyBtn" Style="{StaticResource DialogButton}" Content="Markdownをコピー(_M)" Click="CopyMarkdown_Click"
-                            ToolTip="選んだページ（選んでいなければ、表示中のすべて）をMarkdownにしてコピーします"/>
+                            ToolTip="選んだページ（選んでいなければ、表示中のすべて）をMarkdownにしてコピーします" AutomationProperties.Name="選んだページをMarkdownにしてコピーします"/>
                     <Button x:Name="ExportBtn" Style="{StaticResource DialogButton}" Content="書き出し(_E)..." Click="Export_Click"
-                            ToolTip="選んだページ（選んでいなければ、表示中のすべて）を、MarkdownまたはHTMLのファイルに書き出します"/>
+                            ToolTip="選んだページ（選んでいなければ、表示中のすべて）を、MarkdownまたはHTMLのファイルに書き出します" AutomationProperties.Name="選んだページを、MarkdownまたはHTMLのファイルに書き出します"/>
                     <Button Style="{StaticResource DialogButton}" Content="閉じる(_X)" IsCancel="True" Click="Close_Click"/>
                 </StackPanel>
             </Grid>

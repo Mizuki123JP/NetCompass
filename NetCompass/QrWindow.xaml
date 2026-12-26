@@ -14,7 +14,6 @@
             </StackPanel>
         </Border>
         <StackPanel Margin="16,12,16,12">
-            <TextBlock Text="スマートフォンのカメラで読み取ると、このアドレスを開けます。" Foreground="{DynamicResource C_4B5A75}" TextWrapping="Wrap"/>
             <!-- 読み取りやすいよう、テーマに関係なく白地に黒で表示する -->
             <Border Background="White" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,10,0,10"
                     HorizontalAlignment="Center">

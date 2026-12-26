@@ -162,6 +162,7 @@ public partial class WebAppWindow : Window
         core.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
         core.NewWindowRequested += (_, e) =>
         {
+            if (MainWindow.IsPopupBlocked(core.PageUrl(), e)) { e.Handled = true; return; }
             // window.open() の小窓（大きさの指定あり・ログインなど）は、開いたページとつながったまま NetCompass の小窓で開く
             if (e.WindowFeatures.HasSize || string.IsNullOrEmpty(e.Uri) || e.Uri == "about:blank") { OpenPopup(e, core.Settings.UserAgent); return; }
             e.Handled = true;

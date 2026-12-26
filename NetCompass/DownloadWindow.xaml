@@ -38,7 +38,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="{Binding FileName}" ToolTip="{Binding FileName}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding From}" ToolTip="{Binding From}" Foreground="{DynamicResource C_6B7A94}" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding From}" ToolTip="{Binding From}" Foreground="{DynamicResource C_6B7A94}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                             <ProgressBar Height="12" Margin="0,3,0,2" Minimum="0" Maximum="100"
                                          Value="{Binding Progress, Mode=OneWay}"
                                          IsIndeterminate="{Binding Indeterminate, Mode=OneWay}"/>
@@ -68,8 +68,8 @@
                 <Button Style="{StaticResource DialogButton}" Content="再開(_R)" Click="Resume_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="中止(_S)" Click="Cancel_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="一覧から削除(_D)" Click="Remove_Click"/>
-                <Button Style="{StaticResource DialogButton}" Content="完了を一覧から消す(_E)" ToolTip="完了したダウンロードを一覧から消します（ファイルは残ります）" Click="ClearCompleted_Click"/>
-                <Button Style="{StaticResource DialogButton}" Content="ゴミ箱に移動(_T)" ToolTip="選択したダウンロードのファイルをごみ箱に移動します" Click="Trash_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="完了を一覧から消す(_E)" ToolTip="完了したダウンロードを一覧から消します（ファイルは残ります）" AutomationProperties.Name="完了したダウンロードを一覧から消します" Click="ClearCompleted_Click"/>
+                <Button Style="{StaticResource DialogButton}" Content="ゴミ箱に移動(_T)" ToolTip="選択したダウンロードのファイルをごみ箱に移動します" AutomationProperties.Name="選択したダウンロードのファイルをごみ箱に移動します" Click="Trash_Click"/>
                 <Button Style="{StaticResource DialogButton}" Content="閉じる(_C)" IsCancel="True" Click="Close_Click"/>
             </WrapPanel>
         </Border>

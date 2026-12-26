@@ -122,9 +122,10 @@ public partial class DownloadWindow : Window
         ".jnlp", ".rdp", ".ws", ".wsc", ".msh", ".msh1", ".msh2", ".mshxml", ".msh1xml", ".msh2xml", ".shs", ".shb", ".job", ".xnk",
         ".ade", ".adp", ".mde", ".mda", ".accde", ".iqy", ".slk",
         ".docm", ".xlsm", ".pptm", ".dotm", ".xltm", ".potm", ".ppam", ".xlam", ".sct", ".settingcontent-ms", ".library-ms", ".theme", ".themepack", ".diagcab", ".py", ".pyw",
+        ".img", ".msu", ".wsb", ".website", ".search-ms", ".searchconnector-ms",
     };
 
-    private static bool IsRisky(string path)
+    internal static bool IsRisky(string path)
     {
         var name = Path.GetFileName(path);
         // ADS（"a.exe:stream" の「:」以降）を除いてから、末尾の空白やドットを取る（付けた名前でも拡張子を見抜く）

@@ -15,6 +15,8 @@ public abstract class DownloadItem : INotifyPropertyChanged
     /// <summary>ダウンロード元の URL（WebView2 を破棄したあとも読めるよう、開始時に控えておく）</summary>
     public string SourceUri { get; protected set; } = "";
     public DateTime StartedAt { get; } = DateTime.UtcNow;
+    /// <summary>重ねて来た同じ通知かを見分けるための、内容の手がかり（名前の指定・種類・大きさ）</summary>
+    public string Signature { get; set; } = "";
     /// <summary>Stealth ウィンドウで始まったダウンロード（Stealth をすべて閉じると、一覧から消える）</summary>
     public bool IsStealth { get; init; }
     /// <summary>このダウンロードを始めたタブ（BrowserTab）。持ち主の WebView2 を、ダウンロード中に破棄しないために使う</summary>
